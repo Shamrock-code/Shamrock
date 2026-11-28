@@ -22,6 +22,10 @@
 #include "shammodels/sph/SolverConfig.hpp"
 #include "shammodels/sph/modules/SolverStorage.hpp"
 #include "shamrock/scheduler/ShamrockCtx.hpp"
+#include "shamrock/solvergraph/IFieldSpan.hpp"
+#include "shamrock/solvergraph/Indexes.hpp"
+#include "shamsolvergraph/node/INode.hpp"
+#include <memory>
 
 namespace shammodels::sph::modules {
 
@@ -54,6 +58,27 @@ namespace shammodels::sph::modules {
          *
          */
         void add_ext_forces();
+
+        /**
+         * @brief Builds node to add the velocity independent external forces (analytic potentials)
+         * onto `accel`. Returns `nullptr` if the configuration has no velocity independent external
+         * force.
+         */
+        std::shared_ptr<shamrock::solvergraph::INode> add_forces_indep_v(
+            std::shared_ptr<shamrock::solvergraph::IFieldSpan<Tvec>> positions,
+            std::shared_ptr<shamrock::solvergraph::Indexes<u32>> sizes,
+            std::shared_ptr<shamrock::solvergraph::IFieldSpan<Tvec>> accel);
+
+        /**
+         * @brief Builds node to add the velocity dependent external forces onto `accel`, evaluated
+         * at `positions` and `velocities`. Returns `nullptr` if the configuration has no velocity
+         * dependent external force.
+         */
+        std::shared_ptr<shamrock::solvergraph::INode> add_forces_dep_v(
+            std::shared_ptr<shamrock::solvergraph::IFieldSpan<Tvec>> positions,
+            std::shared_ptr<shamrock::solvergraph::IFieldSpan<Tvec>> velocities,
+            std::shared_ptr<shamrock::solvergraph::Indexes<u32>> sizes,
+            std::shared_ptr<shamrock::solvergraph::IFieldSpan<Tvec>> accel);
 
         private:
         using SolverConfigExtForce     = typename Config::ExtForceConfig;

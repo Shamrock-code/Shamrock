@@ -1365,6 +1365,13 @@
          "parsing_time_s": 2835.3,
          "codegen_time_s": 2329.6,
          "total_time_s": 5164.9
+      },
+      {
+         "datetime": "2026-11-29T19:37:14Z",
+         "translation_unit_count": 529,
+         "parsing_time_s": 4315.8,
+         "codegen_time_s": 3031.1,
+         "total_time_s": 7346.9
       }
    ]
 }

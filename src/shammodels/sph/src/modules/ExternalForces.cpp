@@ -28,7 +28,6 @@
 #include "shammodels/common/modules/AddForceVelocityDissipation.hpp"
 #include "shammodels/common/modules/AddForceVerticalDiscPotential.hpp"
 #include "shammodels/sph/modules/ExternalForces.hpp"
-#include "shammodels/sph/modules/SinkParticlesUpdate.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
 #include "shamsolvergraph/node/INode.hpp"
@@ -58,14 +57,15 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::compute_ext_forc
     PatchDataLayerLayout &pdl = scheduler().pdl_old();
 
     const u32 iaxyz_ext = pdl.get_field_idx<Tvec>("axyz_ext");
-    modules::SinkParticlesUpdate<Tvec, SPHKernel> sink_update(context, solver_config, storage);
 
     scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
         PatchDataField<Tvec> &field = pdat.get_field<Tvec>(iaxyz_ext);
         field.field_raz();
     });
 
-    sink_update.compute_sph_forces();
+    // add the sink <-> SPH particles gravitational interaction, skipped when there are no sinks
+    // (see Solver::init_sink_sph_forces_graph)
+    storage.solver_graph.get_node_ref_base("sink sph forces").evaluate();
 
     if (solver_config.ext_force_config.ext_forces.empty()) {
         return;

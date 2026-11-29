@@ -82,6 +82,7 @@
 #include "shammodels/sph/modules/SetDustStoppingTimeEpstein.hpp"
 #include "shammodels/sph/modules/SetWhenMask.hpp"
 #include "shammodels/sph/modules/SinkParticlesAccreteQuantities.hpp"
+#include "shammodels/sph/modules/SinkParticlesAddSPHForces.hpp"
 #include "shammodels/sph/modules/SinkParticlesEvictAccretedParticles.hpp"
 #include "shammodels/sph/modules/SinkParticlesFlagAccreteHard.hpp"
 #include "shammodels/sph/modules/SinkSelfGravityHost.hpp"
@@ -1232,6 +1233,11 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////
+    // sink <-> SPH particles gravitational interaction
+    ////////////////////////////////////////////////////////////////////////////////////////
+    init_sink_sph_forces_graph();
+
+    ////////////////////////////////////////////////////////////////////////////////////////
     // external force (point mass) accretion
     ////////////////////////////////////////////////////////////////////////////////////////
     {
@@ -1473,6 +1479,84 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     sg_inode,
                 }));
     }
+}
+
+template<class Tvec, template<class> class Kern>
+void shammodels::sph::Solver<Tvec, Kern>::init_sink_sph_forces_graph() {
+
+    using namespace shamrock::solvergraph;
+
+    PatchScheduler &sched = scheduler();
+
+    SolverGraph &solver_graph = storage.solver_graph;
+    auto &sync_data           = sched.synchronized_data;
+
+    shamrock::patch::PatchDataLayerLayout &pdl = sched.pdl_old();
+
+    solver_graph.register_edge("constant_G", IDataEdge<Tscal>("constant_G", "G"));
+    solver_graph.register_edge("axyz_ext", FieldRefs<Tvec>("axyz_ext", "\\mathbf{a}_{\\rm ext}"));
+
+    auto set_constant_G = solver_graph.register_node(
+        "set_constant_G", NodeSetEdge<IDataEdge<Tscal>>([&](IDataEdge<Tscal> &constant_G) {
+            constant_G.data = solver_config.get_constant_G();
+        }));
+    shambase::get_check_ref(set_constant_G)
+        .set_edges(solver_graph.get_edge_ptr<IDataEdge<Tscal>>("constant_G"));
+
+    auto attach_axyz_ext = solver_graph.register_node(
+        "attach_axyz_ext", GetFieldRefFromLayer<Tvec>(pdl, "axyz_ext"));
+    shambase::get_check_ref(attach_axyz_ext)
+        .set_edges(
+            solver_graph.get_edge_ptr<PatchDataLayerRefs>("scheduler_patchdata"),
+            solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"));
+
+    auto add_sph_forces = solver_graph.register_node(
+        "sink_add_sph_forces", modules::SinkParticlesAddSPHForces<Tvec>{});
+    shambase::get_check_ref(add_sph_forces)
+        .set_edges(
+            solver_graph.get_edge_ptr<IDataEdge<Tscal>>("constant_G"),
+            solver_graph.get_edge_ptr<IDataEdge<Tscal>>("gpart_mass"),
+            solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+            solver_graph.get_edge_ptr<FieldRefs<Tvec>>("xyz"),
+            sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_pos"),
+            sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>("sink_mass"),
+            sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>(
+                "sink_accretion_radius"),
+            solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"),
+            sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_acc_sph"));
+
+    // the field refs are re-attached on every evaluation since the patchdata may have changed
+    // since the last one (particles moved, patches split/merged, ...)
+    auto sph_forces_body = solver_graph.register_node(
+        "sink_sph_forces_body",
+        OperationSequence(
+            "sink sph forces body",
+            {
+                set_constant_G,
+                solver_graph.get_node_ptr_base("set_gpart_mass"),
+                solver_graph.get_node_ptr_base("set_scheduler_patchdata"),
+                solver_graph.get_node_ptr_base("attach_part_counts"),
+                solver_graph.get_node_ptr_base("attach_xyz"),
+                attach_axyz_ext,
+                add_sph_forces,
+            }));
+
+    // skip the whole body when there are no sinks
+    auto if_has_sinks = solver_graph.register_node(
+        "if_has_sinks_sph_forces", OperationIf("if_has_sinks_sph_forces", sph_forces_body));
+    shambase::get_check_ref(if_has_sinks)
+        .set_edges(solver_graph.get_edge_ptr<IDataEdge<bool>>("has_sinks"));
+
+    // register the actual node that will be used, refreshing the "has_sinks" edge first
+    // (set_has_sinks is registered by the "sink accretion" section of init_solver_graph)
+    solver_graph.register_node(
+        "sink sph forces",
+        OperationSequence(
+            "sink sph forces",
+            {
+                solver_graph.get_node_ptr_base("set_has_sinks"),
+                if_has_sinks,
+            }));
 }
 
 template<class Tvec, template<class> class Kern>

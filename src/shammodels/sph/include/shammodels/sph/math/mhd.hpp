@@ -362,9 +362,12 @@ namespace shamrock::sph::mhd {
 
         Tscal tensile_corr_factor_a,
 
-        Tscal etaO,
-        Tscal etaH,
-        Tscal etaAD,
+        Tscal etaO_a,
+        Tscal etaH_a,
+        Tscal etaAD_a,
+        Tscal etaO_b,
+        Tscal etaH_b,
+        Tscal etaAD_b,
 
         Tvec &dv_dt,
         Tscal &du_dt,

@@ -18,7 +18,9 @@
  */
 
 #include "shambase/exception.hpp"
+#include "shambase/memory.hpp"
 #include "shambackends/vec.hpp"
+#include "shamcomm/worldInfo.hpp"
 #include "shammodels/common/config/enum_TensileCorrection.hpp"
 #include "shamrock/experimental_features.hpp"
 #include "shamsys/legacy/log.hpp"
@@ -54,6 +56,11 @@ struct shammodels::sph::MHDConfig {
         Tscal etaH                     = 1.;
         Tscal etaAD                    = 1.;
         TensileCorrection tensile_corr = TensileCorrection::Borve;
+        bool eta_fields                = false;
+        /// If true, etaO/etaH/etaAD are the coefficients C_O/C_H/C_AD of the semi-constant
+        /// prescription (Wurster, Price & Bate 2016, NICIL `icnstsemi`), and the per-particle
+        /// fields are recomputed every step.
+        bool eta_semi_constant = false;
     };
 
     // how to set a new state of a variant as a dummy:
@@ -126,9 +133,18 @@ struct shammodels::sph::MHDConfig {
             logger::raw_ln("  Config MHD Type : Non Ideal MHD");
             logger::raw_ln("  sigma_mhd    =", v->sigma_mhd);
             logger::raw_ln("  alpha_B      =", v->alpha_B);
-            logger::raw_ln("  etaO         =", v->etaO);
-            logger::raw_ln("  etaH         =", v->etaH);
-            logger::raw_ln("  etaAD        =", v->etaAD);
+            if (v->eta_semi_constant) {
+                logger::raw_ln("  etaO/etaH/etaAD : semi-constant, recomputed every step");
+                logger::raw_ln("  C_O          =", v->etaO);
+                logger::raw_ln("  C_H          =", v->etaH);
+                logger::raw_ln("  C_AD         =", v->etaAD);
+            } else if (v->eta_fields) {
+                logger::raw_ln("  etaO/etaH/etaAD : set per-particle (eta_o/eta_h/eta_ad fields)");
+            } else {
+                logger::raw_ln("  etaO         =", v->etaO);
+                logger::raw_ln("  etaH         =", v->etaH);
+                logger::raw_ln("  etaAD        =", v->etaAD);
+            }
             logger::raw_ln("  tensile_corr =", tensile_correction_to_string(v->tensile_corr));
         } else {
             shambase::throw_unimplemented();
@@ -205,6 +221,8 @@ namespace shammodels::sph {
                 {"etaH", v->etaH},
                 {"etaAD", v->etaAD},
                 {"tensile_corr", tensile_correction_to_string(v->tensile_corr)},
+                {"eta_fields", v->eta_fields},
+                {"eta_semi_constant", v->eta_semi_constant},
             };
         } else {
             shambase::throw_unimplemented();
@@ -268,6 +286,8 @@ namespace shammodels::sph {
                     j.value("etaH", def.etaH),
                     j.value("etaAD", def.etaAD),
                     get_tensile_corr(def.tensile_corr),
+                    j.value("eta_fields", def.eta_fields),
+                    j.value("eta_semi_constant", def.eta_semi_constant),
                 });
         } else {
             shambase::throw_unimplemented("wtf !");

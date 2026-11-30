@@ -31,7 +31,16 @@ namespace {
         for (bool eta_fields : {false, true}) {
             for (bool eta_semi_constant : {false, true}) {
                 Config in_cfg;
-                in_cfg.set(NonIdealMHD{0.2, 0.5, 1e-3, -2e-2, 3e-3, eta_fields, eta_semi_constant});
+                in_cfg.set(
+                    NonIdealMHD{
+                        0.2,
+                        0.5,
+                        1e-3,
+                        -2e-2,
+                        3e-3,
+                        shammodels::TensileCorrection::PhantomBetaSwitch,
+                        eta_fields,
+                        eta_semi_constant});
 
                 Config out_cfg = roundtrip(in_cfg);
 
@@ -42,6 +51,7 @@ namespace {
                     REQUIRE_EQUAL_NAMED("etaO", v->etaO, 1e-3);
                     REQUIRE_EQUAL_NAMED("etaH", v->etaH, -2e-2);
                     REQUIRE_EQUAL_NAMED("etaAD", v->etaAD, 3e-3);
+                    REQUIRE(v->tensile_corr == shammodels::TensileCorrection::PhantomBetaSwitch);
                     REQUIRE_EQUAL_NAMED("eta_fields", v->eta_fields, eta_fields);
                     REQUIRE_EQUAL_NAMED(
                         "eta_semi_constant", v->eta_semi_constant, eta_semi_constant);

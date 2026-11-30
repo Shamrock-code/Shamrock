@@ -30,6 +30,7 @@ set(Sources
     src/modules/DiffOperator.cpp
     src/modules/DiffOperatorDtDivv.cpp
     src/modules/SinkParticlesUpdate.cpp
+    src/modules/SinkParticlesAddSPHForces.cpp
     src/modules/SinkParticlesFlagAccreteHard.cpp
     src/modules/SinkParticlesAccreteQuantities.cpp
     src/modules/SinkParticlesEvictAccretedParticles.cpp

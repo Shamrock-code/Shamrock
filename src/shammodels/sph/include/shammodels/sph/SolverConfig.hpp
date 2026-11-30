@@ -651,6 +651,35 @@ struct shammodels::sph::SolverConfig {
     //////////////////////////////////////////////////////////////////////////////////////////////
 
     //////////////////////////////////////////////////////////////////////////////////////////////
+    // Boundary particles config
+    //////////////////////////////////////////////////////////////////////////////////////////////
+
+    /**
+     * @brief Whether the simulation contains frozen boundary particles
+     *
+     * When enabled, a `u32` field `freeze_flag` is added to the layout. Particles with a non-zero
+     * `freeze_flag` are boundary particles: they interact with their neighbours like gas, but all
+     * their time derivatives (acceleration, du/dt, d(B/rho)/dt, ...) are set to zero. They thus
+     * keep their velocity, internal energy and magnetic field, and drift at constant velocity.
+     *
+     * They impose fixed states at the edges of the domain (inflow/outflow, or a closed end next
+     * to gas at rest). Their pressure only reacts through their summed density, so a strong
+     * compression against them (e.g. a reflected shock) makes the gas leak into them: they are
+     * not a reflective hard wall.
+     */
+    bool use_boundary_particles = false;
+
+    /// Enable or disable the frozen boundary particles (adds the `freeze_flag` field)
+    inline void set_boundary_particles(bool enable) { use_boundary_particles = enable; }
+
+    /// Whether the layout holds the `freeze_flag` field
+    inline bool has_field_freeze_flag() const { return use_boundary_particles; }
+
+    //////////////////////////////////////////////////////////////////////////////////////////////
+    // Boundary particles config (END)
+    //////////////////////////////////////////////////////////////////////////////////////////////
+
+    //////////////////////////////////////////////////////////////////////////////////////////////
     // CFL Configuration (config)
     //////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -1206,8 +1235,12 @@ struct shammodels::sph::SolverConfig {
     /// @brief Whether the solver has a field for psi_on_ch
     inline bool has_field_psi_on_ch() { return mhd_config.has_psi_field(); }
 
+    /// @brief Whether to compute and store divB
+    bool compute_div_b = false;
+    inline void use_div_b(bool value) { compute_div_b = value; }
+
     /// @brief Whether the solver has a field for divB
-    inline bool has_field_div_b() { return mhd_config.has_div_b_field(); }
+    inline bool has_field_div_b() { return compute_div_b && mhd_config.has_div_b_field(); }
 
     /// @brief Whether the solver has a field for curlB
     inline bool has_field_curl_b() { return mhd_config.has_curl_b_field() && (dim == 3); }
@@ -1523,6 +1556,8 @@ namespace shammodels::sph {
             {"show_cfl_detail", p.show_cfl_detail},
             // mhd config
             {"mhd_config", p.mhd_config},
+            // div_B
+            {"compute_div_b", p.compute_div_b},
             // dust config
             {"dust_config", p.dust_config},
             // self gravity config
@@ -1557,6 +1592,8 @@ namespace shammodels::sph {
             {"debug_dump_filename", p.debug_dump_filename},
             // particle killing config
             {"particle_killing", p.particle_killing},
+            // boundary particles config
+            {"use_boundary_particles", p.use_boundary_particles},
         };
     }
 
@@ -1616,6 +1653,7 @@ namespace shammodels::sph {
         _get_to_if_contains("unit_sys", p.unit_sys);
         _get_to_if_contains("show_cfl_detail", p.show_cfl_detail);
         _get_to_if_contains("mhd_config", p.mhd_config);
+        _get_to_if_contains("compute_div_b", p.compute_div_b);
         _get_to_if_contains("dust_config", p.dust_config);
         _get_to_if_contains("self_grav_config", p.self_grav_config);
         _get_to_if_contains("tree_reduction_level", p.tree_reduction_level);
@@ -1646,6 +1684,7 @@ namespace shammodels::sph {
         _get_to_if_contains("do_debug_dump", p.do_debug_dump);
         _get_to_if_contains("debug_dump_filename", p.debug_dump_filename);
         _get_to_if_contains("particle_killing", p.particle_killing);
+        _get_to_if_contains("use_boundary_particles", p.use_boundary_particles);
 
         if (has_used_defaults || has_updated_config) {
             if (shamcomm::world_rank() == 0) {

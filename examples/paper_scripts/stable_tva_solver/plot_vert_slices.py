@@ -7,7 +7,7 @@ import os
 from matplotlib.lines import Line2D
 from matplotlib.ticker import AutoMinorLocator, LogLocator, MaxNLocator, NullFormatter
 
-from settling_reference_1d import GasAtRestSettle, MultifluidSettle
+from settling_reference_1d import MultifluidSettle
 
 cmap = plt.get_cmap("magma").copy()
 cmap.set_bad(color="black")
@@ -125,9 +125,7 @@ disc_eps_base = 0.01
 disc_mrn_pow = 3.5
 REF_R = 50.0  # au
 REF_ZRANGE = 5.0  # half height of the 1D domain, in units of H
-REF_NZ = 4000
-REF_TAU = 0.025  # time step of the gas-at-rest reference, in units of 1/OmegaK
-MF_NZ = 4000  # cells of the multifluid reference (even)
+MF_NZ = 4000  # cells of the multifluid references (even)
 MF_ETA = 0.0  # no velocity dissipation in the disc run
 REF_TVA_COLOR = "0.0"
 REF_MF_COLOR = "lightskyblue"
@@ -171,10 +169,12 @@ def midplane_density(data, meta, r, dx=1.0, dz=0.25):
 
 def compute_settling_references(rho_mid, t_yr):
     """
-    Gas-at-rest (TVA reference) and multifluid (non-TVA) settling at R = REF_R after
-    t_yr years, for every dust species of the disc run. The gas is a Gaussian of
-    scale height H = cs / OmegaK at REF_R with midplane gas density rho_mid [kg m^-3];
-    the dust starts with the uniform dust fraction of run_dustydisc.py (no mask).
+    Multifluid settling at R = REF_R after t_yr years, for every dust species of the disc
+    run, with the dust at its terminal velocity (TVA, with back-reaction) and in full
+    (non-TVA). The gas starts in hydrostatic equilibrium (scale height H = cs / OmegaK at
+    REF_R) with midplane gas density rho_mid [kg m^-3]; the dust starts with the uniform dust
+    fraction of run_dustydisc.py (no mask). St is the Stokes number of the SPH solver (total
+    density) at the end of the TVA solution.
     """
     omega_code = np.sqrt(G_code * center_mass / REF_R**3)  # 1/yr
     cs_code = cs0_code * (REF_R / disc_r0) ** (-disc_q)  # au/yr
@@ -188,30 +188,34 @@ def compute_settling_references(rho_mid, t_yr):
     dust_to_gas = disc_eps_base * disc_mrn_weights() / (1 - disc_eps_base)
     print(f"1D references: R = {REF_R} au, H = {H:.4f} au, rho_mid = {rho_mid:.4e} kg/m^3")
 
+    sols = {}
+    for tva in (True, False):
+        print(f"  multifluid reference, tva = {tva}")
+        sols[tva] = MultifluidSettle(
+            MF_NZ,
+            cs_bar=H / REF_R,
+            eta_bar=MF_ETA,
+            inv_ts_coef=[cs_si * rho_mid / (rhoeff * s * omega_si) for s in s_grain],
+            dust_to_gas=dust_to_gas,
+            h_bar=H / REF_R,
+            zrange=REF_ZRANGE,
+            mask=False,
+            tva=tva,
+        )
+        sols[tva].advance_until(tbar)
+
+    tva_sol, mf = sols[True], sols[False]
+    st = tva_sol.stokes()
     refs = {}
     for j in range(disc_ndust):
-        ref = GasAtRestSettle(
-            REF_NZ, H, REF_R, rho_mid, dust_to_gas[j], rhoeff, s_grain[j], cs_si, omega_si,
-            REF_TAU, REF_ZRANGE, mask=False,
-        )
-        ref.advance_until(tbar)
-        refs[j] = {"z": ref.z_arr(), "rho_tva": ref.rho_dust(), "St": ref.Stj}
-        print(f"  j = {j}: midplane St = {ref.Stj[REF_NZ // 2]:.4e}")
-
-    mf = MultifluidSettle(
-        MF_NZ,
-        cs_bar=H / REF_R,
-        eta_bar=MF_ETA,
-        inv_ts_coef=[cs_si * rho_mid / (rhoeff * s * omega_si) for s in s_grain],
-        dust_to_gas=dust_to_gas,
-        h_bar=H / REF_R,
-        zrange=REF_ZRANGE,
-        mask=False,
-    )
-    mf.advance_until(tbar)
-    for j in range(disc_ndust):
-        refs[j]["z_mf"] = mf.zc * REF_R
-        refs[j]["rho_mf"] = mf.rho_d[j] * rho_mid
+        refs[j] = {
+            "z": tva_sol.zc * REF_R,
+            "rho_tva": tva_sol.rho_d[j] * rho_mid,
+            "St": st[j],
+            "z_mf": mf.zc * REF_R,
+            "rho_mf": mf.rho_d[j] * rho_mid,
+        }
+        print(f"  j = {j}: midplane St = {st[j][MF_NZ // 2]:.4e}")
     return refs
 
 
@@ -267,7 +271,7 @@ def draw_density_profiles(ax, refs, dust_idx, z_bottom, z_top):
 def add_peak_inset(ax, refs, dust_idx, z_bottom, z_top):
     """
     Zoom on the peak of one dust species: INSET_XLIM in density and, in z, both sides of
-    the midplane up to just beyond the edges of the (gas-at-rest) reference distribution.
+    the midplane up to just beyond the edges of the (TVA) reference distribution.
     """
     ref = refs[dust_ids[dust_idx]]
     z_front = np.abs(ref["z"][ref["rho_tva"] > INSET_XLIM[0]]).max()
@@ -355,7 +359,7 @@ def plot_reference_panel(ax, refs, title):
     # number (top axis, green label) as the last entry. The legend is filled column by column:
     # invisible entries pad the columns if needed.
     rho_handles = [
-        Line2D([0], [0], linestyle="--", color=REF_TVA_COLOR, alpha=0.7, label="reference"),
+        Line2D([0], [0], linestyle="--", color=REF_TVA_COLOR, alpha=0.7, label="multifluid (TVA)"),
         Line2D([0], [0], linestyle="--", color=REF_MF_COLOR, label="multifluid (non-TVA)"),
     ] + [Line2D([0], [0], label=label, **style) for label, style in SIM_PROFILE_STYLES.items()]
     st_handle = Line2D([0], [0], linestyle="-", color=REF_ST_COLOR, label="St (top axis)")

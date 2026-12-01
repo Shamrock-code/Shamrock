@@ -7,11 +7,12 @@ box) once per positivity limiter (none, Ballabio, smooth, hard), then plot the
 vertical density profiles at the final time and the dust mass conservation
 history of the four runs side by side.
 
-The SPH (TVA) profiles are compared to a reference where the dust settles on a
-gas at rest (dashed black) and to the full gas + dust multifluid equations
-solved with a simple 1D scheme (dashed light blue), which shows how far the TVA
-results are from the non-TVA solution. The multifluid reference is computed
-when plotting, from the midplane density stored by each run.
+The SPH (TVA) profiles are compared to two 1D grid solutions of the gas + dust
+multifluid equations: one with the dust at its terminal velocity (TVA, with
+back-reaction, dashed black), which isolates the error of the SPH scheme, and
+the full equations (dashed light blue), which shows how far the TVA is from the
+non-TVA solution. Both are computed when plotting, from the midplane density
+stored by each run.
 
 This merges ``examples/sph/run_dustysettle_tva.py`` (one simulation) and
 ``examples/sph/plot_dustysettle_limiter_compare.py`` (the figure) into a single
@@ -47,7 +48,6 @@ from matplotlib.lines import Line2D
 from scipy.linalg import solve_banded
 from scipy.special import erfinv
 from shamrock.utils.DustMRNDistribution import DustMRNDistribution
-from shamrock.utils.numba_helper import maybe_njit
 from shamrock.utils.SimulationRunner import SimulationRunner, callback, simulation_setup
 
 import shamrock
@@ -152,12 +152,10 @@ cfl_force_inject = 0.1
 # Injection check
 max_v_inject_threshold = 3.0  # in units of cs
 
-# Analytical reference
-reference_tau = 0.025
-reference_Nz = 4000
-reference_zrange = 3.5  # in units of H
-multifluid_Nz = 4000  # cells of the multifluid (non-TVA) reference, must be even
-multifluid_order = 2  # order of the multifluid scheme (1 or 2)
+# 1D references
+reference_zrange = 3.5  # half height of the domain, in units of H
+multifluid_Nz = 4000  # cells of the multifluid references, must be even
+multifluid_order = 2  # order of the multifluid schemes (1 or 2)
 
 # Paths
 base_folder = f"_to_trash/stable_tva_solver/dusty_settle_lz{lz}/"
@@ -269,254 +267,23 @@ def compute_sj_new_j(model, patchdata, j):
 
 
 # %%
-# Analytical reference solution
-# ------------------------------------------
-
-
-# The matrix assembly loops are jitted with numba when available, but
-# ``solve_banded`` is a scipy function that numba cannot compile, so the solve
-# itself is done in plain Python by ``S_rho`` and ``S_v``.
-
-
-@maybe_njit
-def _S_rho_system(rho, v, vp, hz, tau, Nz):
-    """
-    Assemble the banded Crank-Nicolson system for the continuity equation.
-    """
-
-    npts = Nz + 2
-
-    ab_A = np.zeros((3, npts))
-    bd_main = np.zeros(npts)
-    bd_lower = np.zeros(npts)
-    bd_upper = np.zeros(npts)
-
-    # Interior points
-    for j in range(1, Nz + 1):
-        C1 = -tau / (8 * hz) * (v[j + 1] + vp[j + 1])
-        C2 = -tau / (8 * hz) * (v[j - 1] + vp[j - 1])
-
-        ab_A[2, j - 1] = C2
-        ab_A[1, j] = 1.0
-        ab_A[0, j + 1] = -C1
-
-        bd_lower[j] = -C2
-        bd_main[j] = 1.0
-        bd_upper[j] = C1
-
-    # Left boundary
-    C = -tau / (8 * hz) * (vp[0] + v[0] - vp[1] - v[1])
-
-    ab_A[1, 0] = 0.5 + C
-    ab_A[0, 1] = 0.5 + C
-
-    bd_main[0] = 0.5 - C
-    bd_upper[0] = 0.5 - C
-
-    # Right boundary
-    C = -tau / (8 * hz) * (vp[-1] + v[-1] - vp[-2] - v[-2])
-
-    ab_A[2, npts - 2] = 0.5 - C
-    ab_A[1, npts - 1] = 0.5 - C
-
-    bd_lower[npts - 1] = 0.5 + C
-    bd_main[npts - 1] = 0.5 + C
-
-    r = bd_main * rho
-    r[1:] += bd_lower[1:] * rho[:-1]
-    r[:-1] += bd_upper[:-1] * rho[1:]
-
-    return ab_A, r
-
-
-def S_rho(rho, v, vp, hz, tau, Nz):
-    """
-    Step rho forward using Crank-Nicolson on continuity equation.
-    """
-
-    ab_A, r = _S_rho_system(rho, v, vp, hz, tau, Nz)
-    ret = solve_banded((1, 1), ab_A, r)
-    ret = np.maximum(ret, 0)
-
-    ###################
-    # If there are zero values, propagate the zero value to the edges
-    ###################
-    n = len(ret)
-    center = n // 2
-
-    # Right side (center -> end)
-    right = ret[center:]
-    zero_mask_right = right == 0
-    propagate_right = np.cumsum(zero_mask_right) > 0
-    ret[center:] = right * (~propagate_right)
-
-    # Left side (center -> start)
-    left = ret[: center + 1][::-1]  # reverse
-    zero_mask_left = left == 0
-    propagate_left = np.cumsum(zero_mask_left) > 0
-    ret[: center + 1] = (left * (~propagate_left))[::-1]
-
-    return ret
-
-
-@maybe_njit
-def _S_v_system(v, vbar, vbarp, hz, zbar, tau, Nz, Stj):
-    """
-    Assemble the banded Crank-Nicolson system for the velocity equation.
-    """
-
-    npts = Nz + 2
-
-    ab_A = np.zeros((3, npts))
-    bd_main = np.zeros(npts)
-    bd_lower = np.zeros(npts)
-    bd_upper = np.zeros(npts)
-    E0 = np.zeros_like(v)
-
-    for j in range(1, Nz + 1):
-        E0[j] = -zbar[j] / (1 + zbar[j] ** 2) ** 1.5
-
-        E1 = (vbar[j] + vbarp[j]) / (8 * hz)
-        E2 = 1.0 / (2.0 * Stj[j])
-
-        ab_A[2, j - 1] = -E1
-        ab_A[1, j] = 1.0 / tau + E2
-        ab_A[0, j + 1] = E1
-
-        bd_lower[j] = E1
-        bd_main[j] = 1.0 / tau - E2
-        bd_upper[j] = -E1
-
-    # Boundary conditions
-    ab_A[1, 0] = 1
-    ab_A[0, 1] = 1
-
-    ab_A[2, npts - 2] = 1
-    ab_A[1, npts - 1] = 1
-
-    r = bd_main * v
-    r[1:] += bd_lower[1:] * v[:-1]
-    r[:-1] += bd_upper[:-1] * v[1:]
-    r += E0
-
-    return ab_A, r
-
-
-def S_v(v, vbar, vbarp, rho, rhop, hz, zbar, tau, Nz, Stj):
-    """
-    Step velocity forward using Crank-Nicolson.
-    """
-
-    ab_A, r = _S_v_system(v, vbar, vbarp, hz, zbar, tau, Nz, Stj)
-    return solve_banded((1, 1), ab_A, r)
-
-
-class ReferenceDustySettle:
-    def __init__(self, Nz, H, rho_mid, R0, dust_to_gas, dt):
-        self.H = H
-        self.rho_mid = rho_mid
-        self.rho_0 = rho_mid * np.sqrt(2 * np.pi)
-        self.R0 = R0
-        self.dust_to_gas = dust_to_gas
-        self.dt = dt
-
-        self.Nz = Nz
-
-        zout = reference_zrange * H / R0
-        zmin = -zout
-        zmax = zout
-
-        self.hz = (zmax - zmin) / self.Nz
-
-        # exactly Nz+2 points
-        self.zbar = np.linspace(zmin - 0.5 * self.hz, zmax + 0.5 * self.hz, Nz + 2)
-
-    def z_arr(self):
-        return self.zbar * self.R0
-
-    def rho_g_func(self, z):
-        loc_h = self.H
-        ampl = self.rho_0 / (np.sqrt(2 * np.pi))
-        return ampl * np.exp(-(z**2) / (2 * loc_h * loc_h))
-
-    def rho_d_bar_func(self, z):
-
-        mask = 1 / (1 + np.exp((np.abs(z) - 1.75 * H) / (H / 16)))
-
-        return mask * self.dust_to_gas * self.rho_g_func(z) / self.rho_mid
-
-    def gen_IC(self, rhoeff, sj, cs, OmegaK):
-
-        self.rhog = self.rho_g_func(self.z_arr())
-
-        self.rho = self.rho_d_bar_func(self.z_arr())
-        self.v = np.zeros_like(self.rho)
-
-        self.ts = rhoeff * sj / (cs * self.rhog)
-        self.Stj = self.ts * OmegaK
-
-        self.tbar = 0.0
-
-    def advance(self, tau):
-
-        rhop = S_rho(self.rho, self.v, self.v, self.hz, tau, self.Nz)
-
-        vp = S_v(self.v, self.v, self.v, self.rho, rhop, self.hz, self.zbar, tau, self.Nz, self.Stj)
-
-        rhop = S_rho(self.rho, self.v, vp, self.hz, tau, self.Nz)
-
-        self.v = S_v(self.v, self.v, vp, self.rho, rhop, self.hz, self.zbar, tau, self.Nz, self.Stj)
-
-        self.rho = rhop
-
-        self.tbar += tau
-
-    def advance_until(self, tfinal):
-        while self.tbar < tfinal:
-            self.advance(self.dt)
-
-
-class ReferenceDustySettleAll:
-    def __init__(self, rhomid):
-        self.rhomid = rhomid
-        self.tau = reference_tau
-
-        self.vK = kep_profile(R0) * codeu.to("m") / codeu.to("s")
-        self.OmegaK = omega_k(R0) * codeu.to("s") ** -1
-        self.tK = 1 / self.OmegaK
-
-        self.rhoscale = self.rhomid
-        self.tscale = self.tK
-
-        self.cs = cs * codeu.to("m") / codeu.to("s")
-
-        self.soluces = []
-        for j in range(ndust):
-            mrn_weight_j = mrn_distribution.mrn_weight[j]
-            eps_j = mrn_weight_j * epsilon_base
-            dtg_j = eps_j / (1 - epsilon_base)
-            self.soluces.append(
-                ReferenceDustySettle(reference_Nz, H, self.rhomid, R0, dtg_j, self.tau)
-            )
-
-            rhoeff = mrn_distribution.rho_grains_si_edges[j] * np.sqrt(np.pi * gamma / 8)
-
-            self.soluces[j].gen_IC(rhoeff, mrn_distribution.grain_size_si[j], self.cs, self.OmegaK)
-
-    def evolve_until(self, t):
-        for k in range(ndust):
-            self.soluces[k].advance_until(t * codeu.to("s") / self.tscale)
-
-
-# %%
-# Multifluid (non-TVA) reference solution
+# Multifluid reference solutions
 # ------------------------------------------
 #
-# The reference above evolves each dust species on a gas held at rest. To see how far the
-# TVA results are from the general dust-gas problem, we also solve the full 1D multifluid
-# equations: one continuity and one momentum equation for the gas and for each dust species,
-# isothermal gas pressure, vertical gravity, Epstein drag with back-reaction on the gas, and
-# the same velocity dissipation as the SPH run (acting on the barycentric velocity).
+# The SPH profiles are compared to two 1D solutions of the dust-gas problem, with one continuity
+# and one momentum equation for the gas and for each dust species, isothermal gas pressure,
+# vertical gravity, Epstein drag with back-reaction on the gas, and the same velocity
+# dissipation as the SPH run (acting on the barycentric velocity):
+#
+# - ``tva=False``: the full multifluid equations, which shows how far the TVA results are from
+#   the non-TVA solution.
+# - ``tva=True``: at each step the dust velocity is replaced by its terminal velocity
+#   v_j = v_g + t_j^g (1/rho) dP/dz (t_j^g = 1 / (inv_ts_coef_j rho_g) the stopping time of a
+#   grain in the gas, rho = rho_g + sum_k rho_k). The drag on the gas then reduces to
+#   (rho_d / rho) dP/dz, so the gas feels -(1/rho) dP/dz: the back-reaction of the TVA. These
+#   are the TVA monofluid equations of the SPH run (``ComputeDustTtilde``), up to time
+#   derivatives of the drift that the TVA neglects, without the SPH discretisation: comparing
+#   the SPH profiles to it isolates the error of the SPH scheme (and of the positivity limiters).
 #
 # The scheme is kept simple: staggered grid (densities at cell centres, velocities at faces,
 # closed walls), upwind continuity, upwind velocity advection (Godunov flux of v^2/2), explicit
@@ -525,10 +292,19 @@ class ReferenceDustySettleAll:
 # piecewise constant with semi-implicit Euler + backward-Euler drag; with ``order=2`` it is
 # van Leer limited (MUSCL) with a midpoint predictor-corrector and Crank-Nicolson drag. The gas
 # starts in discrete hydrostatic equilibrium, so it stays at rest without dust.
+#
+# With ``tva=True`` there is no drag step: the gas is advanced with the dust frozen, then the
+# dust is advected by its terminal velocity with an adaptive implicit-explicit upwind step
+# (explicit, van Leer MUSCL with ``order=2``, on the faces where the Courant number is below
+# 1/2, backward-Euler first order on the others). At a few H the terminal velocity of the
+# largest grains is far above the sound speed (St >> 1) and a fully explicit step would need a
+# time step ~50 times smaller; the implicit faces only appear there, where there is (almost) no
+# dust. The time step is then limited by the sound speed and by the diffusion-like character of
+# the TVA (dt < hz^2 / (2 cs^2 sum_j eps_j t_j^g)).
 
 
 def vertical_gravity(zbar):
-    """Vertical gravity in units of vK * OmegaK (same as in ``S_v``)."""
+    """Vertical gravity in units of vK * OmegaK."""
     return -zbar / (1 + zbar**2) ** 1.5
 
 
@@ -541,15 +317,49 @@ def van_leer_slope(q):
     return slope
 
 
-def continuity_rate(rho, v, hz, second_order):
-    """-d(rho v)/dz for cell-centred rho, v at faces (zero at the walls), upwind face rho."""
+def upwind_flux(rho, v, second_order):
+    """rho v at the faces (zero at the walls) for cell-centred rho, v at faces, upwind face rho."""
     slope = van_leer_slope(rho) if second_order else 0 * rho
     v_in = v[..., 1:-1]
     rho_l = rho[..., :-1] + 0.5 * slope[..., :-1]
     rho_r = rho[..., 1:] - 0.5 * slope[..., 1:]
     flux = np.zeros_like(v)
     flux[..., 1:-1] = v_in * np.where(v_in > 0, rho_l, rho_r)
+    return flux
+
+
+def continuity_rate(rho, v, hz, second_order):
+    """-d(rho v)/dz for cell-centred rho, v at faces (zero at the walls), upwind face rho."""
+    flux = upwind_flux(rho, v, second_order)
     return -(flux[..., 1:] - flux[..., :-1]) / hz
+
+
+def imex_upwind_step(rho, u, dt, hz, second_order, courant_max=0.5):
+    """
+    Adaptive implicit-explicit step of d rho/dt + d(rho u)/dz = 0 (rho cell centred, u at the
+    faces, closed walls), for a single species. The faces with a Courant number
+    |u| dt / hz <= courant_max use the explicit upwind flux of rho^n (van Leer MUSCL if
+    ``second_order``), the others the backward-Euler, first order upwind flux of rho^{n+1}.
+    Stable whatever the time step, and conserves the mass exactly.
+    """
+    courant = (dt / hz) * u
+    implicit = np.abs(courant) > courant_max
+    implicit[[0, -1]] = False
+
+    flux_explicit = np.where(implicit, 0.0, upwind_flux(rho, u, second_order))
+    rhs = rho - (dt / hz) * (flux_explicit[1:] - flux_explicit[:-1])
+    if not implicit.any():
+        return rhs
+
+    up = np.where(implicit, np.maximum(courant, 0), 0.0)
+    um = np.where(implicit, np.minimum(courant, 0), 0.0)
+
+    # cell i is between the faces i and i + 1
+    ab = np.zeros((3, len(rho)))
+    ab[0, 1:] = um[1:-1]  # A[i, i+1]
+    ab[1, :] = 1 + up[1:] - um[:-1]  # A[i, i]
+    ab[2, :-1] = -up[1:-1]  # A[i, i-1]
+    return solve_banded((1, 1), ab, rhs)
 
 
 def advection_rate(v, hz, second_order):
@@ -589,7 +399,7 @@ def drag_solve(r_g, r_d, rho_g_f, rho_d_f, a):
 
 
 class MultifluidDustySettle:
-    def __init__(self, Nz, cs_bar, eta_bar, inv_ts_coef, dust_to_gas, order=2, cfl=0.4):
+    def __init__(self, Nz, cs_bar, eta_bar, inv_ts_coef, dust_to_gas, order=2, cfl=0.4, tva=False):
         """
         Dimensionless units: z / R0, v / vK, t * OmegaK, rho / rho_mid.
 
@@ -597,7 +407,9 @@ class MultifluidDustySettle:
         eta_bar     : velocity dissipation rate
         inv_ts_coef : 1/t_j = inv_ts_coef[j] * rho_g (Epstein drag, gas density)
         dust_to_gas : initial dust-to-gas ratio of each species (before the mask)
-        order       : 1 or 2, order of the scheme in space and time
+        order       : 1 or 2, order of the scheme in space and time (with ``tva``, the dust
+                      step is first order in time)
+        tva         : dust at its terminal velocity (terminal velocity approximation)
         """
         if Nz % 2 != 0:
             raise ValueError("Nz must be even (the midplane is a face)")
@@ -609,6 +421,7 @@ class MultifluidDustySettle:
         self.inv_ts_coef = np.asarray(inv_ts_coef)
         self.order = order
         self.cfl = cfl
+        self.tva = tva
 
         zout = reference_zrange * H / R0
         self.hz = 2 * zout / Nz
@@ -626,13 +439,35 @@ class MultifluidDustySettle:
 
         mask = 1 / (1 + np.exp((np.abs(self.zc) - 1.75 * H / R0) / (H / R0 / 16)))
         self.rho_d = np.array([dtg * mask * self.rho_g for dtg in dust_to_gas])
-        self.v_d = np.zeros((len(dust_to_gas), Nz + 1))
+        if tva:
+            self.v_d = self.v_g[None, :] + self.terminal_drift(self.rho_g, self.rho_d)
+        else:
+            self.v_d = np.zeros((len(dust_to_gas), Nz + 1))
 
         self.tbar = 0.0
 
     def get_dt(self):
-        vmax = max(self.cs2**0.5 + np.abs(self.v_g).max(), np.abs(self.v_d).max())
-        return self.cfl * self.hz / vmax
+        if not self.tva:
+            vmax = max(self.cs2**0.5 + np.abs(self.v_g).max(), np.abs(self.v_d).max())
+            return self.cfl * self.hz / vmax
+
+        # the dust step is stable whatever the drift velocity, but the TVA is diffusion-like,
+        # with a diffusion coefficient cs^2 sum_j eps_j t_j^g
+        dt_sound = self.hz / (self.cs2**0.5 + np.abs(self.v_g).max())
+        rho = self.rho_g + np.sum(self.rho_d, axis=0)
+        eps_t = np.sum(self.rho_d / self.inv_ts_coef[:, None], axis=0) / (rho * self.rho_g)
+        diff_max = self.cs2 * eps_t.max()
+        dt_diff = self.hz**2 / (2 * diff_max) if diff_max > 0 else np.inf
+        return self.cfl * min(dt_sound, dt_diff)
+
+    def terminal_drift(self, rho_g, rho_d):
+        """TVA drift v_j - v_g = t_j^g (1/rho) dP/dz of each species at the faces."""
+        rho_f = to_faces(rho_g) + np.sum(to_faces(rho_d), axis=0)
+        # (1/rho_g) dP/dz, written with ln rho_g as in ``accelerations``
+        grad_P_over_rho_g = np.zeros_like(rho_f)
+        grad_P_over_rho_g[1:-1] = self.cs2 * np.diff(np.log(rho_g)) / self.hz
+        # t_j^g (1/rho) dP/dz = (1/rho_g) dP/dz / (inv_ts_coef_j rho)
+        return grad_P_over_rho_g[None, :] / (self.inv_ts_coef[:, None] * rho_f[None, :])
 
     def density_rates(self, rho_g, v_g, rho_d, v_d):
         second_order = self.order == 2
@@ -641,7 +476,7 @@ class MultifluidDustySettle:
         return drho_g, drho_d
 
     def accelerations(self, rho_g, v_g, rho_d, v_d):
-        """Accelerations other than the drag."""
+        """Accelerations other than the drag (with ``tva``, the gas one includes the drag)."""
         hz = self.hz
         second_order = self.order == 2
 
@@ -652,6 +487,10 @@ class MultifluidDustySettle:
 
         grad_P_over_rho = np.zeros_like(v_g)
         grad_P_over_rho[1:-1] = self.cs2 * np.diff(np.log(rho_g)) / hz
+        if self.tva:
+            # the drag of the dust at its terminal velocity, (rho_d / rho) dP/dz, turns the
+            # (1/rho_g) dP/dz of the gas into (1/rho) dP/dz
+            grad_P_over_rho *= rho_g_f / (rho_g_f + np.sum(rho_d_f, axis=0))
 
         acc_g = -advection_rate(v_g, hz, second_order) - grad_P_over_rho + self.g_f
         acc_d = -advection_rate(v_d, hz, second_order) + self.g_f
@@ -700,8 +539,41 @@ class MultifluidDustySettle:
         )
         return self.rho_g + dt * drho_g, v_g, self.rho_d + dt * drho_d, v_d
 
-    def advance(self, dt):
+    def gas_euler_step(self, dt):
+        """Semi-implicit Euler step of the gas alone (``tva``, dust frozen)."""
+        second_order = self.order == 2
+        rho_g = self.rho_g + dt * continuity_rate(self.rho_g, self.v_g, self.hz, second_order)
+        acc_g, _ = self.accelerations(rho_g, self.v_g, self.rho_d, self.v_d)
+        return rho_g, self.v_g + dt * acc_g
+
+    def tva_step(self, dt):
+        """
+        TVA step: the gas with the dust frozen (semi-implicit Euler, or midpoint
+        predictor-corrector with ``order=2``), then the dust advected by its terminal velocity
+        at t^n, and the new terminal velocity.
+        """
+        second_order = self.order == 2
         if self.order == 1:
+            rho_g, v_g = self.gas_euler_step(dt)
+        else:
+            rho_g_h, v_g_h = self.gas_euler_step(0.5 * dt)
+            acc_g, _ = self.accelerations(rho_g_h, v_g_h, self.rho_d, self.v_d)
+            rho_g = self.rho_g + dt * continuity_rate(rho_g_h, v_g_h, self.hz, second_order)
+            v_g = self.v_g + dt * acc_g
+
+        rho_d = np.array(
+            [
+                imex_upwind_step(self.rho_d[j], self.v_d[j], dt, self.hz, second_order)
+                for j in range(len(self.rho_d))
+            ]
+        )
+        v_d = v_g[None, :] + self.terminal_drift(rho_g, rho_d)
+        return rho_g, v_g, rho_d, v_d
+
+    def advance(self, dt):
+        if self.tva:
+            rho_g, v_g, rho_d, v_d = self.tva_step(dt)
+        elif self.order == 1:
             rho_g, v_g, rho_d, v_d = self.euler_step(dt)
         else:
             rho_g, v_g, rho_d, v_d = self.midpoint_step(dt)
@@ -722,7 +594,7 @@ class MultifluidDustySettle:
 
 
 class MultifluidDustySettleAll:
-    def __init__(self, rhomid):
+    def __init__(self, rhomid, tva=False):
         self.rhomid = rhomid
 
         self.vK = kep_profile(R0) * codeu.to("m") / codeu.to("s")
@@ -753,10 +625,18 @@ class MultifluidDustySettleAll:
             inv_ts_coef=inv_ts_coef,
             dust_to_gas=dust_to_gas,
             order=multifluid_order,
+            tva=tva,
         )
 
     def evolve_until(self, t):
         self.sol.advance_until(t * codeu.to("s") / self.tscale)
+
+    def plots(self):
+        """Dust density profile of each species, in code units of length and in kg/m^3."""
+        return [
+            {"z": self.sol.zc * self.rscale, "rho": self.sol.rho_d[i] * self.rhoscale}
+            for i in range(ndust)
+        ]
 
 
 # %%
@@ -795,8 +675,6 @@ class DustySettleSimulation(SimulationRunner):
         model = shamrock.get_Model_SPH(context=self.ctx, vector_type="f64_3", sph_kernel="M6")
         self.analysis_dust_mass = shamrock.model_sph.analysisDustMass(model=model)
 
-        self.reference = None
-
         super().__init__(model)
 
     def collect_rho_z(self):
@@ -805,22 +683,16 @@ class DustySettleSimulation(SimulationRunner):
         rho = self.model.get_particle_mass() * (self.model.get_hfact() / np.array(hpart)) ** 3
         return dic, rho
 
-    def get_reference(self):
+    def save_rhomid(self):
         """
-        The reference solution is normalised by the midplane density measured on
-        the first analysis after the injection. It is stored on disk so that a
-        restarted run builds the exact same reference.
+        The 1D references are normalised by the midplane density measured on the
+        first analysis after the injection. It is stored on disk (once) so that a
+        restarted run keeps the same value.
         """
-        if self.reference is None:
-            filepath = self.dump_folder + "reference_rhomid.json"
-            if os.path.exists(filepath):
-                rhomid = load_rhomid(self.dump_folder)
-            else:
-                _, rho = self.collect_rho_z()
-                rhomid = float(rho.max() * to_dens)
-                write_json(filepath, {"rhomid": rhomid})
-            self.reference = ReferenceDustySettleAll(rhomid)
-        return self.reference
+        filepath = self.dump_folder + "reference_rhomid.json"
+        if not os.path.exists(filepath):
+            _, rho = self.collect_rho_z()
+            write_json(filepath, {"rhomid": float(rho.max() * to_dens)})
 
     def save_dust_mass(self, ianalysis, dust_mass):
         filepath = self.dump_folder + "dust_mass.json"
@@ -955,13 +827,8 @@ class DustySettleSimulation(SimulationRunner):
     def analysis(self, j):
         model_time = self.model.get_time()
 
-        reference_plots = None
         if model_time > tinject:
-            reference = self.get_reference()
-            reference.evolve_until(model_time - tinject)
-            reference_plots = [
-                {"z": sol.z_arr(), "rho": sol.rho * reference.rhoscale} for sol in reference.soluces
-            ]
+            self.save_rhomid()
 
         dust_mass = self.analysis_dust_mass.get_dust_mass()
 
@@ -982,7 +849,6 @@ class DustySettleSimulation(SimulationRunner):
             "to_dens": to_dens,
             "grain_size_si": mrn_distribution.grain_size_si,
             "rho_dust_all": np.sum(s_j**2, axis=1) * to_dens,
-            "reference_plots": reference_plots,
         }
         if shamrock.sys.world_rank() == 0:
             np.save(self.dump_folder + f"snapshot_data_{j:04d}.npy", snapshot_data)
@@ -1021,10 +887,10 @@ def load_dust_mass(dump_folder):
     return t, values
 
 
-def compute_multifluid_plots(rhomid, snapshot_index, time):
+def compute_multifluid_plots(rhomid, snapshot_index, time, tva):
     """
-    Multifluid (non-TVA) reference at ``time`` after the injection, normalised by
-    the midplane density ``rhomid`` (same as the gas-at-rest reference).
+    Multifluid reference (TVA or not) at ``time`` after the injection,
+    normalised by the midplane density ``rhomid``.
 
     It does not depend on the limiter, so it is computed once for all the panels.
     It takes about a minute, so the result is cached in ``base_folder`` and only
@@ -1032,44 +898,39 @@ def compute_multifluid_plots(rhomid, snapshot_index, time):
     """
     key = {"rhomid": rhomid, "time": time, "Nz": multifluid_Nz, "order": multifluid_order}
 
-    cache_path = base_folder + f"multifluid_reference_{snapshot_index:04d}.npy"
+    name = "multifluid_tva" if tva else "multifluid"
+    cache_path = base_folder + f"{name}_reference_{snapshot_index:04d}.npy"
     if os.path.exists(cache_path):
         cached = load_snapshot(cache_path)
         if cached["key"] == key:
             return cached["plots"]
 
-    multifluid = MultifluidDustySettleAll(rhomid)
-    multifluid.evolve_until(time)
-    mf = multifluid.sol
-    plots = [
-        {"z": mf.zc * multifluid.rscale, "rho": mf.rho_d[i] * multifluid.rhoscale}
-        for i in range(ndust)
-    ]
+    reference = MultifluidDustySettleAll(rhomid, tva=tva)
+    reference.evolve_until(time)
+    plots = reference.plots()
     np.save(cache_path, {"key": key, "plots": plots})
     return plots
 
 
-def plot_rho(ax, snapshot_data, multifluid_plots, dust_colors):
+def plot_rho(ax, snapshot_data, tva_plots, multifluid_plots, dust_colors):
     z = snapshot_data["z"]
     s_j = snapshot_data["s_j"]
     rho = snapshot_data["rho"]
     to_dens = snapshot_data["to_dens"]
     rho_dust_all = snapshot_data["rho_dust_all"]
-    reference_plots = snapshot_data["reference_plots"]
 
     for i in range(ndust):
         c = dust_colors[i]
         ax.scatter(z, s_j[:, i] ** 2 * to_dens, s=sz, color=c, edgecolors="none", rasterized=True)
 
-        if reference_plots is not None:
-            ax.plot(
-                reference_plots[i]["z"],
-                reference_plots[i]["rho"],
-                "--",
-                linewidth=1,
-                color="0.0",
-                alpha=0.7,
-            )
+        ax.plot(
+            tva_plots[i]["z"],
+            tva_plots[i]["rho"],
+            "--",
+            linewidth=1,
+            color="0.0",
+            alpha=0.7,
+        )
 
         ax.plot(
             multifluid_plots[i]["z"],
@@ -1128,12 +989,13 @@ def plot_limiter_comparison(snapshot_index):
     grain_size_si = snapshots[0][1]["grain_size_si"]
     time = snapshots[0][1]["time"]
 
-    # same multifluid reference for all the panels, normalised by the midplane
-    # density of the first run
+    # same 1D references for all the panels, normalised by the midplane density
+    # of the first run
+    rhomid = load_rhomid(dump_folders[limiter_panels[0][0]])
+    print("computing the multifluid TVA reference")
+    tva_plots = compute_multifluid_plots(rhomid, snapshot_index, time, tva=True)
     print("computing the multifluid reference")
-    multifluid_plots = compute_multifluid_plots(
-        load_rhomid(dump_folders[limiter_panels[0][0]]), snapshot_index, time
-    )
+    multifluid_plots = compute_multifluid_plots(rhomid, snapshot_index, time, tva=False)
 
     dust_cmap = plt.colormaps[cmap]
     dust_norm = mcolors.LogNorm(vmin=grain_size_si.min(), vmax=grain_size_si.max() * 10)
@@ -1155,7 +1017,7 @@ def plot_limiter_comparison(snapshot_index):
     fig.subplots_adjust(left=0.12, right=1.05, top=0.90, bottom=0.10)
 
     for ax, (label, snapshot_data) in zip(axes_rho, snapshots):
-        plot_rho(ax, snapshot_data, multifluid_plots, dust_colors)
+        plot_rho(ax, snapshot_data, tva_plots, multifluid_plots, dust_colors)
         ax.set_title(label)
 
     axes_rho[0].set_ylabel(r"$\rho$ [kg/m$^3$]")
@@ -1189,13 +1051,13 @@ def plot_limiter_comparison(snapshot_index):
         markeredgecolor="none",
         label="dust",
     )
-    analytic_handle = Line2D(
+    tva_handle = Line2D(
         [0],
         [0],
         linestyle="--",
         color="0.0",
         alpha=0.7,
-        label="reference",
+        label="multifluid (TVA)",
     )
     multifluid_handle = Line2D(
         [0],
@@ -1205,7 +1067,7 @@ def plot_limiter_comparison(snapshot_index):
         label="multifluid (non-TVA)",
     )
     axes_rho[-1].legend(
-        handles=[gas_handle, dust_handle, analytic_handle, multifluid_handle],
+        handles=[gas_handle, dust_handle, tva_handle, multifluid_handle],
         loc="upper right",
         fontsize=6,
     )

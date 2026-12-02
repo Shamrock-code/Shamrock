@@ -8,7 +8,6 @@ and how to attach sink particles to an SPH model.
 
 import matplotlib.pyplot as plt
 import numpy as np
-
 import shamrock as chama
 
 # %%
@@ -33,12 +32,12 @@ c = ucte.c()
 M1 = 1000000.0  # Mass of the first body (in solar mass)
 M2 = 1000000.0  # Mass of the second body
 Rs = 2 * G * (M1 + M2) / c**2  # Sch radius
-A = 54.5*Rs  # Semi major axis
+A = 200*Rs  # Semi major axis
 E = 0.02  # excentricity
 
 
 # Spins (aligned with the orbital angular momentum)
-a1 = 0.9 # between 0 and 1 (first body spin)
+a1 = 0.0 # between 0 and 1 (first body spin)
 a2 = 0.0  # second body spin
 theta = np.pi / 3
 spin_axis = np.array([0.0, np.sin(theta), np.cos(theta)])  # axis of spin (unit vector)
@@ -51,8 +50,8 @@ spin_vec_2 = spin_mag_2 * spin_axis
 # %%
 # Simulation parameters
 T = 2 * np.pi * np.sqrt(A * A * A / (G * (M1 + M2)))  # number of years
-n_orbits = 10  # Number of orbit to plot
-SF = 500  # safety factor (increase it if you're working with high excentricity)
+n_orbits = 200  # Number of orbit to plot
+SF = 100  # safety factor (increase it if you're working with high excentricity)
 
 N_per_orbits = SF * 20 / (np.sqrt(1 + E) * (1 - E) ** (3 / 2))  # number of time steps per orbit
 n_steps = int(n_orbits * N_per_orbits)  # number of steps to evolve
@@ -122,10 +121,10 @@ def build_binary_sph_model(
     dt_=dt,
     split_load=10_000_000,
     merge_load=1,
-    compute_op=True,
+    compute_op=False,
     compute_so=False,
-    compute_ss=True,
-    compute_rr=True,
+    compute_ss=False,
+    compute_rr=False,
 ):
     ctx = chama.Context()
     ctx.pdata_layout_new()
@@ -351,7 +350,7 @@ if __name__ == "__main__":
         yaw=0.0,
         racc=0.001,
         compute_op=True,
-        compute_so=False,
+        compute_so=True,
         compute_ss=True,
         compute_rr=True,
     )
@@ -627,7 +626,7 @@ def plot_spins(snapshots):
     plt.xlabel("Time")
     plt.ylabel("Spin")
 
-    plt.title("Evolution of the spins components")
+    plt.title("Evolution of the spin components")
 
     plt.grid(alpha=0.3)
     plt.legend(ncol=2)
@@ -693,12 +692,12 @@ def save_orbital_elements(snapshots, m1, m2, filename="elements_orbitaux_sham.cs
 
 
 # Plots
-plot_eccentricity(snapshots, m1, m2)
-plot_eccentricity_vector(snapshots, m1, m2)
-plot_inclination(snapshots)
-plot_semimajor_axis(snapshots, m1, m2)
-plot_omega(snapshots, m1, m2)
-save_orbital_elements(snapshots, m1, m2, filename="Path")
+#plot_eccentricity(snapshots, m1, m2)
+#plot_eccentricity_vector(snapshots, m1, m2)
+#plot_inclination(snapshots)
+#plot_semimajor_axis(snapshots, m1, m2)
+#plot_omega(snapshots, m1, m2)
+save_orbital_elements(snapshots, m1, m2, filename="elements_orbitaux_sham.csv")
 
 
 sinks = model.get_sinks()

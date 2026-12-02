@@ -590,7 +590,7 @@ def plot_omega(snapshots, m1, m2):
 
     omega = np.array([compute_omega(snap, m1, m2) for snap in snapshots])
 
-    omega = np.degrees((np.radians(omega)))
+    omega = np.degrees(np.unwrap(np.radians(omega)))
 
     plt.figure(figsize=(8, 4))
     plt.plot(times, omega, lw=2)

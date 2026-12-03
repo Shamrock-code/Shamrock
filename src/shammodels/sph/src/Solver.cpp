@@ -82,6 +82,7 @@
 #include "shammodels/sph/modules/SetDustStoppingTimeEpstein.hpp"
 #include "shammodels/sph/modules/SetWhenMask.hpp"
 #include "shammodels/sph/modules/SinkParticlesAccreteQuantities.hpp"
+#include "shammodels/sph/modules/SinkParticlesAddSPHForces.hpp"
 #include "shammodels/sph/modules/SinkParticlesEvictAccretedParticles.hpp"
 #include "shammodels/sph/modules/SinkParticlesFlagAccreteHard.hpp"
 #include "shammodels/sph/modules/SinkSelfGravityHost.hpp"
@@ -282,6 +283,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
     bool has_epsilon_field                     = solver_config.dust_config.has_epsilon_field();
     bool has_deltav_field                      = solver_config.dust_config.has_deltav_field();
     bool has_s_j_field                         = solver_config.dust_config.has_s_j_field();
+    bool has_freeze_flag_field                 = solver_config.has_field_freeze_flag();
 
     using namespace shamrock::solvergraph;
 
@@ -385,6 +387,9 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
 
         u32 ndust = solver_config.dust_config.get_dust_nvar();
         solver_graph.register_edge("Ts_j", Field<Tscal>(ndust, "Ts_j", "Ts_j"));
+    }
+    if (has_freeze_flag_field) {
+        solver_graph.register_edge("freeze_flag", FieldRefs<u32>("freeze_flag", "f_{\\rm freeze}"));
     }
 
     {
@@ -587,9 +592,68 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     solver_graph.get_edge_ptr<FieldRefs<Tscal>>("ds_j_dt"));
             attach_field_sequence.push_back(attach_ds_j_dt);
         }
+        if (has_freeze_flag_field) {
+            auto attach_freeze_flag = solver_graph.register_node(
+                "attach_freeze_flag", GetFieldRefFromLayer<u32>(pdl, "freeze_flag"));
+            shambase::get_check_ref(attach_freeze_flag)
+                .set_edges(
+                    solver_graph.get_edge_ptr<PatchDataLayerRefs>("scheduler_patchdata"),
+                    solver_graph.get_edge_ptr<FieldRefs<u32>>("freeze_flag"));
+            attach_field_sequence.push_back(attach_freeze_flag);
+        }
+
         solver_graph.register_node(
             "attach fields to scheduler",
             OperationSequence("attach fields", std::move(attach_field_sequence)));
+    }
+
+    ////////////////////////////////////////////////////////////////////////////////////////
+    // freeze boundary particles
+    ////////////////////////////////////////////////////////////////////////////////////////
+
+    if (has_freeze_flag_field) {
+        // Boundary particles (freeze_flag != 0) keep all their evolved quantities: every time
+        // derivative is set to zero, so that the leapfrog kicks and the corrector leave them
+        // unchanged, while the drift moves them at their constant velocity.
+        std::vector<std::shared_ptr<shamrock::solvergraph::INode>> freeze_sequence;
+
+        auto add_freeze_node = [&](const std::string &edge_name, auto zero, u32 nvar) {
+            using T   = decltype(zero);
+            auto node = solver_graph.register_node(
+                "freeze_" + edge_name, modules::SetWhenMask<T>(zero, nvar));
+            shambase::get_check_ref(node).set_edges(
+                solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+                solver_graph.get_edge_ptr<FieldRefs<u32>>("freeze_flag"),
+                solver_graph.get_edge_ptr<FieldRefs<T>>(edge_name));
+            freeze_sequence.push_back(node);
+        };
+
+        add_freeze_node("axyz", Tvec{0, 0, 0}, 1);
+        add_freeze_node("duint", Tscal{0}, 1);
+
+        if (has_b_field) {
+            add_freeze_node("dB/rho", Tvec{0, 0, 0}, 1);
+        }
+        if (has_psi_field) {
+            add_freeze_node("dpsi/ch", Tscal{0}, 1);
+        }
+
+        if (has_epsilon_field) {
+            u32 ndust = solver_config.dust_config.get_dust_nvar();
+            add_freeze_node("dtepsilon", Tscal{0}, ndust);
+        }
+        if (has_deltav_field) {
+            u32 ndust = solver_config.dust_config.get_dust_nvar();
+            add_freeze_node("dtdeltav", Tvec{0, 0, 0}, ndust);
+        }
+        if (has_s_j_field) {
+            u32 ndust = solver_config.dust_config.get_dust_nvar();
+            add_freeze_node("ds_j_dt", Tscal{0}, ndust);
+        }
+
+        solver_graph.register_node(
+            "freeze boundary particles",
+            OperationSequence("freeze boundary particles", std::move(freeze_sequence)));
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////
@@ -1169,6 +1233,11 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////
+    // sink <-> SPH particles gravitational interaction
+    ////////////////////////////////////////////////////////////////////////////////////////
+    init_sink_sph_forces_graph();
+
+    ////////////////////////////////////////////////////////////////////////////////////////
     // external force (point mass) accretion
     ////////////////////////////////////////////////////////////////////////////////////////
     {
@@ -1306,6 +1375,11 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         seq.push_back(solver_graph.get_node_ptr_base("dt_to_half_dt"));
         seq.push_back(solver_graph.get_node_ptr_base("set_gpart_mass"));
         seq.push_back(solver_graph.get_node_ptr_base("attach fields to scheduler"));
+        if (has_freeze_flag_field) {
+            // the derivatives may come from a dump or a setup, ensure that the predictor kicks
+            // nothing on the boundary particles
+            seq.push_back(solver_graph.get_node_ptr_base("freeze boundary particles"));
+        }
         seq.push_back(solver_graph.get_node_ptr_base("leapfrog predictor"));
         if (do_part_killing_step) {
             seq.push_back(solver_graph.get_node_ptr_base("part killing step"));
@@ -1405,6 +1479,84 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     sg_inode,
                 }));
     }
+}
+
+template<class Tvec, template<class> class Kern>
+void shammodels::sph::Solver<Tvec, Kern>::init_sink_sph_forces_graph() {
+
+    using namespace shamrock::solvergraph;
+
+    PatchScheduler &sched = scheduler();
+
+    SolverGraph &solver_graph = storage.solver_graph;
+    auto &sync_data           = sched.synchronized_data;
+
+    shamrock::patch::PatchDataLayerLayout &pdl = sched.pdl_old();
+
+    solver_graph.register_edge("constant_G", IDataEdge<Tscal>("constant_G", "G"));
+    solver_graph.register_edge("axyz_ext", FieldRefs<Tvec>("axyz_ext", "\\mathbf{a}_{\\rm ext}"));
+
+    auto set_constant_G = solver_graph.register_node(
+        "set_constant_G", NodeSetEdge<IDataEdge<Tscal>>([&](IDataEdge<Tscal> &constant_G) {
+            constant_G.data = solver_config.get_constant_G();
+        }));
+    shambase::get_check_ref(set_constant_G)
+        .set_edges(solver_graph.get_edge_ptr<IDataEdge<Tscal>>("constant_G"));
+
+    auto attach_axyz_ext = solver_graph.register_node(
+        "attach_axyz_ext", GetFieldRefFromLayer<Tvec>(pdl, "axyz_ext"));
+    shambase::get_check_ref(attach_axyz_ext)
+        .set_edges(
+            solver_graph.get_edge_ptr<PatchDataLayerRefs>("scheduler_patchdata"),
+            solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"));
+
+    auto add_sph_forces = solver_graph.register_node(
+        "sink_add_sph_forces", modules::SinkParticlesAddSPHForces<Tvec>{});
+    shambase::get_check_ref(add_sph_forces)
+        .set_edges(
+            solver_graph.get_edge_ptr<IDataEdge<Tscal>>("constant_G"),
+            solver_graph.get_edge_ptr<IDataEdge<Tscal>>("gpart_mass"),
+            solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+            solver_graph.get_edge_ptr<FieldRefs<Tvec>>("xyz"),
+            sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_pos"),
+            sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>("sink_mass"),
+            sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>(
+                "sink_accretion_radius"),
+            solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"),
+            sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_acc_sph"));
+
+    // the field refs are re-attached on every evaluation since the patchdata may have changed
+    // since the last one (particles moved, patches split/merged, ...)
+    auto sph_forces_body = solver_graph.register_node(
+        "sink_sph_forces_body",
+        OperationSequence(
+            "sink sph forces body",
+            {
+                set_constant_G,
+                solver_graph.get_node_ptr_base("set_gpart_mass"),
+                solver_graph.get_node_ptr_base("set_scheduler_patchdata"),
+                solver_graph.get_node_ptr_base("attach_part_counts"),
+                solver_graph.get_node_ptr_base("attach_xyz"),
+                attach_axyz_ext,
+                add_sph_forces,
+            }));
+
+    // skip the whole body when there are no sinks
+    auto if_has_sinks = solver_graph.register_node(
+        "if_has_sinks_sph_forces", OperationIf("if_has_sinks_sph_forces", sph_forces_body));
+    shambase::get_check_ref(if_has_sinks)
+        .set_edges(solver_graph.get_edge_ptr<IDataEdge<bool>>("has_sinks"));
+
+    // register the actual node that will be used, refreshing the "has_sinks" edge first
+    // (set_has_sinks is registered by the "sink accretion" section of init_solver_graph)
+    solver_graph.register_node(
+        "sink sph forces",
+        OperationSequence(
+            "sink sph forces",
+            {
+                solver_graph.get_node_ptr_base("set_has_sinks"),
+                if_has_sinks,
+            }));
 }
 
 template<class Tvec, template<class> class Kern>
@@ -2887,6 +3039,11 @@ void shammodels::sph::Solver<Tvec, Kern>::update_derivs(Tscal dt_hydro) {
 
     modules::ExternalForces<Tvec, Kern> ext_forces(context, solver_config, storage);
     ext_forces.add_ext_forces();
+
+    if (solver_config.has_field_freeze_flag()) {
+        // must come after every contribution to the derivatives (hydro, MHD, dust, ext forces)
+        storage.solver_graph.get_node_ref_base("freeze boundary particles").evaluate();
+    }
 }
 
 template<class Tvec, template<class> class Kern>

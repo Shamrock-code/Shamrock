@@ -342,6 +342,18 @@ namespace shammodels::sph {
         /// @brief Initializes the solver graph for computation pipeline
         void init_solver_graph();
 
+        /**
+         * @brief Registers the "sink sph forces" sequence in the solver graph
+         *
+         * The sequence sets G and the particle mass, re-attaches the part counts and the
+         * xyz / axyz_ext field refs from the scheduler patchdata, then adds the sink <-> SPH
+         * particles gravitational interaction (onto axyz_ext and the sink_acc_sph sync edge).
+         * The whole body is wrapped in an OperationIf on the "has_sinks" edge (refreshed by the
+         * sequence itself), so it is a no-op when there are no sinks.
+         * Called from init_solver_graph.
+         */
+        void init_sink_sph_forces_graph();
+
         /// @brief Writes VTK dump file for visualization
         void vtk_do_dump(std::string filename, bool add_patch_world_id);
 

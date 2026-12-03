@@ -1,5 +1,4 @@
-# MHD density weighting (geometric density)
-
+# Geometric density weighting for MHD
 ## Overview
 
 The SPMHD gradient operators used by the magnetic terms can be written with a free scalar

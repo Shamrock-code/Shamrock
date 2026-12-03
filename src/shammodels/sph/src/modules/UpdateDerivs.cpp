@@ -1320,16 +1320,6 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
         sham::DeviceBuffer<Tscal> &buf_psi_on_ch
             = mpdat.get_field_buf_ref<Tscal>(ipsi_on_ch_interf);
 
-        sham::DeviceBuffer<Tscal> *buf_eta_o
-            = (eta_fields) ? &mpdat.get_field_buf_ref<Tscal>(ieta_o_interf) : nullptr;
-        sham::DeviceBuffer<Tscal> *buf_eta_h
-            = (eta_fields) ? &mpdat.get_field_buf_ref<Tscal>(ieta_h_interf) : nullptr;
-        sham::DeviceBuffer<Tscal> *buf_eta_ad
-            = (eta_fields) ? &mpdat.get_field_buf_ref<Tscal>(ieta_ad_interf) : nullptr;
-
-        sham::DeviceBuffer<Tvec> *buf_J
-            = (do_nimhd) ? &storage.MagCurrentJ_ghost.get().get(cur_p.id_patch).get_buf() : nullptr;
-
         tree::ObjectCache &pcache
             = shambase::get_check_ref(storage.neigh_cache).get_cache(cur_p.id_patch);
 
@@ -1348,18 +1338,20 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
         // optional buffers: J only with nimhd, the eta fields only with per-particle etas, the
         // debug fields only with MHD debug
         OptionalReadBuf<Tvec> opt_J{
-            (do_nimhd) ? sham::to_opt_ref(shambase::get_check_ref(buf_J))
-                       : sham::empty_buf_ref<Tvec>()};
+            (do_nimhd)
+                ? sham::to_opt_ref(storage.MagCurrentJ_ghost.get().get(cur_p.id_patch).get_buf())
+                : sham::empty_buf_ref<Tvec>()};
 
-        auto opt_eta = [&](sham::DeviceBuffer<Tscal> *buf) -> OptionalReadBuf<Tscal> {
+        auto opt_eta = [&](u32 ifield) -> OptionalReadBuf<Tscal> {
             if (eta_fields) {
-                return {sham::to_opt_ref(shambase::get_check_ref(buf))};
+                return {sham::to_opt_ref(mpdat.get_field_buf_ref<Tscal>(ifield))};
             }
             return {sham::empty_buf_ref<Tscal>()};
         };
-        OptionalReadBuf<Tscal> opt_eta_o  = opt_eta(buf_eta_o);
-        OptionalReadBuf<Tscal> opt_eta_h  = opt_eta(buf_eta_h);
-        OptionalReadBuf<Tscal> opt_eta_ad = opt_eta(buf_eta_ad);
+        // named: sham::MultiRef binds lvalue references only
+        OptionalReadBuf<Tscal> opt_eta_o  = opt_eta(ieta_o_interf);
+        OptionalReadBuf<Tscal> opt_eta_h  = opt_eta(ieta_h_interf);
+        OptionalReadBuf<Tscal> opt_eta_ad = opt_eta(ieta_ad_interf);
 
         auto opt_debug_vec = [&](u32 ifield) -> shambase::opt_ref<sham::DeviceBuffer<Tvec>> {
             if (do_MHD_debug) {

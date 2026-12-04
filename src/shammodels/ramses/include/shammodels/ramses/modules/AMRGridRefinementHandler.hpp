@@ -88,9 +88,6 @@ namespace shammodels::basegodunov::modules {
         bool internal_derefine_grid_old(
             shambase::DistributedData<sham::DeviceBuffer<u32>> &&derefine_list);
 
-        template<class UserAccCrit, class UserAccSplit, class UserAccMerge>
-        void internal_update_refinement_old();
-
         /**
          * @brief Generate the list of blocks that need to be refined or derefined.
          *
@@ -140,9 +137,6 @@ namespace shammodels::basegodunov::modules {
         bool internal_derefine_grid_new(
             shambase::DistributedData<sham::DeviceBuffer<u32>> &&dd_derefine_flags,
             const AMRInterpMode amr_refine_interp_mode);
-
-        template<class UserAccCrit, class UserAccSplit, class UserAccMerge>
-        void internal_update_refinement_new(const AMRInterpMode amr_refine_interp_mode);
 
         inline PatchScheduler &scheduler() { return shambase::get_check_ref(context.sched); }
     };

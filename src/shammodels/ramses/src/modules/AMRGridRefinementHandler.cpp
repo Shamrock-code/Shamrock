@@ -2737,8 +2737,6 @@ void shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
     using AMRmode_JeansLengthBased    = typename AMRMode<Tvec, TgridVec>::JeansLengthBased;
     using AMRmode_ShearBased          = typename AMRMode<Tvec, TgridVec>::ShearBased;
 
-    bool has_cell_order_changed = false;
-
     // get refine and derefine list
     shambase::DistributedData<sham::DeviceBuffer<u32>> refine_list;
     shambase::DistributedData<sham::DeviceBuffer<u32>> derefine_list;
@@ -2825,7 +2823,7 @@ void shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
         bool change_derefine = internal_derefine_grid_new<RefineCellAccessor>(
             std::move(derefine_list), amr_ref_interp_mode);
 
-        has_cell_order_changed = has_cell_order_changed || (change_refine || change_derefine);
+        bool has_cell_order_changed = has_cell_order_changed || (change_refine || change_derefine);
 
         if (has_cell_order_changed) {
             // Ensure that the blocks are sorted before refinement

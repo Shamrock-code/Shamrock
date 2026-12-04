@@ -15,12 +15,14 @@
  */
 
 #include "shammodels/ramses/modules/AMRSortBlocks.hpp"
-#include "shamtree/RadixTreeMortonBuilder.hpp"
+#include "shambackends/math.hpp"
+#include "shamtree/MortonCodeSet.hpp"
+#include "shamtree/MortonCodeSortedSet.hpp"
 
 namespace {
 
     /**
-     * @brief Sort the blocks of a patch along the Morton curve
+     * @brief Sort the blocks of a patch along the Morton curve (USM version of reorder_blocks)
      *
      * @param pdat the patch data whose blocks are reordered (field 0 is the block lower bound)
      * @param patch_box the bounding box of the patch, used to compute the Morton codes
@@ -29,24 +31,31 @@ namespace {
     void reorder_blocks(
         shamrock::patch::PatchDataLayer &pdat, std::tuple<TgridVec, TgridVec> patch_box) {
 
-        using MortonBuilder = RadixTreeMortonBuilder<u64, TgridVec, 3>;
+        auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
 
-        std::unique_ptr<sycl::buffer<u64>> out_buf_morton;
-        std::unique_ptr<sycl::buffer<u32>> out_buf_particle_index_map;
+        u32 obj_cnt = pdat.get_obj_cnt();
 
-        MortonBuilder::build(
-            shamsys::instance::get_compute_scheduler_ptr(),
-            patch_box,
-            pdat.get_field<TgridVec>(0).get_buf(),
-            pdat.get_obj_cnt(),
-            out_buf_morton,
-            out_buf_particle_index_map);
+        if (obj_cnt > i32_max - 1) {
+            throw shambase::make_except_with_loc<std::invalid_argument>(
+                "number of element in patch above i32_max-1");
+        }
 
-        // apply list permut on patch
+        // same padding as RadixTreeMortonBuilder, the sort requires a power of 2 length
+        u32 morton_count = sham::roundup_pow2_clz(obj_cnt);
 
-        u32 pre_merge_obj_cnt = pdat.get_obj_cnt();
+        shamtree::MortonCodeSortedSet<u64, TgridVec, 3> sorted_set = shamtree::sort_morton_set(
+            dev_sched,
+            shamtree::morton_code_set_from_positions<u64, TgridVec, 3>(
+                dev_sched,
+                shammath::AABB<TgridVec>{std::get<0>(patch_box), std::get<1>(patch_box)},
+                pdat.get_field<TgridVec>(0).get_buf(),
+                obj_cnt,
+                morton_count));
 
-        pdat.index_remap(*out_buf_particle_index_map, pre_merge_obj_cnt);
+        // apply list permut on patch (same as PatchDataLayer::index_remap)
+        pdat.for_each_field_any([&](auto &field) {
+            field.index_remap(sorted_set.map_morton_id_to_obj_id, obj_cnt);
+        });
     }
 
 } // namespace

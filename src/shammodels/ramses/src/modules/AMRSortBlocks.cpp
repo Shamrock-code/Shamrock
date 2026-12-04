@@ -153,7 +153,8 @@ namespace {
             "seq_reorder_amr_blocks", OperationSequence("Reorder AMR blocks", std::move(sequence)));
     }
 
-} // namespace
+    auto set_patchdatas = scheduler().get_node_set_edge_patchdata_layer_refs();
+    set_patchdatas->set_edges(patchdatas);
 
 template<class Tvec, class TgridVec>
 void shammodels::basegodunov::modules::AMRSortBlocks<Tvec, TgridVec>::reorder_amr_blocks() {

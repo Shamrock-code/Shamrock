@@ -27,7 +27,7 @@
     X_RO(shamrock::solvergraph::Indexes<u32>, sizes)                                               \
                                                                                                    \
     /* ------------------- outputs ------------------- */                                          \
-    X_RW(shamrock::solvergraph::IFieldSpan<Tvec>, spans_a_ext)
+    X_RW(shamrock::solvergraph::IFieldSpan<T>, spans_a_ext)
 
 namespace shamrock::solvergraph {
 
@@ -35,13 +35,14 @@ namespace shamrock::solvergraph {
      * @brief Resize the external forces acceleration field to the block counts and set it to zero,
      * before the accelerations of the external forces are added to it.
      */
-    template<class Tvec>
+    template<class T>
     class SetFieldValue : public shamrock::solvergraph::INode {
 
         u32 block_size;
+        T val;
 
         public:
-        SetFieldValue(u32 block_size) : block_size(block_size) {}
+        SetFieldValue(u32 block_size, T val = {}) : block_size(block_size), val(val) {}
 
         EXPAND_NODE_EDGES(NODE_EDGES)
 

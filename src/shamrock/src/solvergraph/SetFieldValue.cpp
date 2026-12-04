@@ -24,8 +24,8 @@
 
 namespace shamrock::solvergraph {
 
-    template<class Tvec>
-    void SetFieldValue<Tvec>::_impl_evaluate_internal() {
+    template<class T>
+    void SetFieldValue<T>::_impl_evaluate_internal() {
         auto edges = get_edges();
 
         // (only reallocated if the block counts have changed)
@@ -41,13 +41,13 @@ namespace shamrock::solvergraph {
             sham::DDMultiRef{},
             sham::DDMultiRef{edges.spans_a_ext.get_spans()},
             cell_counts,
-            [](u32 i, Tvec *__restrict a_ext) {
-                a_ext[i] = Tvec{};
+            [val = val](u32 i, T *__restrict a_ext) {
+                a_ext[i] = val;
             });
     }
 
-    template<class Tvec>
-    std::string SetFieldValue<Tvec>::_impl_get_tex() const {
+    template<class T>
+    std::string SetFieldValue<T>::_impl_get_tex() const {
         auto a_ext = get_rw_edge_base(0).get_tex_symbol();
 
         std::string tex = R"tex(

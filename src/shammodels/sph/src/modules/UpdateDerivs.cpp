@@ -1204,7 +1204,8 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd(
         /*etaH=*/Tscal(0),
         /*etaAD=*/Tscal(0),
         cfg.tensile_corr,
-        cfg.density_weighting);
+        cfg.density_weighting,
+        /*eta_fields=*/false);
 }
 
 template<class Tvec, template<class> class SPHKernel>
@@ -1217,6 +1218,8 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_nimh
         cfg.etaAD,
         cfg.tensile_corr,
         cfg.density_weighting);
+        /*eta_fields=*/cfg.eta_fields || cfg.eta_semi_constant,
+        cfg.tensile_corr);
 }
 
 template<class Tvec, template<class> class SPHKernel>
@@ -1253,6 +1256,19 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::dispatch_update_de
             shambase::throw_unimplemented();
         }
     });
+    bool eta_fields,
+    TensileCorrection tensile_corr) {
+    switch (tensile_corr) {
+    case TensileCorrection::Borve:
+        update_derivs_mhd_impl<mhd_mode, TensileCorrection::Borve>(
+            sigma_mhd, alpha_B, etaO, etaH, etaAD, eta_fields);
+        return;
+    case TensileCorrection::PhantomBetaSwitch:
+        update_derivs_mhd_impl<mhd_mode, TensileCorrection::PhantomBetaSwitch>(
+            sigma_mhd, alpha_B, etaO, etaH, etaAD, eta_fields);
+        return;
+    }
+    shambase::throw_unimplemented();
 }
 
 template<class Tvec, template<class> class SPHKernel>
@@ -1261,7 +1277,7 @@ template<
     shammodels::TensileCorrection tensile_corr_mode,
     shammodels::MHDDensityWeighting density_weighting>
 void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_impl(
-    Tscal sigma_mhd, Tscal alpha_B, Tscal etaO, Tscal etaH, Tscal etaAD) {
+    Tscal sigma_mhd, Tscal alpha_B, Tscal etaO, Tscal etaH, Tscal etaAD, bool eta_fields) {
 
     StackEntry stack_loc{};
 
@@ -1303,6 +1319,10 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
     u32 iB_on_rho_interf  = ghost_layout.get_field_idx<Tvec>("B/rho");
     u32 ipsi_on_ch_interf = ghost_layout.get_field_idx<Tscal>("psi/ch");
 
+    u32 ieta_o_interf  = (eta_fields) ? ghost_layout.get_field_idx<Tscal>("eta_o") : 0;
+    u32 ieta_h_interf  = (eta_fields) ? ghost_layout.get_field_idx<Tscal>("eta_h") : 0;
+    u32 ieta_ad_interf = (eta_fields) ? ghost_layout.get_field_idx<Tscal>("eta_ad") : 0;
+
     bool do_nimhd = solver_config.do_nimhd();
 
     auto &merged_xyzh                                 = storage.merged_xyzh.get();
@@ -1332,10 +1352,6 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
         sham::DeviceBuffer<Tscal> &buf_psi_on_ch
             = mpdat.get_field_buf_ref<Tscal>(ipsi_on_ch_interf);
 
-        bool do_nimhd = solver_config.do_nimhd();
-        sham::DeviceBuffer<Tvec> *buf_J
-            = (do_nimhd) ? &storage.MagCurrentJ_ghost.get().get(cur_p.id_patch).get_buf() : nullptr;
-
         tree::ObjectCache &pcache
             = shambase::get_check_ref(storage.neigh_cache).get_cache(cur_p.id_patch);
 
@@ -1351,10 +1367,23 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
         shamlog_debug_sycl_ln("deriv kernel", "etaAD      :", etaAD);
         shamlog_debug_ln("@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@", "");
 
-        // optional buffers: J only with nimhd, the debug fields only with MHD debug
+        // optional buffers: J only with nimhd, the eta fields only with per-particle etas, the
+        // debug fields only with MHD debug
         OptionalReadBuf<Tvec> opt_J{
-            (do_nimhd) ? sham::to_opt_ref(shambase::get_check_ref(buf_J))
-                       : sham::empty_buf_ref<Tvec>()};
+            (do_nimhd)
+                ? sham::to_opt_ref(storage.MagCurrentJ_ghost.get().get(cur_p.id_patch).get_buf())
+                : sham::empty_buf_ref<Tvec>()};
+
+        auto opt_eta = [&](u32 ifield) -> OptionalReadBuf<Tscal> {
+            if (eta_fields) {
+                return {sham::to_opt_ref(mpdat.get_field_buf_ref<Tscal>(ifield))};
+            }
+            return {sham::empty_buf_ref<Tscal>()};
+        };
+        // named: sham::MultiRef binds lvalue references only
+        OptionalReadBuf<Tscal> opt_eta_o  = opt_eta(ieta_o_interf);
+        OptionalReadBuf<Tscal> opt_eta_h  = opt_eta(ieta_h_interf);
+        OptionalReadBuf<Tscal> opt_eta_ad = opt_eta(ieta_ad_interf);
 
         auto opt_debug_vec = [&](u32 ifield) -> shambase::opt_ref<sham::DeviceBuffer<Tvec>> {
             if (do_MHD_debug) {
@@ -1382,7 +1411,10 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
                 buf_pressure,
                 buf_B_on_rho,
                 buf_psi_on_ch,
-                opt_J},
+                opt_J,
+                opt_eta_o,
+                opt_eta_h,
+                opt_eta_ad},
             sham::MultiRefOpt{
                 buf_axyz,
                 buf_duint,
@@ -1398,7 +1430,16 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
                 opt_debug_scal(ipsi_cons),
                 opt_debug_scal(iu_mhd)},
             pdat.get_obj_cnt(),
-            [pmass, sigma_mhd, alpha_B, mu_0, etaO, etaH, etaAD, do_nimhd, do_MHD_debug](
+            [pmass,
+             sigma_mhd,
+             alpha_B,
+             mu_0,
+             etaO,
+             etaH,
+             etaAD,
+             eta_fields,
+             do_nimhd,
+             do_MHD_debug](
                 u32 id_a,
                 auto ploop_ptrs,
                 const Tvec *__restrict xyz,
@@ -1409,7 +1450,10 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
                 const Tscal *__restrict pressure,
                 const Tvec *__restrict B_on_rho,
                 const Tscal *__restrict psi_on_ch,
-                const Tvec *__restrict J_field, // nullptr if !do_nimhd
+                const Tvec *__restrict J_field,       // nullptr if !do_nimhd
+                const Tscal *__restrict eta_o_field,  // nullptr if !eta_fields
+                const Tscal *__restrict eta_h_field,  // nullptr if !eta_fields
+                const Tscal *__restrict eta_ad_field, // nullptr if !eta_fields
                 Tvec *__restrict axyz,
                 Tscal *__restrict du,
                 Tvec *__restrict dB_on_rho,
@@ -1436,6 +1480,10 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
                 Tscal omega_a = omega[id_a];
 
                 Tvec J_a = (do_nimhd) ? J_field[id_a] : Tvec{0, 0, 0};
+
+                Tscal etaO_a  = (eta_fields) ? eta_o_field[id_a] : etaO;
+                Tscal etaH_a  = (eta_fields) ? eta_h_field[id_a] : etaH;
+                Tscal etaAD_a = (eta_fields) ? eta_ad_field[id_a] : etaAD;
 
                 Tscal rho_a    = rho_h(pmass, h_a, Kernel::hfactd);
                 Tscal rho_a_sq = rho_a * rho_a;
@@ -1484,6 +1532,10 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
 
                     Tvec J_b = (do_nimhd) ? J_field[id_b] : Tvec{0, 0, 0};
 
+                    Tscal etaO_b  = (eta_fields) ? eta_o_field[id_b] : etaO;
+                    Tscal etaH_b  = (eta_fields) ? eta_h_field[id_b] : etaH;
+                    Tscal etaAD_b = (eta_fields) ? eta_ad_field[id_b] : etaAD;
+
                     Tscal rho_b      = rho_h(pmass, h_b, Kernel::hfactd);
                     Tvec B_b         = B_on_rho[id_b] * rho_b;
                     Tscal v_alfven_b = sycl::sqrt(sycl::dot(B_b, B_b) / (mu_0 * rho_b));
@@ -1521,9 +1573,12 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
                             mu_0,
                             sigma_mhd,
                             tensile_corr_factor_a,
-                            etaO,
-                            etaH,
-                            etaAD,
+                            etaO_a,
+                            etaH_a,
+                            etaAD_a,
+                            etaO_b,
+                            etaH_b,
+                            etaAD_b,
                             force_mhd,
                             tmpdU_mhd,
                             magnetic_eq,
@@ -1540,7 +1595,7 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
                 if (do_nimhd) {
                     // only add once per particle
                     Tscal u_NI = shamrock::sph::mhd::u_ni_heating<Tvec, Tscal, mhd_mode>(
-                        B_a, J_a, rho_a, etaO, etaH, etaAD, mu_0);
+                        B_a, J_a, rho_a, etaO_a, etaH_a, etaAD_a, mu_0);
                     tmpdU_mhd += u_NI;
                 }
 

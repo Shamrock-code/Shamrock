@@ -18,8 +18,10 @@
  */
 
 #include "shambase/exception.hpp"
+#include "shambase/memory.hpp"
 #include "shambackends/vec.hpp"
 #include "shammodels/common/config/enum_MHDDensityWeighting.hpp"
+#include "shamcomm/worldInfo.hpp"
 #include "shammodels/common/config/enum_TensileCorrection.hpp"
 #include "shamrock/experimental_features.hpp"
 #include "shamsys/legacy/log.hpp"
@@ -57,6 +59,18 @@ struct shammodels::sph::MHDConfig {
         Tscal etaAD                           = 1.;
         TensileCorrection tensile_corr        = TensileCorrection::Borve;
         MHDDensityWeighting density_weighting = MHDDensityWeighting::Standard;
+        bool eta_fields                = false;
+        /// If true, etaO/etaH/etaAD are the coefficients C_O/C_H/C_AD of the semi-constant
+        /// prescription (Wurster, Price & Bate 2016, NICIL `icnstsemi`), and the per-particle
+        /// fields are recomputed every step.
+        bool eta_semi_constant = false;
+        Tscal sigma_mhd                = 0.1;
+        Tscal alpha_B                  = 1.;
+        Tscal etaO                     = 1.;
+        Tscal etaH                     = 1.;
+        Tscal etaAD                    = 1.;
+        TensileCorrection tensile_corr = TensileCorrection::Borve;
+        
     };
 
     // how to set a new state of a variant as a dummy:
@@ -108,6 +122,21 @@ struct shammodels::sph::MHDConfig {
         return is_dtdivB;
     }
 
+    inline bool has_field_eta() {
+        NonIdealMHD *v = std::get_if<NonIdealMHD>(&configMHD);
+        if (!v)
+            return false;
+        auto &v_ref = shambase::get_check_ref(v);
+        return (v_ref.eta_fields || v_ref.eta_semi_constant);
+    }
+    inline bool has_eta_semi_constant() {
+        NonIdealMHD *v = std::get_if<NonIdealMHD>(&configMHD);
+        if (!v)
+            return false;
+        auto &v_ref = shambase::get_check_ref(v);
+        return v_ref.eta_semi_constant;
+    }
+
     inline void print_status() {
         logger::raw_ln("--- MHD configMHD");
 
@@ -126,9 +155,18 @@ struct shammodels::sph::MHDConfig {
             logger::raw_ln("  Config MHD Type : Non Ideal MHD");
             logger::raw_ln("  sigma_mhd    =", v->sigma_mhd);
             logger::raw_ln("  alpha_B      =", v->alpha_B);
-            logger::raw_ln("  etaO         =", v->etaO);
-            logger::raw_ln("  etaH         =", v->etaH);
-            logger::raw_ln("  etaAD        =", v->etaAD);
+            if (v->eta_semi_constant) {
+                logger::raw_ln("  etaO/etaH/etaAD : semi-constant, recomputed every step");
+                logger::raw_ln("  C_O          =", v->etaO);
+                logger::raw_ln("  C_H          =", v->etaH);
+                logger::raw_ln("  C_AD         =", v->etaAD);
+            } else if (v->eta_fields) {
+                logger::raw_ln("  etaO/etaH/etaAD : set per-particle (eta_o/eta_h/eta_ad fields)");
+            } else {
+                logger::raw_ln("  etaO         =", v->etaO);
+                logger::raw_ln("  etaH         =", v->etaH);
+                logger::raw_ln("  etaAD        =", v->etaAD);
+            }
             logger::raw_ln("  tensile_corr =", tensile_correction_to_string(v->tensile_corr));
             logger::raw_ln(
                 "  density_weighting =", mhd_density_weighting_to_string(v->density_weighting));
@@ -152,6 +190,23 @@ struct shammodels::sph::MHDConfig {
 
             if (!shamrock::are_experimental_features_allowed()) {
                 shambase::throw_with_loc<std::runtime_error>("Non Ideal MHD is experimental");
+            }
+
+            NonIdealMHD &v = shambase::get_check_ref(std::get_if<NonIdealMHD>(&configMHD));
+            if (v.eta_fields && v.eta_semi_constant) {
+                ON_RANK_0(
+                    logger::warn_ln(
+                        "SPH::config",
+                        "eta_fields and eta_semi_constant are both set: the semi-constant "
+                        "prescription recomputes the eta_o/eta_h/eta_ad fields every step and "
+                        "overwrites any user-set values"));
+            } else if (v.eta_fields) {
+                ON_RANK_0(
+                    logger::warn_ln(
+                        "SPH::config",
+                        "eta_fields is set: the eta_o/eta_h/eta_ad fields must be filled by the "
+                        "user (also after a restart), they default to 0 which disables the "
+                        "non-ideal terms and the non-ideal MHD timestep limit"));
             }
         }
     }
@@ -197,6 +252,8 @@ namespace shammodels::sph {
                 {"etaAD", v->etaAD},
                 {"tensile_corr", tensile_correction_to_string(v->tensile_corr)},
                 {"density_weighting", mhd_density_weighting_to_string(v->density_weighting)},
+                {"eta_fields", v->eta_fields},
+                {"eta_semi_constant", v->eta_semi_constant},
             };
         } else {
             shambase::throw_unimplemented();
@@ -270,6 +327,8 @@ namespace shammodels::sph {
                     j.value("etaAD", def.etaAD),
                     get_tensile_corr(def.tensile_corr),
                     get_density_weighting(def.density_weighting),
+                    j.value("eta_fields", def.eta_fields),
+                    j.value("eta_semi_constant", def.eta_semi_constant),
                 });
         } else {
             shambase::throw_unimplemented("wtf !");

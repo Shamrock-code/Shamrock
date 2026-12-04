@@ -29,9 +29,9 @@ namespace shamrock::solvergraph {
         auto edges = get_edges();
 
         // (only reallocated if the block counts have changed)
-        edges.spans_a_ext.ensure_sizes(edges.sizes.indexes);
+        edges.spans_field.ensure_sizes(edges.sizes.indexes);
 
-        shambase::DistributedData<u32> cell_counts
+        shambase::DistributedData<u32> counts
             = edges.sizes.indexes.template map<u32>([&](u64 id, u32 block_count) {
                   return block_count * block_size;
               });
@@ -39,26 +39,26 @@ namespace shamrock::solvergraph {
         sham::distributed_data_kernel_call(
             shamsys::instance::get_compute_scheduler_ptr(),
             sham::DDMultiRef{},
-            sham::DDMultiRef{edges.spans_a_ext.get_spans()},
-            cell_counts,
-            [val = val](u32 i, T *__restrict a_ext) {
-                a_ext[i] = val;
+            sham::DDMultiRef{edges.spans_field.get_spans()},
+            counts,
+            [val = val](u32 i, T *__restrict field) {
+                field[i] = val;
             });
     }
 
     template<class T>
     std::string SetFieldValue<T>::_impl_get_tex() const {
-        auto a_ext = get_rw_edge_base(0).get_tex_symbol();
+        auto field = get_rw_edge_base(0).get_tex_symbol();
 
         std::string tex = R"tex(
             Reset external forces acceleration
 
             \begin{align}
-            {a_ext}_i &= 0
+            {field}_i &= 0
             \end{align}
         )tex";
 
-        shambase::replace_all(tex, "{a_ext}", a_ext);
+        shambase::replace_all(tex, "{field}", field);
 
         return tex;
     }

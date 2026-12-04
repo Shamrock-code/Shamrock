@@ -14,7 +14,7 @@
  * @author Léodasce Sewanou (leodasce.sewanou@ens-lyon.fr)
  * @author Timothée David--Cléris (tim.shamrock@proton.me)
  * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
- * @brief Node resetting the external forces acceleration field to zero
+ * @brief Node resetting a field to a value.
  */
 
 #include "shambackends/vec.hpp"
@@ -27,12 +27,12 @@
     X_RO(shamrock::solvergraph::Indexes<u32>, sizes)                                               \
                                                                                                    \
     /* ------------------- outputs ------------------- */                                          \
-    X_RW(shamrock::solvergraph::IFieldSpan<T>, spans_a_ext)
+    X_RW(shamrock::solvergraph::IFieldSpan<T>, spans_field)
 
 namespace shamrock::solvergraph {
 
     /**
-     * @brief Resize the external forces acceleration field to the block counts and set it to zero,
+     * @brief Typically used to resize the external forces acceleration field to the block counts and set it to zero,
      * before the accelerations of the external forces are added to it.
      */
     template<class T>

@@ -25,6 +25,7 @@
 #include "shammodels/ramses/Solver.hpp"
 #include "shammodels/ramses/SolverConfig.hpp"
 #include "shammodels/ramses/modules/AMRGridRefinementHandler.hpp"
+#include "shammodels/ramses/modules/AMRSortBlocks.hpp"
 #include "shammodels/ramses/modules/AddExtForceConstantGravity.hpp"
 #include "shammodels/ramses/modules/AddExtForceField.hpp"
 #include "shammodels/ramses/modules/AddExtForcePointMassGravity.hpp"
@@ -2363,8 +2364,13 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
     // TODO: check if we can drop that
     if (dt_input > 0) {
         modules::AMRGridRefinementHandler refinement(context, solver_config, storage);
+
+        // This was not MPI synchronized as it is a local op in each patch
+        // TODO on the long run it should be a bool per patch
+        bool rank_has_block_order_changed = false;
+
         if (solver_config.amr_mode.old_amr) {
-            refinement.update_refinement_old();
+            rank_has_block_order_changed = refinement.update_refinement_old();
         } else {
             using AMRmode_None = typename AMRMode<Tvec, TgridVec>::None;
             if (std::get_if<AMRmode_None>(&solver_config.amr_mode.config) == nullptr) {
@@ -2380,7 +2386,13 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
             }
 
             // Then refinement pass
-            refinement.update_refinement_new();
+            rank_has_block_order_changed = refinement.update_refinement_new();
+        }
+
+        if (rank_has_block_order_changed) {
+            // Ensure that the blocks are sorted after refinement
+            modules::AMRSortBlocks block_sorter(context, solver_config, storage);
+            block_sorter.reorder_amr_blocks();
         }
     }
 

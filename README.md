@@ -43,8 +43,8 @@ git clone --recurse-submodules https://github.com/Shamrock-code/Shamrock.git
 
 Join us on any of the networks below or just by opening a discussion or issue in this repository.
 
-1. [Zulip](https://shamrock-code.zulipchat.com/login/)
-2. [Discord](https://discord.gg/Q69s5buyr5)
+ - [Zulip](https://shamrock-code.zulipchat.com/login/)
+ - [Discord](https://discord.gg/Q69s5buyr5)
 
 ## Contributing
 

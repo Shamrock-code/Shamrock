@@ -31,6 +31,7 @@ namespace shamrock::solvergraph {
         // (only reallocated if the block counts have changed)
         edges.spans_field.ensure_sizes(edges.sizes.indexes);
 
+        // in SPH, the "block size" is juste 1
         shambase::DistributedData<u32> counts
             = edges.sizes.indexes.template map<u32>([&](u64 id, u32 block_count) {
                   return block_count * block_size;

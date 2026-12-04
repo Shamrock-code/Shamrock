@@ -28,6 +28,7 @@
 #include "shammodels/common/modules/AddForceVelocityDissipation.hpp"
 #include "shammodels/common/modules/AddForceVerticalDiscPotential.hpp"
 #include "shammodels/sph/modules/ExternalForces.hpp"
+#include "shamrock/solvergraph/SetFieldValue.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
 #include "shamsolvergraph/node/INode.hpp"
@@ -58,10 +59,45 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::compute_ext_forc
 
     const u32 iaxyz_ext = pdl.get_field_idx<Tvec>("axyz_ext");
 
-    scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
-        PatchDataField<Tvec> &field = pdat.get_field<Tvec>(iaxyz_ext);
-        field.field_raz();
-    });
+    {
+        // temporary solvergraph migration of the axyz_ext reset
+
+        auto field_axyz_ext = shamrock::solvergraph::FieldRefs<Tvec>::make_shared(
+            "axyz_ext", "\\mathbf{a}_{\\rm ext}");
+
+        shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::FieldRefs<Tvec>>
+            set_field_axyz_ext([&](shamrock::solvergraph::FieldRefs<Tvec> &field_axyz_ext_edge) {
+                shamrock::solvergraph::DDPatchDataFieldRef<Tvec> field_axyz_ext_refs = {};
+                scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
+                    auto &field = pdat.get_field<Tvec>(iaxyz_ext);
+                    field_axyz_ext_refs.add_obj(p.id_patch, std::ref(field));
+                });
+                field_axyz_ext_edge.set_refs(field_axyz_ext_refs);
+            });
+        set_field_axyz_ext.set_edges(field_axyz_ext);
+
+        auto sizes = shamrock::solvergraph::Indexes<u32>::make_shared("", "");
+
+        shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::Indexes<u32>> set_sizes(
+            [&](shamrock::solvergraph::Indexes<u32> &sizes) {
+                sizes.indexes = {};
+                scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
+                    sizes.indexes.add_obj(p.id_patch, pdat.get_obj_cnt());
+                });
+            });
+        set_sizes.set_edges(sizes);
+
+        // one value per particle, set to zero
+        shamrock::solvergraph::SetFieldValue<Tvec> reset_axyz_ext{1};
+        reset_axyz_ext.set_edges(sizes, field_axyz_ext);
+
+        shamrock::solvergraph::OperationSequence seq(
+            "Reset axyz_ext",
+            {shambase::to_shared(std::move(set_field_axyz_ext)),
+             shambase::to_shared(std::move(set_sizes)),
+             shambase::to_shared(std::move(reset_axyz_ext))});
+        seq.evaluate();
+    }
 
     // add the sink <-> SPH particles gravitational interaction, skipped when there are no sinks
     // (see Solver::init_sink_sph_forces_graph)

@@ -14,7 +14,7 @@
  * @author Léodasce Sewanou (leodasce.sewanou@ens-lyon.fr)
  * @author Timothée David--Cléris (tim.shamrock@proton.me)
  * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
- * @brief Node resetting a field to a value.
+ * @brief Node setting a field to a value.
  */
 
 #include "shambackends/vec.hpp"
@@ -32,8 +32,8 @@
 namespace shamrock::solvergraph {
 
     /**
-     * @brief Typically used to resize the external forces acceleration field to the block counts and set it to zero,
-     * before the accelerations of the external forces are added to it.
+     * @brief Typically used to resize the external forces acceleration field to the block counts
+     * and set it to zero, before the accelerations of the external forces are added to it.
      */
     template<class T>
     class SetFieldValue : public shamrock::solvergraph::INode {

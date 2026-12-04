@@ -26,6 +26,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <random>
 #include <vector>
@@ -49,11 +50,37 @@ namespace {
             r * std::cos(theta)};
     }
 
-    /// largest |component| of a 4x4 matrix
+    constexpr f64 inf = std::numeric_limits<f64>::infinity();
+
+    /**
+     * @brief max(acc, err) for error reductions, with a non-finite err giving +inf
+     *
+     * std::max(acc, NaN) returns acc, so a NaN error would be silently dropped by the
+     * reduction and the test would pass.
+     */
+    f64 max_err(f64 acc, f64 err) { return std::isfinite(err) ? std::max(acc, err) : inf; }
+
+    /**
+     * @brief Error res normalised by scale, +inf if either is not finite
+     *
+     * scale == 0 is only accepted with an exactly zero residual (e.g. an off-diagonal entry
+     * of g g^-1 where every product vanishes), instead of the NaN of 0 / 0.
+     */
+    f64 normalised_err(f64 res, f64 scale) {
+        if (!std::isfinite(res) || !std::isfinite(scale)) {
+            return inf;
+        }
+        if (scale == 0) {
+            return (res == 0) ? 0 : inf;
+        }
+        return res / scale;
+    }
+
+    /// largest |component| of a 4x4 matrix (+inf if a component is not finite)
     f64 max_abs(const Mat4 &m) {
         f64 ret = 0;
         for (auto v : m.data) {
-            ret = std::max(ret, std::abs(v));
+            ret = max_err(ret, std::abs(v));
         }
         return ret;
     }
@@ -62,9 +89,9 @@ namespace {
     f64 max_rel_diff(const Mat4 &a, const Mat4 &b) {
         f64 ret = 0;
         for (int i = 0; i < 16; i++) {
-            ret = std::max(ret, std::abs(a.data[i] - b.data[i]));
+            ret = max_err(ret, std::abs(a.data[i] - b.data[i]));
         }
-        return ret / max_abs(a);
+        return normalised_err(ret, max_abs(a));
     }
 
     /**
@@ -82,7 +109,7 @@ namespace {
                     sum += g(mu, al) * ginv(al, nu);
                     scale += std::abs(g(mu, al) * ginv(al, nu));
                 }
-                ret = std::max(ret, std::abs(sum - (mu == nu ? 1. : 0.)) / scale);
+                ret = max_err(ret, normalised_err(std::abs(sum - (mu == nu ? 1. : 0.)), scale));
             }
         }
         return ret;
@@ -242,7 +269,7 @@ NEW_TEST(Unittest, "shamphys/metrics/inverse_adjugate", 1) {
             v = dist(eng);
         }
         Mat4 Ainv = gr::inverse_adjugate(A);
-        err       = std::max({err, inverse_error(A, Ainv), inverse_error(Ainv, A)});
+        err       = max_err(max_err(err, inverse_error(A, Ainv)), inverse_error(Ainv, A));
     }
     REQUIRE_FLOAT_EQUAL_NAMED("random 4x4: A adj(A)/det(A) = I", err, 0., 1e-12);
 
@@ -265,22 +292,22 @@ NEW_TEST(Unittest, "shamphys/metrics/gcov_gcon_identity", 1) {
     bool finite = true;
 
     for_each_test_point([&](f64 a, f64 rr, Tvec pos) {
-        gr::KerrBLCartesian<f64> kerr{1., a};
+        gr::KerrBLCartesian<f64> kerr{.M = 1., .a = a};
         Mat4 g       = gr::gcov(kerr, pos);
         finite       = finite && all_finite(g);
-        err_adj_kerr = std::max(err_adj_kerr, inverse_error(g, gr::gcon_adjugate(kerr, pos)));
-        err_ana_kerr = std::max(err_ana_kerr, inverse_error(g, gr::gcon_analytic(kerr, pos)));
+        err_adj_kerr = max_err(err_adj_kerr, inverse_error(g, gr::gcon_adjugate(kerr, pos)));
+        err_ana_kerr = max_err(err_ana_kerr, inverse_error(g, gr::gcon_analytic(kerr, pos)));
 
         if (a == 0.) {
             gr::SchwarzschildCartesian<f64> schw{1.};
             Mat4 gs      = gr::gcov(schw, pos);
-            err_adj_schw = std::max(err_adj_schw, inverse_error(gs, gr::gcon_adjugate(schw, pos)));
-            err_ana_schw = std::max(err_ana_schw, inverse_error(gs, gr::gcon_analytic(schw, pos)));
+            err_adj_schw = max_err(err_adj_schw, inverse_error(gs, gr::gcon_adjugate(schw, pos)));
+            err_ana_schw = max_err(err_ana_schw, inverse_error(gs, gr::gcon_analytic(schw, pos)));
 
             gr::Minkowski<f64> mink{};
             Mat4 gm      = gr::gcov(mink, pos);
-            err_adj_mink = std::max(err_adj_mink, inverse_error(gm, gr::gcon_adjugate(mink, pos)));
-            err_ana_mink = std::max(err_ana_mink, inverse_error(gm, gr::gcon_analytic(mink, pos)));
+            err_adj_mink = max_err(err_adj_mink, inverse_error(gm, gr::gcon_adjugate(mink, pos)));
+            err_ana_mink = max_err(err_ana_mink, inverse_error(gm, gr::gcon_analytic(mink, pos)));
         }
     });
 
@@ -321,19 +348,19 @@ NEW_TEST(Unittest, "shamphys/metrics/kerr_matches_paper_C9_C10", 1) {
         if (pos.x() * pos.x() + pos.y() * pos.y() < 1e-6 * sham::dot(pos, pos)) {
             return; // eqs. (C9-C10) are singular on the axis
         }
-        gr::KerrBLCartesian<f64> kerr{1., a};
-        err_cov = std::max(err_cov, max_rel_diff(kerr_gcov_paper(1., a, pos), gr::gcov(kerr, pos)));
-        err_con = std::max(
+        gr::KerrBLCartesian<f64> kerr{.M = 1., .a = a};
+        err_cov = max_err(err_cov, max_rel_diff(kerr_gcov_paper(1., a, pos), gr::gcov(kerr, pos)));
+        err_con = max_err(
             err_con, max_rel_diff(kerr_gcon_paper(1., a, pos), gr::gcon_analytic(kerr, pos)));
     });
 
     // eq. (C11): the Boyer-Lindquist radius is recovered from (x, y, z)
     for (f64 a : spins) {
-        gr::KerrBLCartesian<f64> kerr{1., a};
+        gr::KerrBLCartesian<f64> kerr{.M = 1., .a = a};
         for (f64 r : {0.5, 1., 2., 7.}) {
             for (f64 th : thetas) {
                 Tvec pos = bl_to_cartesian(a, r, th, 0.4);
-                err_r    = std::max(err_r, std::abs(kerr.r_bl(pos.x(), pos.y(), pos.z()) / r - 1));
+                err_r    = max_err(err_r, std::abs(kerr.r_bl(pos.x(), pos.y(), pos.z()) / r - 1));
             }
         }
     }
@@ -356,26 +383,26 @@ NEW_TEST(Unittest, "shamphys/metrics/limits", 1) {
             return;
         }
         // Kerr with a = 0 is Schwarzschild
-        gr::KerrBLCartesian<f64> kerr{1., 0.};
+        gr::KerrBLCartesian<f64> kerr{.M = 1., .a = 0.};
         gr::SchwarzschildCartesian<f64> schw{1.};
         err_kerr_schw_cov
-            = std::max(err_kerr_schw_cov, max_rel_diff(gr::gcov(schw, pos), gr::gcov(kerr, pos)));
-        err_kerr_schw_con = std::max(
+            = max_err(err_kerr_schw_cov, max_rel_diff(gr::gcov(schw, pos), gr::gcov(kerr, pos)));
+        err_kerr_schw_con = max_err(
             err_kerr_schw_con,
             max_rel_diff(gr::gcon_analytic(schw, pos), gr::gcon_analytic(kerr, pos)));
 
         // M -> 0 gives Minkowski (for any a: flat space in oblate spheroidal coordinates)
         for (f64 a0 : {0., 0.5, 1.}) {
-            gr::KerrBLCartesian<f64> flat_kerr{0., a0};
+            gr::KerrBLCartesian<f64> flat_kerr{.M = 0., .a = a0};
             err_flat
-                = std::max(err_flat, max_rel_diff(gr::gcov(mink, pos), gr::gcov(flat_kerr, pos)));
-            err_flat = std::max(
+                = max_err(err_flat, max_rel_diff(gr::gcov(mink, pos), gr::gcov(flat_kerr, pos)));
+            err_flat = max_err(
                 err_flat,
                 max_rel_diff(gr::gcon_analytic(mink, pos), gr::gcon_analytic(flat_kerr, pos)));
         }
         gr::SchwarzschildCartesian<f64> flat_schw{0.};
-        err_flat = std::max(err_flat, max_rel_diff(gr::gcov(mink, pos), gr::gcov(flat_schw, pos)));
-        err_flat = std::max(
+        err_flat = max_err(err_flat, max_rel_diff(gr::gcov(mink, pos), gr::gcov(flat_schw, pos)));
+        err_flat = max_err(
             err_flat,
             max_rel_diff(gr::gcon_analytic(mink, pos), gr::gcon_analytic(flat_schw, pos)));
     });
@@ -386,8 +413,8 @@ NEW_TEST(Unittest, "shamphys/metrics/limits", 1) {
 
     // horizon radii
     // (the REQUIRE macros format their stringified arguments, so no braces inside them)
-    f64 rh_kerr_a0 = gr::KerrBLCartesian<f64>{1., 0.}.horizon_radius();
-    f64 rh_kerr_a1 = gr::KerrBLCartesian<f64>{1., 1.}.horizon_radius();
+    f64 rh_kerr_a0 = gr::KerrBLCartesian<f64>{.M = 1., .a = 0.}.horizon_radius();
+    f64 rh_kerr_a1 = gr::KerrBLCartesian<f64>{.M = 1., .a = 1.}.horizon_radius();
     f64 rh_schw_m3 = gr::SchwarzschildCartesian<f64>{3.}.horizon_radius();
     REQUIRE_FLOAT_EQUAL(rh_kerr_a0, 2., 1e-15);
     REQUIRE_FLOAT_EQUAL(rh_kerr_a1, 1., 1e-15);
@@ -407,14 +434,14 @@ NEW_TEST(Unittest, "shamphys/metrics/sqrt_minus_g", 1) {
         exact   = exact && (gr::sqrt_minus_g(metric, pos) == 1.);
         f64 err = std::abs(std::sqrt(-gr::determinant(gr::gcov(metric, pos))) - 1);
         if (rr >= 3.) {
-            err_far = std::max(err_far, err);
+            err_far = max_err(err_far, err);
         } else {
-            err_near = std::max(err_near, err);
+            err_near = max_err(err_near, err);
         }
     };
 
     for_each_test_point([&](f64 a, f64 rr, Tvec pos) {
-        check(gr::KerrBLCartesian<f64>{1., a}, rr, pos);
+        check(gr::KerrBLCartesian<f64>{.M = 1., .a = a}, rr, pos);
         if (a == 0.) {
             check(gr::SchwarzschildCartesian<f64>{1.}, rr, pos);
         }
@@ -443,33 +470,33 @@ NEW_TEST(Unittest, "shamphys/metrics/derivatives", 1) {
     auto rel_err_derivs = [](const std::array<Mat4, 3> &d1, const std::array<Mat4, 3> &d2) {
         f64 scale = 0, diff = 0;
         for (int i = 0; i < 3; i++) {
-            scale = std::max(scale, max_abs(d1[i]));
+            scale = max_err(scale, max_abs(d1[i]));
             for (int k = 0; k < 16; k++) {
-                diff = std::max(diff, std::abs(d1[i].data[k] - d2[i].data[k]));
+                diff = max_err(diff, std::abs(d1[i].data[k] - d2[i].data[k]));
             }
         }
-        return diff / scale;
+        return normalised_err(diff, scale);
     };
 
     for_each_test_point([&](f64 a, f64 rr, Tvec pos) {
         f64 eps = 1e-5 * std::sqrt(sham::dot(pos, pos));
 
-        gr::KerrBLCartesian<f64> kerr{1., a};
+        gr::KerrBLCartesian<f64> kerr{.M = 1., .a = a};
         Mat4 g{};
         std::array<Mat4, 3> dg{};
         gr::gcov_and_derivatives(kerr, pos, g, dg);
-        err_val = std::max(err_val, max_rel_diff(gr::gcov(kerr, pos), g));
+        err_val = max_err(err_val, max_rel_diff(gr::gcov(kerr, pos), g));
         err_kerr_fd
-            = std::max(err_kerr_fd, rel_err_derivs(dg, gr::dgcov_dx_centered(kerr, pos, eps)));
+            = max_err(err_kerr_fd, rel_err_derivs(dg, gr::dgcov_dx_centered(kerr, pos, eps)));
 
         if (a == 0.) {
             gr::SchwarzschildCartesian<f64> schw{1.};
             auto dgs     = gr::dgcov_dx(schw, pos);
-            err_schw_ana = std::max(
+            err_schw_ana = max_err(
                 err_schw_ana,
                 rel_err_derivs(dgs, schw.dgcov_dx_analytic(pos.x(), pos.y(), pos.z())));
             err_schw_fd
-                = std::max(err_schw_fd, rel_err_derivs(dgs, gr::dgcov_dx_centered(schw, pos, eps)));
+                = max_err(err_schw_fd, rel_err_derivs(dgs, gr::dgcov_dx_centered(schw, pos, eps)));
         }
     });
 
@@ -502,7 +529,7 @@ NEW_TEST(Unittest, "shamphys/metrics/axis_regularity", 1) {
     f64 err     = 0;
     bool finite = true;
     for (f64 a : spins) {
-        gr::KerrBLCartesian<f64> kerr{1., a};
+        gr::KerrBLCartesian<f64> kerr{.M = 1., .a = a};
         for (f64 z : {-30., -2.5, 2.5, 30.}) {
             Tvec on_axis{0., 0., z};
             Tvec near_axis{1e-7, -2e-7, z};
@@ -512,8 +539,8 @@ NEW_TEST(Unittest, "shamphys/metrics/axis_regularity", 1) {
             gr::gcov_and_derivatives(kerr, on_axis, tmp, dg0);
             finite = finite && all_finite(g0) && all_finite(gr::gcon_analytic(kerr, on_axis))
                      && all_finite(dg0[0]) && all_finite(dg0[1]) && all_finite(dg0[2]);
-            err    = std::max(err, max_rel_diff(g0, gr::gcov(kerr, near_axis)));
-            err    = std::max(
+            err    = max_err(err, max_rel_diff(g0, gr::gcov(kerr, near_axis)));
+            err    = max_err(
                 err,
                 max_rel_diff(gr::gcon_analytic(kerr, on_axis), gr::gcon_analytic(kerr, near_axis)));
         }
@@ -540,22 +567,24 @@ NEW_TEST(Unittest, "shamphys/metrics/symmetries", 1) {
             Pg(mu, 3) = -Pg(mu, 3);
             Pg(3, mu) = -Pg(3, mu);
         }
-        err_refl = std::max(err_refl, max_rel_diff(Pg, gr_));
+        err_refl = max_err(err_refl, max_rel_diff(Pg, gr_));
 
         f64 c = std::cos(0.7), s = std::sin(0.7);
         Tvec pos_rot{c * pos.x() - s * pos.y(), s * pos.x() + c * pos.y(), pos.z()};
         err_rot
-            = std::max(err_rot, max_rel_diff(matmul(matmul(L, g), Lt), gr::gcov(metric, pos_rot)));
+            = max_err(err_rot, max_rel_diff(matmul(matmul(L, g), Lt), gr::gcov(metric, pos_rot)));
     };
 
     for_each_test_point([&](f64 a, f64 rr, Tvec pos) {
-        check(gr::KerrBLCartesian<f64>{1., a}, pos);
+        check(gr::KerrBLCartesian<f64>{.M = 1., .a = a}, pos);
         if (a == 0.) {
             check(gr::SchwarzschildCartesian<f64>{1.}, pos);
         }
     });
 
-    REQUIRE_FLOAT_EQUAL_NAMED("reflection z -> -z", err_refl, 0., 1e-14);
+    // both checks compare two independently evaluated points, so the residual is round-off that
+    // depends on the toolchain (reflection measured 4.5e-14 on the conda AdaptiveCpp CI lane)
+    REQUIRE_FLOAT_EQUAL_NAMED("reflection z -> -z", err_refl, 0., 1e-12);
     REQUIRE_FLOAT_EQUAL_NAMED("rotation about z", err_rot, 0., 1e-12);
 }
 
@@ -566,12 +595,12 @@ NEW_TEST(Unittest, "shamphys/metrics/decomposition_3p1", 1) {
     f64 err_alpha = 0, err_beta = 0;
 
     for_each_test_point([&](f64 a, f64 rr, Tvec pos) {
-        gr::KerrBLCartesian<f64> kerr{1., a};
+        gr::KerrBLCartesian<f64> kerr{.M = 1., .a = a};
         Mat4 g = gr::gcov(kerr, pos);
         auto d = gr::decompose_3p1(kerr, pos);
 
         // g_tt = -alpha^2 + beta_i beta^i
-        err_gtt = std::max(
+        err_gtt = max_err(
             err_gtt,
             std::abs(-d.alpha * d.alpha + sham::dot(d.beta_up, d.beta_down) - g(0, 0))
                 / std::max(1., std::abs(g(0, 0))));
@@ -585,10 +614,11 @@ NEW_TEST(Unittest, "shamphys/metrics/decomposition_3p1", 1) {
                     sum += d.gamma_down(i, j) * d.gamma_up(j, k);
                     scale += std::abs(d.gamma_down(i, j) * d.gamma_up(j, k));
                 }
-                err_gamma_inv = std::max(err_gamma_inv, std::abs(sum - (i == k ? 1. : 0.)) / scale);
+                err_gamma_inv = max_err(
+                    err_gamma_inv, normalised_err(std::abs(sum - (i == k ? 1. : 0.)), scale));
                 bl += d.gamma_down(i, k) * d.beta_up[k];
             }
-            err_beta_low = std::max(err_beta_low, std::abs(bl - d.beta_down[i]));
+            err_beta_low = max_err(err_beta_low, std::abs(bl - d.beta_down[i]));
         }
 
         // Kerr: alpha^2 = rho^2 Delta / Sigma^2, beta^i = -omega l^i, omega = 2 M a r / Sigma^2
@@ -599,10 +629,10 @@ NEW_TEST(Unittest, "shamphys/metrics/decomposition_3p1", 1) {
         f64 sin2   = (pos.x() * pos.x() + pos.y() * pos.y()) / (r2 + a * a);
         f64 Sigma2 = sycl::pown(r2 + a * a, 2) - a * a * Delta * sin2;
         f64 omega  = 2 * a * r / Sigma2;
-        err_alpha  = std::max(err_alpha, std::abs(d.alpha / std::sqrt(rho2 * Delta / Sigma2) - 1));
+        err_alpha  = max_err(err_alpha, std::abs(d.alpha / std::sqrt(rho2 * Delta / Sigma2) - 1));
         Tvec beta_ref{omega * pos.y(), -omega * pos.x(), 0.};
         // beta^i is a coordinate velocity (|beta| < 1 here), compare it in absolute terms
-        err_beta = std::max(err_beta, sycl::length(d.beta_up - beta_ref));
+        err_beta = max_err(err_beta, sycl::length(d.beta_up - beta_ref));
     });
 
     // Schwarzschild: alpha = sqrt(1 - 2M/r), beta = 0
@@ -611,8 +641,8 @@ NEW_TEST(Unittest, "shamphys/metrics/decomposition_3p1", 1) {
     for (f64 r : {2.02, 3., 10.}) {
         Tvec pos = bl_to_cartesian(0., r, 0.9, 2.);
         auto d   = gr::decompose_3p1(schw, pos);
-        err_schw = std::max(
-            {err_schw, std::abs(d.alpha - std::sqrt(1 - 2 / r)), sycl::length(d.beta_up)});
+        err_schw = max_err(err_schw, std::abs(d.alpha - std::sqrt(1 - 2 / r)));
+        err_schw = max_err(err_schw, sycl::length(d.beta_up));
     }
 
     REQUIRE_FLOAT_EQUAL_NAMED("g_tt = -alpha^2 + beta_i beta^i", err_gtt, 0., 1e-13);
@@ -628,7 +658,7 @@ NEW_TEST(Unittest, "shamphys/metrics/device_kernel", 1) {
 
     // the metric library runs in device code and gives the host result
     using Metric = gr::KerrBLCartesian<f64>;
-    Metric kerr{1., 0.9};
+    Metric kerr{.M = 1., .a = 0.9};
 
     std::vector<Tvec> positions;
     for_each_test_point([&](f64 a, f64 rr, Tvec pos) {
@@ -681,10 +711,12 @@ NEW_TEST(Unittest, "shamphys/metrics/device_kernel", 1) {
 
         std::array<const Mat4 *, 6> ref{&g, &ginv, &ginv_adj, &dg[0], &dg[1], &dg[2]};
         for (u32 m = 0; m < 6; m++) {
-            f64 scale = max_abs(*ref[m]) + 1e-300;
+            f64 scale = max_abs(*ref[m]);
             for (int k = 0; k < 16; k++) {
-                err = std::max(
-                    err, std::abs(out[i * nval_per_point + 16 * m + k] - ref[m]->data[k]) / scale);
+                err = max_err(
+                    err,
+                    normalised_err(
+                        std::abs(out[i * nval_per_point + 16 * m + k] - ref[m]->data[k]), scale));
             }
         }
     }

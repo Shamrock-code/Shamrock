@@ -2295,6 +2295,14 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
         }
     }
 
+    if (!solver_config.amr_mode.old_amr) {
+        // copy rho (with ghosts) into rho_primitive, used by the new AMR refinement pass
+        CopyPatchDataField<Tscal> node_copy_rho{};
+        node_copy_rho.set_edges(storage.refs_rho, storage.rho_primitive);
+        solver_sequence.push_back(
+            std::make_shared<decltype(node_copy_rho)>(std::move(node_copy_rho)));
+    }
+
     shamrock::solvergraph::OperationSequence seq("Solver", std::move(solver_sequence));
     storage.solver_sequence = std::make_shared<decltype(seq)>(std::move(seq));
 
@@ -2418,12 +2426,6 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
     // Solvergraph evaluation
     {
         shambase::get_check_ref(storage.solver_sequence).evaluate();
-    }
-
-    if (!solver_config.amr_mode.old_amr) {
-        shamrock::solvergraph::CopyPatchDataField<Tscal> node_copy_rho{};
-        node_copy_rho.set_edges(storage.refs_rho, storage.rho_primitive);
-        node_copy_rho.evaluate();
     }
 
     // TODO: check if we can drop that

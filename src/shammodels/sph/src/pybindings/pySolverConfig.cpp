@@ -11,17 +11,19 @@
  * @file pySolverConfig.cpp
  * @author David Fang (david.fang@ikmail.com) --no git blame--
  * @author Timothée David--Cléris (tim.shamrock@proton.me)
- * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr) --no git blame--
+ * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief Python bindings for shammodels::sph::SolverConfig
  */
 
 #include "shambindings/pybindaliases.hpp"
 #include "shambindings/pytypealias.hpp"
+#include "shammodels/common/config/enum_TensileCorrection.hpp"
 #include "shammodels/common/shamrock_json_to_py_json.hpp"
 #include "shammodels/sph/SolverConfig.hpp"
 #include "sph_pybindings.hpp"
 #include <experimental/mdspan>
 #include <pybind11/numpy.h>
+#include <optional>
 
 namespace shammodels::sph::pybindings {
 
@@ -94,6 +96,7 @@ namespace shammodels::sph::pybindings {
         config_cls.def("set_show_ghost_zone_graph", &TConfig::set_show_ghost_zone_graph);
         config_cls.def("set_show_ghost_stats", &TConfig::set_show_ghost_stats);
         config_cls.def("use_luminosity", &TConfig::use_luminosity);
+        config_cls.def("use_div_b", &TConfig::use_div_b);
         config_cls.def("compute_GW", &TConfig::use_GW);
         config_cls.def("set_save_dt_to_fields", &TConfig::set_save_dt_to_fields);
         config_cls.def("should_save_dt_to_fields", &TConfig::should_save_dt_to_fields);
@@ -198,23 +201,75 @@ namespace shammodels::sph::pybindings {
             py::arg("beta_AV"));
         config_cls.def(
             "set_IdealMHD",
-            [](TConfig &self, Tscal sigma_mhd, Tscal alpha_B) {
-                self.set_ideal_mhd({sigma_mhd, alpha_B});
+            [](TConfig &self,
+               Tscal sigma_mhd,
+               Tscal alpha_B,
+               shammodels::TensileCorrection tensile_corr) {
+                self.set_ideal_mhd({sigma_mhd, alpha_B, tensile_corr});
             },
             py::kw_only(),
             py::arg("sigma_mhd"),
-            py::arg("alpha_B") = 1.0);
+            py::arg("alpha_B")      = 1.0,
+            py::arg("tensile_corr") = TensileCorrection::Borve,
+            R"==(
+    Enable ideal SPMHD.
+
+    Parameters
+    ----------
+    sigma_mhd : float
+    alpha_B : float, default 1.0
+    tensile_corr : TensileCorrection, default TensileCorrection.Borve
+        Tensile instability correction.
+)==");
         config_cls.def(
             "set_NonIdealMHD",
-            [](TConfig &self, Tscal sigma_mhd, Tscal etaO, Tscal etaH, Tscal etaAD, Tscal alpha_B) {
-                self.set_non_ideal_mhd({sigma_mhd, alpha_B, etaO, etaH, etaAD});
+            [](TConfig &self,
+               Tscal sigma_mhd,
+               Tscal etaO,
+               Tscal etaH,
+               Tscal etaAD,
+               Tscal alpha_B,
+               shammodels::TensileCorrection tensile_corr,
+               bool eta_fields,
+               bool eta_semi_constant) {
+                self.set_non_ideal_mhd(
+                    {sigma_mhd,
+                     alpha_B,
+                     etaO,
+                     etaH,
+                     etaAD,
+                     tensile_corr,
+                     eta_fields,
+                     eta_semi_constant});
             },
             py::kw_only(),
             py::arg("sigma_mhd"),
             py::arg("etaO"),
             py::arg("etaH"),
             py::arg("etaAD"),
-            py::arg("alpha_B") = 1.0);
+            py::arg("alpha_B")           = 1.0,
+            py::arg("tensile_corr")      = TensileCorrection::Borve,
+            py::arg("eta_fields")        = false,
+            py::arg("eta_semi_constant") = false,
+            R"==(
+    Enable non-ideal SPMHD.
+
+    Parameters
+    ----------
+    sigma_mhd : float
+    etaO, etaH, etaAD : float
+        Ohmic, Hall and ambipolar diffusion coefficients (or the C_O, C_H, C_AD
+        coefficients when eta_semi_constant is set).
+    alpha_B : float, default 1.0
+    tensile_corr : TensileCorrection, default TensileCorrection.Borve
+        Tensile instability correction.
+    eta_fields : bool, default False
+        Read etaO/etaH/etaAD from the per-particle eta_o/eta_h/eta_ad fields
+        (to be filled by the user) instead of the constants above.
+    eta_semi_constant : bool, default False
+        Recompute the per-particle eta fields every step with the semi-constant
+        prescription (Wurster, Price & Bate 2016).
+)==");
         config_cls.def("set_self_gravity_none", [](TConfig &self) {
             self.self_grav_config.set_none();
         });
@@ -271,6 +326,8 @@ namespace shammodels::sph::pybindings {
         config_cls.def("set_boundary_free", &TConfig::set_boundary_free);
         config_cls.def("set_boundary_periodic", &TConfig::set_boundary_periodic);
         config_cls.def("set_boundary_shearing_periodic", &TConfig::set_boundary_shearing_periodic);
+        config_cls.def(
+            "set_boundary_particles", &TConfig::set_boundary_particles, py::arg("enable"));
         config_cls.def("set_dust_mode_none", [](TConfig &self) {
             self.dust_config.set_none();
         });

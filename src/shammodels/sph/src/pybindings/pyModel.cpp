@@ -11,7 +11,7 @@
  * @file pyModel.cpp
  * @author David Fang (david.fang@ikmail.com) --no git blame--
  * @author Timothée David--Cléris (tim.shamrock@proton.me)
- * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr) --no git blame--
+ * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief Python bindings for shammodels::sph::Model
  */
 
@@ -273,6 +273,18 @@ namespace shammodels::sph::pybindings {
                const std::function<f64_3(Tvec)> pos_to_val,
                const u32 offset) {
                 return self.template set_field_value_lambda<f64_3>(
+                    std::move(field_name), pos_to_val, offset);
+            },
+            py::arg("field_name"),
+            py::arg("pos_to_val"),
+            py::arg("offset") = 0);
+        cls.def(
+            "set_field_value_lambda_u32",
+            [](T &self,
+               std::string field_name,
+               const std::function<u32(Tvec)> pos_to_val,
+               const u32 offset) {
+                return self.template set_field_value_lambda<u32>(
                     std::move(field_name), pos_to_val, offset);
             },
             py::arg("field_name"),

@@ -8,75 +8,26 @@
 // -------------------------------------------------------//
 
 /**
- * @file SinkParticlesUpdate.cpp
+ * @file SinkParticlesAddSPHForces.cpp
  * @author Timothée David--Cléris (tim.shamrock@proton.me)
- * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief
  *
  */
 
 #include "shambase/exception.hpp"
+#include "shambase/string.hpp"
 #include "shamalgs/collective/exchanges.hpp"
 #include "shamalgs/primitives/reduction.hpp"
 #include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/kernel_call.hpp"
 #include "shamcomm/worldInfo.hpp"
-#include "shammath/sphkernels.hpp"
-#include "shammodels/sph/modules/SinkParticlesUpdate.hpp"
-#include "shammodels/sph/sink_edges_helper.hpp"
-#include "shamrock/solvergraph/FieldRefs.hpp"
-#include "shamrock/solvergraph/IFieldSpan.hpp"
-#include "shamrock/solvergraph/Indexes.hpp"
-#include "shamsolvergraph/edge/IDataEdge.hpp"
-#include "shamsolvergraph/edge/IDataEdgeSerializable.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shammodels/sph/modules/SinkParticlesAddSPHForces.hpp"
+#include "shamrock/patch/PatchDataField.hpp"
 #include "shamsys/NodeInstance.hpp"
 #include <stdexcept>
 #include <vector>
 
-#define NODE_EDGES(X_RO, X_RW)                                                                     \
-    /* ------------------- (param) inputs ------------------- */                                   \
-    X_RO(shamrock::solvergraph::IDataEdge<Tscal>, constant_G)                                      \
-    X_RO(shamrock::solvergraph::IDataEdge<Tscal>, gpart_mass)                                      \
-                                                                                                   \
-    /* ------------------- (field) inputs ------------------- */                                   \
-    X_RO(shamrock::solvergraph::Indexes<u32>, part_counts)                                         \
-    X_RO(shamrock::solvergraph::IFieldSpan<Tvec>, positions)                                       \
-                                                                                                   \
-    /* ------------------- (sink) inputs ------------------- */                                    \
-    X_RO(shamrock::solvergraph::IDataEdge<std::vector<Tvec>>, sink_positions)                      \
-    X_RO(shamrock::solvergraph::IDataEdge<std::vector<Tscal>>, sink_mass)                          \
-    X_RO(shamrock::solvergraph::IDataEdge<std::vector<Tscal>>, sink_accr_radii)                    \
-                                                                                                   \
-    /* ------------------- outputs ------------------- */                                          \
-    X_RW(shamrock::solvergraph::IFieldSpan<Tvec>, accel_ext)                                       \
-    X_RW(shamrock::solvergraph::IDataEdge<std::vector<Tvec>>, sink_acc_sph)
-
-namespace {
-
-    /**
-     * @brief Add the gravitational interaction between the sinks and the SPH particles.
-     *
-     * The force exerted by the sinks is added onto the particles external acceleration, and the
-     * force exerted by the SPH particles onto each sink is reduced (over all ranks) into the
-     * sink SPH acceleration.
-     */
-    template<class Tvec>
-    class SinkParticlesAddSPHForces : public shamrock::solvergraph::INode {
-
-        using Tscal = shambase::VecComponent<Tvec>;
-
-        public:
-        SinkParticlesAddSPHForces() = default;
-
-        EXPAND_NODE_EDGES(NODE_EDGES)
-
-        void _impl_evaluate_internal();
-
-        inline virtual std::string _impl_get_label() const { return "SinkParticlesAddSPHForces"; }
-
-        virtual std::string _impl_get_tex() const;
-    };
+namespace shammodels::sph::modules {
 
     template<class Tvec>
     void SinkParticlesAddSPHForces<Tvec>::_impl_evaluate_internal() {
@@ -212,80 +163,6 @@ namespace {
         return tex;
     }
 
-} // namespace
+} // namespace shammodels::sph::modules
 
-#undef NODE_EDGES
-
-template<class Tvec, template<class> class SPHKernel>
-void shammodels::sph::modules::SinkParticlesUpdate<Tvec, SPHKernel>::compute_sph_forces() {
-
-    StackEntry stack_loc{};
-
-    auto &sync = scheduler().synchronized_data;
-    if (!has_sinks<Tvec>(sync)) {
-        return;
-    }
-
-    using namespace shamrock;
-    using namespace shamrock::patch;
-    using namespace shamrock::solvergraph;
-
-    PatchDataLayerLayout &pdl = scheduler().pdl_old();
-    const u32 ixyz            = pdl.get_field_idx<Tvec>("xyz");
-    const u32 iaxyz_ext       = pdl.get_field_idx<Tvec>("axyz_ext");
-
-    // map the patchdata fields onto field refs
-    auto part_counts   = Indexes<u32>::make_shared("part_counts", "N_{\\rm part}");
-    auto xyz_refs      = FieldRefs<Tvec>::make_shared("xyz", "\\mathbf{r}");
-    auto axyz_ext_refs = FieldRefs<Tvec>::make_shared("axyz_ext", "\\mathbf{a}_{\\rm ext}");
-
-    DDPatchDataFieldRef<Tvec> xyz_field_refs      = {};
-    DDPatchDataFieldRef<Tvec> axyz_ext_field_refs = {};
-    part_counts->indexes                          = {};
-
-    scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
-        part_counts->indexes.add_obj(p.id_patch, pdat.get_obj_cnt());
-        xyz_field_refs.add_obj(p.id_patch, std::ref(pdat.get_field<Tvec>(ixyz)));
-        axyz_ext_field_refs.add_obj(p.id_patch, std::ref(pdat.get_field<Tvec>(iaxyz_ext)));
-    });
-
-    xyz_refs->set_refs(xyz_field_refs);
-    axyz_ext_refs->set_refs(axyz_ext_field_refs);
-
-    auto constant_G  = IDataEdge<Tscal>::make_shared("constant_G", "G");
-    auto gpart_mass  = IDataEdge<Tscal>::make_shared("gpart_mass", "m_{\\rm part}");
-    constant_G->data = solver_config.get_constant_G();
-    gpart_mass->data = solver_config.gpart_mass;
-
-    // sink edges
-    auto sink_pos
-        = sync.template get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_pos");
-    auto sink_mass
-        = sync.template get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>("sink_mass");
-    auto sink_accr_radii = sync.template get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>(
-        "sink_accretion_radius");
-    auto sink_acc_sph
-        = sync.template get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_acc_sph");
-
-    SinkParticlesAddSPHForces<Tvec> add_sph_forces{};
-    add_sph_forces.set_edges(
-        constant_G,
-        gpart_mass,
-        part_counts,
-        xyz_refs,
-        sink_pos,
-        sink_mass,
-        sink_accr_radii,
-        axyz_ext_refs,
-        sink_acc_sph);
-    add_sph_forces.evaluate();
-}
-
-using namespace shammath;
-template class shammodels::sph::modules::SinkParticlesUpdate<f64_3, M4>;
-template class shammodels::sph::modules::SinkParticlesUpdate<f64_3, M6>;
-template class shammodels::sph::modules::SinkParticlesUpdate<f64_3, M8>;
-
-template class shammodels::sph::modules::SinkParticlesUpdate<f64_3, C2>;
-template class shammodels::sph::modules::SinkParticlesUpdate<f64_3, C4>;
-template class shammodels::sph::modules::SinkParticlesUpdate<f64_3, C6>;
+template class shammodels::sph::modules::SinkParticlesAddSPHForces<f64_3>;

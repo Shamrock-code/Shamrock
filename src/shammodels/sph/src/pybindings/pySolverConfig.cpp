@@ -236,11 +236,9 @@ namespace shammodels::sph::pybindings {
                Tscal etaAD,
                Tscal alpha_B,
                shammodels::TensileCorrection tensile_corr,
-               shammodels::MHDDensityWeighting density_weighting) {
-                self.set_non_ideal_mhd(
-                    {sigma_mhd, alpha_B, etaO, etaH, etaAD, tensile_corr, density_weighting});
                bool eta_fields,
-               bool eta_semi_constant) {
+               bool eta_semi_constant,
+               shammodels::MHDDensityWeighting density_weighting) {
                 self.set_non_ideal_mhd(
                     {sigma_mhd,
                      alpha_B,
@@ -249,7 +247,8 @@ namespace shammodels::sph::pybindings {
                      etaAD,
                      tensile_corr,
                      eta_fields,
-                     eta_semi_constant});
+                     eta_semi_constant,
+                     density_weighting});
             },
             py::kw_only(),
             py::arg("sigma_mhd"),
@@ -258,9 +257,9 @@ namespace shammodels::sph::pybindings {
             py::arg("etaAD"),
             py::arg("alpha_B")           = 1.0,
             py::arg("tensile_corr")      = TensileCorrection::Borve,
-            py::arg("density_weighting") = MHDDensityWeighting::Standard,
             py::arg("eta_fields")        = false,
             py::arg("eta_semi_constant") = false,
+            py::arg("density_weighting") = MHDDensityWeighting::Standard,
             R"==(
     Enable non-ideal SPMHD.
 
@@ -273,14 +272,14 @@ namespace shammodels::sph::pybindings {
     alpha_B : float, default 1.0
     tensile_corr : TensileCorrection, default TensileCorrection.Borve
         Tensile instability correction.
-    density_weighting : MHDDensityWeighting, default MHDDensityWeighting.Standard
-        Only Standard is implemented for non-ideal MHD, Geometric raises an error.
     eta_fields : bool, default False
         Read etaO/etaH/etaAD from the per-particle eta_o/eta_h/eta_ad fields
         (to be filled by the user) instead of the constants above.
     eta_semi_constant : bool, default False
         Recompute the per-particle eta fields every step with the semi-constant
         prescription (Wurster, Price & Bate 2016).
+    density_weighting : MHDDensityWeighting, default MHDDensityWeighting.Standard
+        Only Standard is implemented for non-ideal MHD, Geometric raises an error.
 )==");
         config_cls.def("set_self_gravity_none", [](TConfig &self) {
             self.self_grav_config.set_none();

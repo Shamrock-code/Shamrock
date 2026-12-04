@@ -20,8 +20,8 @@
 #include "shambase/exception.hpp"
 #include "shambase/memory.hpp"
 #include "shambackends/vec.hpp"
-#include "shammodels/common/config/enum_MHDDensityWeighting.hpp"
 #include "shamcomm/worldInfo.hpp"
+#include "shammodels/common/config/enum_MHDDensityWeighting.hpp"
 #include "shammodels/common/config/enum_TensileCorrection.hpp"
 #include "shamrock/experimental_features.hpp"
 #include "shamsys/legacy/log.hpp"
@@ -52,25 +52,20 @@ struct shammodels::sph::MHDConfig {
     };
 
     struct NonIdealMHD {
-        Tscal sigma_mhd                       = 0.1;
-        Tscal alpha_B                         = 1.;
-        Tscal etaO                            = 1.;
-        Tscal etaH                            = 1.;
-        Tscal etaAD                           = 1.;
-        TensileCorrection tensile_corr        = TensileCorrection::Borve;
-        MHDDensityWeighting density_weighting = MHDDensityWeighting::Standard;
-        bool eta_fields                = false;
-        /// If true, etaO/etaH/etaAD are the coefficients C_O/C_H/C_AD of the semi-constant
-        /// prescription (Wurster, Price & Bate 2016, NICIL `icnstsemi`), and the per-particle
-        /// fields are recomputed every step.
-        bool eta_semi_constant = false;
         Tscal sigma_mhd                = 0.1;
         Tscal alpha_B                  = 1.;
         Tscal etaO                     = 1.;
         Tscal etaH                     = 1.;
         Tscal etaAD                    = 1.;
         TensileCorrection tensile_corr = TensileCorrection::Borve;
-        
+        bool eta_fields                = false;
+        /// If true, etaO/etaH/etaAD are the coefficients C_O/C_H/C_AD of the semi-constant
+        /// prescription (Wurster, Price & Bate 2016, NICIL `icnstsemi`), and the per-particle
+        /// fields are recomputed every step.
+        bool eta_semi_constant = false;
+        /// Only Standard is implemented for non-ideal MHD (Geometric is rejected by
+        /// check_config). Last member so that positional initialisations stay valid.
+        MHDDensityWeighting density_weighting = MHDDensityWeighting::Standard;
     };
 
     // how to set a new state of a variant as a dummy:
@@ -326,9 +321,9 @@ namespace shammodels::sph {
                     j.value("etaH", def.etaH),
                     j.value("etaAD", def.etaAD),
                     get_tensile_corr(def.tensile_corr),
-                    get_density_weighting(def.density_weighting),
                     j.value("eta_fields", def.eta_fields),
                     j.value("eta_semi_constant", def.eta_semi_constant),
+                    get_density_weighting(def.density_weighting),
                 });
         } else {
             shambase::throw_unimplemented("wtf !");

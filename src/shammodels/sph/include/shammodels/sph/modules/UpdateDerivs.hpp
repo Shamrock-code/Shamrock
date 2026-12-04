@@ -90,10 +90,9 @@ namespace shammodels::sph::modules {
             Tscal etaO,
             Tscal etaH,
             Tscal etaAD,
+            bool eta_fields,
             TensileCorrection tensile_corr,
             MHDDensityWeighting density_weighting);
-            bool eta_fields,
-            TensileCorrection tensile_corr);
 
         // Thin wrappers that unpack the variant and forward to the template above.
         void update_derivs_mhd(IdealMHD cfg);

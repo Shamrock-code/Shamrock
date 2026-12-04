@@ -1203,9 +1203,9 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd(
         /*etaO=*/Tscal(0),
         /*etaH=*/Tscal(0),
         /*etaAD=*/Tscal(0),
+        /*eta_fields=*/false,
         cfg.tensile_corr,
-        cfg.density_weighting,
-        /*eta_fields=*/false);
+        cfg.density_weighting);
 }
 
 template<class Tvec, template<class> class SPHKernel>
@@ -1216,10 +1216,9 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_nimh
         cfg.etaO,
         cfg.etaH,
         cfg.etaAD,
+        /*eta_fields=*/cfg.eta_fields || cfg.eta_semi_constant,
         cfg.tensile_corr,
         cfg.density_weighting);
-        /*eta_fields=*/cfg.eta_fields || cfg.eta_semi_constant,
-        cfg.tensile_corr);
 }
 
 template<class Tvec, template<class> class SPHKernel>
@@ -1230,6 +1229,7 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::dispatch_update_de
     Tscal etaO,
     Tscal etaH,
     Tscal etaAD,
+    bool eta_fields,
     TensileCorrection tensile_corr,
     MHDDensityWeighting density_weighting) {
 
@@ -1246,29 +1246,16 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::dispatch_update_de
             switch (tensile_corr) {
             case TensileCorrection::Borve:
                 update_derivs_mhd_impl<mhd_mode, TensileCorrection::Borve, weighting>(
-                    sigma_mhd, alpha_B, etaO, etaH, etaAD);
+                    sigma_mhd, alpha_B, etaO, etaH, etaAD, eta_fields);
                 return;
             case TensileCorrection::PhantomBetaSwitch:
                 update_derivs_mhd_impl<mhd_mode, TensileCorrection::PhantomBetaSwitch, weighting>(
-                    sigma_mhd, alpha_B, etaO, etaH, etaAD);
+                    sigma_mhd, alpha_B, etaO, etaH, etaAD, eta_fields);
                 return;
             }
             shambase::throw_unimplemented();
         }
     });
-    bool eta_fields,
-    TensileCorrection tensile_corr) {
-    switch (tensile_corr) {
-    case TensileCorrection::Borve:
-        update_derivs_mhd_impl<mhd_mode, TensileCorrection::Borve>(
-            sigma_mhd, alpha_B, etaO, etaH, etaAD, eta_fields);
-        return;
-    case TensileCorrection::PhantomBetaSwitch:
-        update_derivs_mhd_impl<mhd_mode, TensileCorrection::PhantomBetaSwitch>(
-            sigma_mhd, alpha_B, etaO, etaH, etaAD, eta_fields);
-        return;
-    }
-    shambase::throw_unimplemented();
 }
 
 template<class Tvec, template<class> class SPHKernel>

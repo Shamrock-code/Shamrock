@@ -61,7 +61,6 @@
 #include "shammodels/ramses/modules/NodeCGLoop.hpp"
 #include "shammodels/ramses/modules/NodeComputeFlux.hpp"
 #include "shammodels/ramses/modules/NodeSelfGravityAcceleration.hpp"
-#include "shammodels/ramses/modules/ResetExtForceAcc.hpp"
 #include "shammodels/ramses/modules/SlopeLimitedGradient.hpp"
 #include "shammodels/ramses/modules/SumFluxDust.hpp"
 #include "shammodels/ramses/modules/SumFluxHydro.hpp"
@@ -80,6 +79,7 @@
 #include "shamrock/solvergraph/RankGetter.hpp"
 #include "shamrock/solvergraph/ScalarEdge.hpp"
 #include "shamrock/solvergraph/ScalarsEdge.hpp"
+#include "shamrock/solvergraph/SetFieldValue.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
 #include "shamsolvergraph/node/NodeFreeAlloc.hpp"
 #include "shamsolvergraph/node/NodeSetEdge.hpp"
@@ -1634,7 +1634,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
 
         // sum of the accelerations of all the forces, at each level
         for (auto &[a_ext_level, dt_level] : a_ext_levels) {
-            modules::ResetExtForceAcc<Tvec> node{AMRBlock::block_size};
+            SetFieldValue<Tvec> node{AMRBlock::block_size};
             node.set_edges(storage.block_counts, a_ext_level);
             ext_force_sequence.push_back(std::make_shared<decltype(node)>(std::move(node)));
         }

@@ -8,23 +8,24 @@
 // -------------------------------------------------------//
 
 /**
- * @file ResetExtForceAcc.cpp
+ * @file SetFieldValue.cpp
  * @author Léodasce Sewanou (leodasce.sewanou@ens-lyon.fr)
  * @author Timothée David--Cléris (tim.shamrock@proton.me)
+ * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief
  *
  */
 
 #include "shambase/string.hpp"
 #include "shambackends/kernel_call_distrib.hpp"
-#include "shammodels/ramses/modules/ResetExtForceAcc.hpp"
 #include "shamrock/patch/PatchDataField.hpp"
+#include "shamrock/solvergraph/SetFieldValue.hpp"
 #include "shamsys/NodeInstance.hpp"
 
-namespace shammodels::basegodunov::modules {
+namespace shamrock::solvergraph {
 
     template<class Tvec>
-    void ResetExtForceAcc<Tvec>::_impl_evaluate_internal() {
+    void SetFieldValue<Tvec>::_impl_evaluate_internal() {
         auto edges = get_edges();
 
         // (only reallocated if the block counts have changed)
@@ -46,7 +47,7 @@ namespace shammodels::basegodunov::modules {
     }
 
     template<class Tvec>
-    std::string ResetExtForceAcc<Tvec>::_impl_get_tex() const {
+    std::string SetFieldValue<Tvec>::_impl_get_tex() const {
         auto a_ext = get_rw_edge_base(0).get_tex_symbol();
 
         std::string tex = R"tex(
@@ -62,6 +63,6 @@ namespace shammodels::basegodunov::modules {
         return tex;
     }
 
-} // namespace shammodels::basegodunov::modules
+} // namespace shamrock::solvergraph
 
-template class shammodels::basegodunov::modules::ResetExtForceAcc<f64_3>;
+template class shamrock::solvergraph::SetFieldValue<f64_3>;

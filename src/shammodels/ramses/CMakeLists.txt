@@ -18,7 +18,6 @@ set(Sources
     src/modules/ApplyDragExpo.cpp
     src/modules/ForwardEulerGas.cpp
     src/modules/ForwardEulerDust.cpp
-    src/modules/ResetExtForceAcc.cpp
     src/modules/AddExtForceConstantGravity.cpp
     src/modules/AddExtForcePointMassGravity.cpp
     src/modules/AddExtForceField.cpp

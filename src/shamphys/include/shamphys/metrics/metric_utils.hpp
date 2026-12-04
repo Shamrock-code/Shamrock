@@ -221,6 +221,8 @@ namespace shamphys::metrics {
      * \f$ (x, y, z) \f$, which gives \f$ g_{\mu\nu} \f$ and \f$ \partial g_{\mu\nu} / \partial x^i
      * \f$ together, exact to round-off (no step size as in eq. C18).
      *
+     * @param[in] metric the space-time metric
+     * @param[in] pos spatial position \f$ (x, y, z) \f$
      * @param[out] g covariant metric \f$ g_{\mu\nu} \f$
      * @param[out] dg element `i` is \f$ \partial g_{\mu\nu} / \partial x^{i+1} \f$
      */

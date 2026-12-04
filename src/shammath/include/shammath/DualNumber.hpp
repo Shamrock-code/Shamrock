@@ -66,7 +66,8 @@ namespace shammath {
         /// A constant (zero derivatives)
         constexpr DualNumber(T v) : val(v), grad{} {}
 
-        /// The independent variable number `i`, with value `v` (derivative 1 along `i`)
+        /// The independent variable number `i`, with value `v` (derivative 1 along `i`). `i` must
+        /// be in [0, n) (not bounds-checked, as it is called in device kernels)
         static constexpr DualNumber variable(T v, int i) {
             DualNumber ret(v);
             ret.grad[i] = T(1);

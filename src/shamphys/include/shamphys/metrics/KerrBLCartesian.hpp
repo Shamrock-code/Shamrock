@@ -59,6 +59,9 @@ namespace shamphys::metrics {
      *
      * Valid outside the outer horizon \f$ r_+ = M + \sqrt{M^2 - a^2} \f$, with \f$ r \f$ the
      * Boyer-Lindquist radius of eq. (C11). In these coordinates \f$ \sqrt{-g} = 1 \f$.
+     * For \f$ a \neq 0 \f$ the Cartesian origin maps to \f$ r = 0 \f$ (centre of the disk
+     * bounded by the ring singularity), where terms such as \f$ z/r \f$ are \f$ 0/0 \f$ and the
+     * metric evaluates to NaN; for \f$ M > 0 \f$ this is inside the horizon.
      *
      * @tparam Tscal scalar type of the metric parameters
      */

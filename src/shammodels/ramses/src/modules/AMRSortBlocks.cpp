@@ -17,19 +17,26 @@
 #include "shammodels/ramses/modules/AMRSortBlocks.hpp"
 #include "shamtree/RadixTreeMortonBuilder.hpp"
 
-template<class Tvec, class TgridVec>
-void shammodels::basegodunov::modules::AMRSortBlocks<Tvec, TgridVec>::reorder_amr_blocks() {
+namespace {
 
-    using MortonBuilder = RadixTreeMortonBuilder<u64, TgridVec, 3>;
-    using namespace shamrock::patch;
+    /**
+     * @brief Sort the blocks of a patch along the Morton curve
+     *
+     * @param pdat the patch data whose blocks are reordered (field 0 is the block lower bound)
+     * @param patch_box the bounding box of the patch, used to compute the Morton codes
+     */
+    template<class TgridVec>
+    void reorder_blocks(
+        shamrock::patch::PatchDataLayer &pdat, std::tuple<TgridVec, TgridVec> patch_box) {
 
-    scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
+        using MortonBuilder = RadixTreeMortonBuilder<u64, TgridVec, 3>;
+
         std::unique_ptr<sycl::buffer<u64>> out_buf_morton;
         std::unique_ptr<sycl::buffer<u32>> out_buf_particle_index_map;
 
         MortonBuilder::build(
             shamsys::instance::get_compute_scheduler_ptr(),
-            scheduler().get_sim_box().template patch_coord_to_domain<TgridVec>(cur_p),
+            patch_box,
             pdat.get_field<TgridVec>(0).get_buf(),
             pdat.get_obj_cnt(),
             out_buf_morton,
@@ -40,6 +47,18 @@ void shammodels::basegodunov::modules::AMRSortBlocks<Tvec, TgridVec>::reorder_am
         u32 pre_merge_obj_cnt = pdat.get_obj_cnt();
 
         pdat.index_remap(*out_buf_particle_index_map, pre_merge_obj_cnt);
+    }
+
+} // namespace
+
+template<class Tvec, class TgridVec>
+void shammodels::basegodunov::modules::AMRSortBlocks<Tvec, TgridVec>::reorder_amr_blocks() {
+
+    using namespace shamrock::patch;
+
+    scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
+        reorder_blocks<TgridVec>(
+            pdat, scheduler().get_sim_box().template patch_coord_to_domain<TgridVec>(cur_p));
     });
 }
 

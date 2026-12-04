@@ -23,7 +23,6 @@
 #include "shammodels/common/amr/NeighGraph.hpp"
 #include "shammodels/ramses/config/enum_SlopeMode.hpp"
 #include "shammodels/ramses/modules/AMRGridRefinementHandler.hpp"
-#include "shammodels/ramses/modules/AMRSortBlocks.hpp"
 #include "shammodels/ramses/modules/SlopeLimitedGradientUtilities.hpp"
 #include <stdexcept>
 #include <variant>
@@ -399,7 +398,7 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
 }
 
 template<class Tvec, class TgridVec>
-void shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>::
+bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>::
     update_refinement_old() {
 
     class RefineCritBlock {
@@ -634,7 +633,7 @@ void shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
     using AMRmode_None         = typename AMRMode<Tvec, TgridVec>::None;
     using AMRmode_DensityBased = typename AMRMode<Tvec, TgridVec>::DensityBased;
 
-    bool has_cell_order_changed = false;
+    bool rank_has_block_order_changed = false;
 
     if (AMRmode_None *cfg = std::get_if<AMRmode_None>(&solver_config.amr_mode.config)) {
         // no refinment here turn around there is nothing to see
@@ -662,7 +661,8 @@ void shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
         bool change_derefine
             = internal_derefine_grid_old<RefineCellAccessor>(std::move(derefine_list));
 
-        has_cell_order_changed = has_cell_order_changed || (change_refine || change_derefine);
+        rank_has_block_order_changed
+            = rank_has_block_order_changed || (change_refine || change_derefine);
     } else {
         // SolverConfig::check_config rejects the other criteria when old AMR is enabled,
         // this is a safety net for criteria added later without old AMR support
@@ -670,11 +670,7 @@ void shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
             "this AMR criterion is not implemented in the old AMR (cfg.set_amr_mode_old(False))");
     }
 
-    if (has_cell_order_changed) {
-        // Ensure that the blocks are sorted before refinement
-        AMRSortBlocks block_sorter(context, solver_config, storage);
-        block_sorter.reorder_amr_blocks();
-    }
+    return rank_has_block_order_changed;
 }
 
 template<class Tvec, class TgridVec>
@@ -1416,7 +1412,7 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
 }
 
 template<class Tvec, class TgridVec>
-void shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>::
+bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>::
     update_refinement_new() {
 
     class RefineCritBlock {
@@ -2823,14 +2819,10 @@ void shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
         bool change_derefine = internal_derefine_grid_new<RefineCellAccessor>(
             std::move(derefine_list), amr_ref_interp_mode);
 
-        bool has_cell_order_changed = has_cell_order_changed || (change_refine || change_derefine);
-
-        if (has_cell_order_changed) {
-            // Ensure that the blocks are sorted before refinement
-            AMRSortBlocks block_sorter(context, solver_config, storage);
-            block_sorter.reorder_amr_blocks();
-        }
+        return change_refine || change_derefine;
     }
+
+    return false;
 }
 
 template class shammodels::basegodunov::modules::AMRGridRefinementHandler<f64_3, i64_3>;

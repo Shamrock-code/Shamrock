@@ -16,7 +16,6 @@
  */
 
 #include "shambase/memory.hpp"
-#include "shambackends/kernel_call.hpp"
 #include "shambackends/kernel_call_distrib.hpp"
 #include "shamcomm/logs.hpp"
 #include "shammath/sphkernels.hpp"
@@ -28,6 +27,7 @@
 #include "shammodels/common/modules/AddForceVelocityDissipation.hpp"
 #include "shammodels/common/modules/AddForceVerticalDiscPotential.hpp"
 #include "shammodels/sph/modules/ExternalForces.hpp"
+#include "shamrock/solvergraph/NodeAXPY.hpp"
 #include "shamrock/solvergraph/SetFieldValue.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
@@ -47,8 +47,6 @@ template<class Tvec, template<class> class SPHKernel>
 void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::compute_ext_forces_indep_v() {
 
     StackEntry stack_loc{};
-
-    sham::DeviceQueue &q = shamsys::instance::get_compute_scheduler().get_queue();
 
     Tscal gpart_mass = solver_config.gpart_mass;
 
@@ -369,8 +367,6 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
 
     StackEntry stack_loc{};
 
-    sham::DeviceQueue &q = shamsys::instance::get_compute_scheduler().get_queue();
-
     Tscal gpart_mass = solver_config.gpart_mass;
 
     using namespace shamrock;
@@ -382,19 +378,66 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
     const u32 ivxyz     = pdl.get_field_idx<Tvec>("vxyz");
     const u32 iaxyz_ext = pdl.get_field_idx<Tvec>("axyz_ext");
 
-    scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
-        sham::DeviceBuffer<Tvec> &buf_axyz     = pdat.get_field_buf_ref<Tvec>(iaxyz);
-        sham::DeviceBuffer<Tvec> &buf_axyz_ext = pdat.get_field_buf_ref<Tvec>(iaxyz_ext);
+    {
+        // temporary solvergraph migration of axyz += axyz_ext
 
-        sham::kernel_call(
-            q,
-            sham::MultiRef{buf_axyz_ext},
-            sham::MultiRef{buf_axyz},
-            pdat.get_obj_cnt(),
-            [](u32 gid, const Tvec *__restrict axyz_ext, Tvec *__restrict axyz) {
-                axyz[gid] += axyz_ext[gid];
+        auto field_axyz
+            = shamrock::solvergraph::FieldRefs<Tvec>::make_shared("axyz", "\\mathbf{a}");
+        auto field_axyz_ext = shamrock::solvergraph::FieldRefs<Tvec>::make_shared(
+            "axyz_ext", "\\mathbf{a}_{\\rm ext}");
+        auto sizes = shamrock::solvergraph::Indexes<u32>::make_shared("", "");
+        auto one   = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("one", "1");
+
+        shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::FieldRefs<Tvec>> set_field_axyz(
+            [&](shamrock::solvergraph::FieldRefs<Tvec> &field_axyz_edge) {
+                shamrock::solvergraph::DDPatchDataFieldRef<Tvec> field_axyz_refs = {};
+                scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
+                    auto &field = pdat.get_field<Tvec>(iaxyz);
+                    field_axyz_refs.add_obj(p.id_patch, std::ref(field));
+                });
+                field_axyz_edge.set_refs(field_axyz_refs);
             });
-    });
+        set_field_axyz.set_edges(field_axyz);
+
+        shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::FieldRefs<Tvec>>
+            set_field_axyz_ext([&](shamrock::solvergraph::FieldRefs<Tvec> &field_axyz_ext_edge) {
+                shamrock::solvergraph::DDPatchDataFieldRef<Tvec> field_axyz_ext_refs = {};
+                scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
+                    auto &field = pdat.get_field<Tvec>(iaxyz_ext);
+                    field_axyz_ext_refs.add_obj(p.id_patch, std::ref(field));
+                });
+                field_axyz_ext_edge.set_refs(field_axyz_ext_refs);
+            });
+        set_field_axyz_ext.set_edges(field_axyz_ext);
+
+        shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::Indexes<u32>> set_sizes(
+            [&](shamrock::solvergraph::Indexes<u32> &sizes) {
+                sizes.indexes = {};
+                scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
+                    sizes.indexes.add_obj(p.id_patch, pdat.get_obj_cnt());
+                });
+            });
+        set_sizes.set_edges(sizes);
+
+        shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::IDataEdge<Tscal>> set_one(
+            [](shamrock::solvergraph::IDataEdge<Tscal> &one) {
+                one.data = Tscal{1};
+            });
+        set_one.set_edges(one);
+
+        // axyz <- axyz + 1 * axyz_ext
+        shamrock::solvergraph::NodeAXPY<Tvec> add_axyz_ext{1};
+        add_axyz_ext.set_edges(sizes, field_axyz_ext, one, field_axyz);
+
+        shamrock::solvergraph::OperationSequence seq(
+            "Add axyz_ext to axyz",
+            {shambase::to_shared(std::move(set_field_axyz)),
+             shambase::to_shared(std::move(set_field_axyz_ext)),
+             shambase::to_shared(std::move(set_sizes)),
+             shambase::to_shared(std::move(set_one)),
+             shambase::to_shared(std::move(add_axyz_ext))});
+        seq.evaluate();
+    }
 
     if (solver_config.ext_force_config.ext_forces.empty()) {
         return; // skip if no external forces

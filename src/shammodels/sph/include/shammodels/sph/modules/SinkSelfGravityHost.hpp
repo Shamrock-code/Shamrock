@@ -19,7 +19,7 @@
 #include "shambackends/sycl.hpp"
 #include "shambackends/vec.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 #include <vector>
 
 #define NODE_EDGES(X_RO, X_RW)                                                                     \

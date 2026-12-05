@@ -671,11 +671,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                 auto half_step_vxyz = solver_graph.register_node(
                     prefix + "_vxyz", shammodels::common::modules::ForwardEuler<Tvec>{});
                 shambase::get_check_ref(half_step_vxyz)
-                    .set_edges(
-                        solver_graph.get_edge_ptr<IDataEdge<Tscal>>("dt_half"),
-                        solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz"),
-                        solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
-                        solver_graph.get_edge_ptr<FieldRefs<Tvec>>("vxyz"));
+                    .set_edges(solver_graph, "dt_half", "axyz", "part_counts", "vxyz");
                 half_step_sequence.push_back(half_step_vxyz);
             }
 

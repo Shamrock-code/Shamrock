@@ -17,7 +17,7 @@
  */
 
 #include "shamsolvergraph/edge/IEdge.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 
 #define NODE_EDGES(X_RO, X_RW) X_RW(shamrock::solvergraph::IEdge, to_free)
 

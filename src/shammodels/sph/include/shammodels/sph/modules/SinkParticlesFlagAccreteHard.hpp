@@ -23,7 +23,7 @@
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamsolvergraph/IFreeable.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 #include <memory>
 #include <vector>
 

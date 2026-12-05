@@ -9,7 +9,7 @@
 
 #include "shamsolvergraph/SolverGraph.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 #include "shamtest/shamtest.hpp"
 #include <memory>
 #include <optional>

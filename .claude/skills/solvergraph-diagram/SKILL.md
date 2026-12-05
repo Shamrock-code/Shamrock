@@ -42,9 +42,11 @@ The graph is built in `init_solver_graph()` (`src/shammodels/<model>/src/Solver.
 
 - nodes: `solver_graph.register_node("name", NodeType{ctor args})` then
   `.set_edges(...)`. The class's `NODE_EDGES(X_RO, X_RW[, X_RO_OPTIONAL, X_RW_OPTIONAL])`
-  (`shamsolvergraph/node/INode.hpp`) gives read-only (`->`), read/write
+  (`shamsolvergraph/node/INodeMacros.hpp`) gives read-only (`->`), read/write
   (`<->`) and optional edges; the `.set_edges` call may wire optional ones
-  only under a condition. `NodeSetEdge`, `OperationIf`, ... set their edges
+  only under a condition. `.set_edges(solver_graph, "a", "b", ...)` gives
+  the edges by their registered names (same order as `NODE_EDGES`).
+  `NodeSetEdge`, `OperationIf`, ... set their edges
   by hand (`__internal_set_*_edges`): read the class. Edges created with
   `IDataEdge::make_shared(...)` and passed straight to `set_edges` are not
   registered: label them `(local edge)`.

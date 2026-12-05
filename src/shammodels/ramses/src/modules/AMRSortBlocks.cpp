@@ -15,32 +15,58 @@
  */
 
 #include "shammodels/ramses/modules/AMRSortBlocks.hpp"
-#include "shamtree/RadixTreeMortonBuilder.hpp"
+#include "shammath/AABB.hpp"
+#include "shammodels/ramses/modules/ReorderAMRBlocks.hpp"
+#include "shamrock/solvergraph/PatchDataLayerRefs.hpp"
+#include "shamrock/solvergraph/ScalarsEdge.hpp"
+#include "shamsolvergraph/node/NodeSetEdge.hpp"
+#include "shamsolvergraph/node/OperationSequence.hpp"
 
 template<class Tvec, class TgridVec>
 void shammodels::basegodunov::modules::AMRSortBlocks<Tvec, TgridVec>::reorder_amr_blocks() {
 
-    using MortonBuilder = RadixTreeMortonBuilder<u64, TgridVec, 3>;
     using namespace shamrock::patch;
+    using namespace shamrock::solvergraph;
 
-    scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
-        std::unique_ptr<sycl::buffer<u64>> out_buf_morton;
-        std::unique_ptr<sycl::buffer<u32>> out_buf_particle_index_map;
+    auto should_reorder_blocks
+        = std::make_shared<ScalarsEdge<bool>>("should_reorder_blocks", "\\text{reorder}");
+    auto patch_boxes = std::make_shared<ScalarsEdge<shammath::AABB<TgridVec>>>(
+        "patch_boxes", "\\mathcal{B}_{\\rm patch}");
+    auto patchdatas
+        = std::make_shared<PatchDataLayerRefs>("patchdatas", "\\mathbb{U}_{\\rm patch}");
 
-        MortonBuilder::build(
-            shamsys::instance::get_compute_scheduler_ptr(),
-            scheduler().get_sim_box().template patch_coord_to_domain<TgridVec>(cur_p),
-            pdat.get_field<TgridVec>(0).get_buf(),
-            pdat.get_obj_cnt(),
-            out_buf_morton,
-            out_buf_particle_index_map);
+    auto set_should_reorder_blocks
+        = std::make_shared<NodeSetEdge<ScalarsEdge<bool>>>([&](ScalarsEdge<bool> &edge) {
+              edge.free_alloc();
+              scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &) {
+                  edge.values.add_obj(cur_p.id_patch, true);
+              });
+          });
+    set_should_reorder_blocks->set_edges(should_reorder_blocks);
 
-        // apply list permut on patch
+    auto set_patch_boxes = std::make_shared<NodeSetEdge<ScalarsEdge<shammath::AABB<TgridVec>>>>(
+        [&](ScalarsEdge<shammath::AABB<TgridVec>> &edge) {
+            edge.free_alloc();
+            scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &) {
+                auto patch_box
+                    = scheduler().get_sim_box().template patch_coord_to_domain<TgridVec>(cur_p);
+                edge.values.add_obj(
+                    cur_p.id_patch,
+                    shammath::AABB<TgridVec>{std::get<0>(patch_box), std::get<1>(patch_box)});
+            });
+        });
+    set_patch_boxes->set_edges(patch_boxes);
 
-        u32 pre_merge_obj_cnt = pdat.get_obj_cnt();
+    auto set_patchdatas = scheduler().get_node_set_edge_patchdata_layer_refs();
+    set_patchdatas->set_edges(patchdatas);
 
-        pdat.index_remap(*out_buf_particle_index_map, pre_merge_obj_cnt);
-    });
+    auto reorder_node = std::make_shared<ReorderAMRBlocks<TgridVec>>();
+    reorder_node->set_edges(should_reorder_blocks, patch_boxes, patchdatas);
+
+    OperationSequence seq(
+        "Reorder AMR blocks",
+        {set_should_reorder_blocks, set_patch_boxes, set_patchdatas, reorder_node});
+    seq.evaluate();
 }
 
 template class shammodels::basegodunov::modules::AMRSortBlocks<f64_3, i64_3>;

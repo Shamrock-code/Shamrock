@@ -1204,7 +1204,8 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd(
         /*etaH=*/Tscal(0),
         /*etaAD=*/Tscal(0),
         /*eta_fields=*/false,
-        cfg.tensile_corr);
+        cfg.tensile_corr,
+        cfg.density_weighting);
 }
 
 template<class Tvec, template<class> class SPHKernel>
@@ -1216,7 +1217,8 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_nimh
         cfg.etaH,
         cfg.etaAD,
         /*eta_fields=*/cfg.eta_fields || cfg.eta_semi_constant,
-        cfg.tensile_corr);
+        cfg.tensile_corr,
+        cfg.density_weighting);
 }
 
 template<class Tvec, template<class> class SPHKernel>
@@ -1228,22 +1230,39 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::dispatch_update_de
     Tscal etaH,
     Tscal etaAD,
     bool eta_fields,
-    TensileCorrection tensile_corr) {
-    switch (tensile_corr) {
-    case TensileCorrection::Borve:
-        update_derivs_mhd_impl<mhd_mode, TensileCorrection::Borve>(
-            sigma_mhd, alpha_B, etaO, etaH, etaAD, eta_fields);
-        return;
-    case TensileCorrection::PhantomBetaSwitch:
-        update_derivs_mhd_impl<mhd_mode, TensileCorrection::PhantomBetaSwitch>(
-            sigma_mhd, alpha_B, etaO, etaH, etaAD, eta_fields);
-        return;
-    }
-    shambase::throw_unimplemented();
+    TensileCorrection tensile_corr,
+    MHDDensityWeighting density_weighting) {
+
+    dispatch_mhd_density_weighting(density_weighting, [&](auto weighting_tag) {
+        constexpr MHDDensityWeighting weighting = decltype(weighting_tag)::value;
+
+        if constexpr (
+            mhd_mode == shamrock::sph::mhd::MHDType::NonIdeal
+            && weighting == MHDDensityWeighting::Geometric) {
+            // also rejected by MHDConfig::check_config, the kernels are not even instantiated
+            shambase::throw_unimplemented(
+                "Geometric density weighting is not implemented for non-ideal MHD");
+        } else {
+            switch (tensile_corr) {
+            case TensileCorrection::Borve:
+                update_derivs_mhd_impl<mhd_mode, TensileCorrection::Borve, weighting>(
+                    sigma_mhd, alpha_B, etaO, etaH, etaAD, eta_fields);
+                return;
+            case TensileCorrection::PhantomBetaSwitch:
+                update_derivs_mhd_impl<mhd_mode, TensileCorrection::PhantomBetaSwitch, weighting>(
+                    sigma_mhd, alpha_B, etaO, etaH, etaAD, eta_fields);
+                return;
+            }
+            shambase::throw_unimplemented();
+        }
+    });
 }
 
 template<class Tvec, template<class> class SPHKernel>
-template<shamrock::sph::mhd::MHDType mhd_mode, shammodels::TensileCorrection tensile_corr_mode>
+template<
+    shamrock::sph::mhd::MHDType mhd_mode,
+    shammodels::TensileCorrection tensile_corr_mode,
+    shammodels::MHDDensityWeighting density_weighting>
 void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_impl(
     Tscal sigma_mhd, Tscal alpha_B, Tscal etaO, Tscal etaH, Tscal etaAD, bool eta_fields) {
 
@@ -1513,50 +1532,51 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
                     Tscal Fab_a = Kernel::dW_3d(rab, h_a);
                     Tscal Fab_b = Kernel::dW_3d(rab, h_b);
 
-                    shamrock::sph::mhd::add_to_derivs_spmhd<Kernel, Tvec, Tscal, mhd_mode>(
-                        pmass,
-                        dr,
-                        rab,
-                        rho_a,
-                        rho_a_sq,
-                        rho_b,
-                        omega_a,
-                        omega_b,
-                        Fab_a,
-                        Fab_b,
-                        vxyz_a,
-                        vxyz_b,
-                        cs_a,
-                        cs_b,
-                        h_a,
-                        h_b,
-                        alpha_B,
-                        B_a,
-                        B_b,
-                        J_a,
-                        J_b,
-                        psi_a,
-                        psi_b,
-                        mu_0,
-                        sigma_mhd,
-                        tensile_corr_factor_a,
-                        etaO_a,
-                        etaH_a,
-                        etaAD_a,
-                        etaO_b,
-                        etaH_b,
-                        etaAD_b,
-                        force_mhd,
-                        tmpdU_mhd,
-                        magnetic_eq,
-                        psi_eq,
-                        drho_eq,
-                        mag_pressure_term,
-                        mag_tension_term,
-                        tensile_corr_term,
-                        psi_propag_term,
-                        psi_diff_term,
-                        psi_cons_term);
+                    shamrock::sph::mhd::
+                        add_to_derivs_spmhd<Kernel, Tvec, Tscal, mhd_mode, density_weighting>(
+                            pmass,
+                            dr,
+                            rab,
+                            rho_a,
+                            rho_a_sq,
+                            rho_b,
+                            omega_a,
+                            omega_b,
+                            Fab_a,
+                            Fab_b,
+                            vxyz_a,
+                            vxyz_b,
+                            cs_a,
+                            cs_b,
+                            h_a,
+                            h_b,
+                            alpha_B,
+                            B_a,
+                            B_b,
+                            J_a,
+                            J_b,
+                            psi_a,
+                            psi_b,
+                            mu_0,
+                            sigma_mhd,
+                            tensile_corr_factor_a,
+                            etaO_a,
+                            etaH_a,
+                            etaAD_a,
+                            etaO_b,
+                            etaH_b,
+                            etaAD_b,
+                            force_mhd,
+                            tmpdU_mhd,
+                            magnetic_eq,
+                            psi_eq,
+                            drho_eq,
+                            mag_pressure_term,
+                            mag_tension_term,
+                            tensile_corr_term,
+                            psi_propag_term,
+                            psi_diff_term,
+                            psi_cons_term);
                 });
 
                 if (do_nimhd) {

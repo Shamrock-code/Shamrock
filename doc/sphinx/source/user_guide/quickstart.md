@@ -40,7 +40,7 @@ Just to ensure that you have the correct stuff do:
 clang-20 --version
 ```
 
-If you get an error that's weird and it is probably simpler to drop a message on [Discord](https://discord.gg/Q69s5buyr5) for help.
+If you get an error that's weird and it is probably simpler to drop a message on [Zulip](https://shamrock-code.zulipchat.com/login/) or [Discord](https://discord.gg/Q69s5buyr5) for help.
 
 :::
 :::{tab-item} MacOS
@@ -164,7 +164,7 @@ shamconfigure     # alias to the correct cmake command
 shammake          # alias to ninja build (or make if ninja is unavailable)
 ```
 
-If you see any errors at this point it can be hard to list all cases so again drop a message on [Discord](https://discord.gg/Q69s5buyr5) for help.
+If you see any errors at this point it can be hard to list all cases so again drop a message on [Zulip](https://shamrock-code.zulipchat.com/login/) or [Discord](https://discord.gg/Q69s5buyr5) for help.
 
 ## Starting Shamrock
 

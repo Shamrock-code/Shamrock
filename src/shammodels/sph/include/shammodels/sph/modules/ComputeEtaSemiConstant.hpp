@@ -11,6 +11,7 @@
 
 /**
  * @file ComputeEtaSemiConstant.hpp
+ * @author Timothée David--Cléris (tim.shamrock@proton.me)
  * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief Set the per-particle non-ideal MHD resistivities from the local state using the
  * "semi-constant" prescription of Wurster, Price & Bate (2016) (NICIL `icnstsemi`).

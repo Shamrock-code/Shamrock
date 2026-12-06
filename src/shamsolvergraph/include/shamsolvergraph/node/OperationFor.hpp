@@ -11,6 +11,7 @@
 
 /**
  * @file OperationFor.hpp
+ * @author Timothée David--Cléris (tim.shamrock@proton.me)
  * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief Meta node that evaluates a node a number of times
  *

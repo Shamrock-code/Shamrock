@@ -11,6 +11,7 @@
 
 /**
  * @file ComputeCFLNIMHDVaryingEta.hpp
+ * @author Timothée David--Cléris (tim.shamrock@proton.me)
  * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief CFL limiter for non-ideal MHD when etaO/etaH/etaAD are set per-particle
  *        (SolverConfig::has_field_eta()) instead of being global constants.

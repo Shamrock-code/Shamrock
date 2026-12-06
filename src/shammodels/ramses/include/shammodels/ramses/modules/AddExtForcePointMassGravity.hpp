@@ -11,6 +11,7 @@
 /**
  * @file AddExtForcePointMassGravity.hpp
  * @author Noé Brucy (noe.brucy@ens-lyon.fr)
+ * @author Timothée David--Cléris (tim.shamrock@proton.me)
  * @brief Compute a gravitational acceleration at the center of each cell,
     using an analytical formula.
  */

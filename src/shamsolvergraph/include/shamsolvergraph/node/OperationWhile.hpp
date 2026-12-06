@@ -18,7 +18,7 @@
 
 #include "shambase/exception.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 #include <stdexcept>
 
 #define NODE_EDGES(X_RO, X_RW) X_RO(shamrock::solvergraph::IDataEdge<bool>, condition)

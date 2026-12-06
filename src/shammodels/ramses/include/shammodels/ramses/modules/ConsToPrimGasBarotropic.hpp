@@ -18,7 +18,7 @@
 #include "shambackends/vec.hpp"
 #include "shamrock/solvergraph/IFieldSpan.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 
 // The barotropic pressure only depends on rho, hence no rhoe input
 #define NODE_EDGES(X_RO, X_RW)                                                                     \

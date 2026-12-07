@@ -11,6 +11,7 @@
 
 /**
  * @file NodeUpdateDerivsVaryingAlphaAVMHD.hpp
+ * @author Timothée David--Cléris (tim.shamrock@proton.me)
  * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief Hydro update derivs (pressure, artificial viscosity & conductivity) with a varying alpha
  * AV, using the MHD signal velocity (fast magnetosonic speed instead of the sound speed).
@@ -23,7 +24,7 @@
 #include "shamrock/solvergraph/IFieldSpan.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 
 #define NODE_EDGES(X_RO, X_RW)                                                                     \
     /* scalars */                                                                                  \

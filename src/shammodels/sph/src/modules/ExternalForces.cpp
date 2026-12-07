@@ -27,7 +27,7 @@
 #include "shammodels/common/modules/AddForceVelocityDissipation.hpp"
 #include "shammodels/common/modules/AddForceVerticalDiscPotential.hpp"
 #include "shammodels/sph/modules/ExternalForces.hpp"
-#include "shamrock/solvergraph/NodeAXPY.hpp"
+#include "shamrock/solvergraph/NodeXPY.hpp"
 #include "shamrock/solvergraph/SetFieldValue.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
@@ -386,7 +386,6 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
         auto field_axyz_ext = shamrock::solvergraph::FieldRefs<Tvec>::make_shared(
             "axyz_ext", "\\mathbf{a}_{\\rm ext}");
         auto sizes = shamrock::solvergraph::Indexes<u32>::make_shared("", "");
-        auto one   = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("one", "1");
 
         shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::FieldRefs<Tvec>> set_field_axyz(
             [&](shamrock::solvergraph::FieldRefs<Tvec> &field_axyz_edge) {
@@ -419,22 +418,15 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
             });
         set_sizes.set_edges(sizes);
 
-        shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::IDataEdge<Tscal>> set_one(
-            [](shamrock::solvergraph::IDataEdge<Tscal> &one) {
-                one.data = Tscal{1};
-            });
-        set_one.set_edges(one);
-
-        // axyz <- axyz + 1 * axyz_ext
-        shamrock::solvergraph::NodeAXPY<Tvec> add_axyz_ext{1};
-        add_axyz_ext.set_edges(sizes, field_axyz_ext, one, field_axyz);
+        // axyz <- axyz + axyz_ext
+        shamrock::solvergraph::NodeXPY<Tvec> add_axyz_ext{1};
+        add_axyz_ext.set_edges(sizes, field_axyz_ext, field_axyz);
 
         shamrock::solvergraph::OperationSequence seq(
             "Add axyz_ext to axyz",
             {shambase::to_shared(std::move(set_field_axyz)),
              shambase::to_shared(std::move(set_field_axyz_ext)),
              shambase::to_shared(std::move(set_sizes)),
-             shambase::to_shared(std::move(set_one)),
              shambase::to_shared(std::move(add_axyz_ext))});
         seq.evaluate();
     }

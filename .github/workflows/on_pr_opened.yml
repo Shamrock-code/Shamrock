@@ -25,17 +25,19 @@ jobs:
           message: |
             Thanks @${{ steps.pr_meta.outputs.author }} for opening this PR!
 
-            You can do multiple things directly here:
-            1 - Comment `pre-commit.ci run` to run pre-commit checks.
-            2 - Comment `pre-commit.ci autofix` to apply fixes.
-            3 - Add label `autofix.ci` to fix authorship & pre-commit for every commit made.
-            4 - Add label `full-ci` to run the full test suite (default is light CI; full CI also runs on Mergify merge-queue branches).
-            5 - Add label `profile-build` to run the compile-time build profile job even in light CI.
-            6 - Add label `trigger-ci` to create an empty commit to trigger the CI.
+            ### CI
+            - Pull requests run **light CI** (basic tests only) by default. After each run, a *Workflow report* comment is posted (and refreshed on every new run).
+            - Add label `full-ci` to run the full test suite.
+            - Add label `profile-build` to run the compile-time build profile job in light CI.
+            - Add label `trigger-ci` to push an empty commit and re-trigger the CI.
 
-            Once the workflow completes a message will appear displaying informations related to the run.
+            ### Formatting (pre-commit)
+            - Comment `pre-commit.ci run` to run the pre-commit checks, or `pre-commit.ci autofix` to push the fixes.
+            - Add label `autofix.ci` to automatically push pre-commit fixes on every push to this PR.
 
-            Also the PR gets automatically reviewed by gemini, you can:
-            1 - Comment `/gemini review` to trigger a review
-            2 - Comment `/gemini summary` for a summary
-            3 - Tag it using `@gemini-code-assist` either in the PR or in review comments on files
+            ### Merging
+            - Once the PR is approved, do not merge it yourself: the merge bot will take care of it.
+            - The PR title becomes the squash-merge commit title, so keep it in the `[Module][Other module] description` form.
+
+            ### Claude
+            - Mention `@claude` in a comment or review to ask the Claude Code bot about this PR (requires write access to the repository).

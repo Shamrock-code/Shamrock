@@ -20,6 +20,7 @@
 #include "shambase/numeric_limits.hpp"
 #include "shambackends/math.hpp"
 #include "shamcomm/logs.hpp"
+#include "shammodels/common/config/enum_MHDDensityWeighting.hpp"
 #include "shammodels/sph/Solver.hpp"
 #include "shammodels/sph/SolverConfig.hpp"
 #include "shammodels/sph/math/forces.hpp"
@@ -30,6 +31,78 @@
 namespace shamrock::sph::mhd {
 
     enum MHDType { Ideal = 0, NonIdeal = 1 };
+
+    /**
+     * @brief Density factors (sub_fact_a, sub_fact_b) of the symmetric magnetic gradient terms
+     *
+     * A symmetric pair term reads m_b [X_a nabla_a W_ab(h_a) / sub_fact_a + X_b nabla_a
+     * W_ab(h_b) / sub_fact_b], with (Narvaez Coral, Tricco & Lapeyre 2026, eq. 14):
+     *  - Standard  (xi = rho): sub_fact_a = rho_a^2 Omega_a,     sub_fact_b = rho_b^2 Omega_b
+     *  - Geometric (xi = 1)  : sub_fact_a = rho_a rho_b Omega_a, sub_fact_b = rho_a rho_b Omega_b
+     */
+    template<class Tscal>
+    struct PairSubFacts {
+        Tscal a; ///< factor dividing the term carried by nabla_a W_ab(h_a)
+        Tscal b; ///< factor dividing the term carried by nabla_a W_ab(h_b)
+    };
+
+    template<shammodels::MHDDensityWeighting weighting, class Tscal>
+    inline PairSubFacts<Tscal> pair_sub_facts(
+        Tscal rho_a, Tscal rho_a_sq, Tscal rho_b, Tscal omega_a, Tscal omega_b) {
+        if constexpr (weighting == shammodels::MHDDensityWeighting::Geometric) {
+            Tscal rho_ab = rho_a * rho_b;
+            return {rho_ab * omega_a, rho_ab * omega_b};
+        } else {
+            return {rho_a_sq * omega_a, rho_b * rho_b * omega_b};
+        }
+    }
+
+    /**
+     * @brief Density factor of the difference form of the divergence of B
+     *
+     * (div B)_a = -sum_b m_b (B_a - B_b) . nabla_a W_ab(h_a) / sub_fact_a, with (eq. 16):
+     *  - Standard  (xi = rho): sub_fact_a = rho_a Omega_a
+     *  - Geometric (xi = 1)  : sub_fact_a = rho_b Omega_a
+     *
+     * It must use the same weighting as the grad psi term of the induction equation so that the
+     * divergence cleaning conserves energy (Tricco & Price 2012).
+     */
+    template<shammodels::MHDDensityWeighting weighting, class Tscal>
+    inline Tscal div_b_sub_fact(Tscal rho_a, Tscal rho_b, Tscal omega_a) {
+        if constexpr (weighting == shammodels::MHDDensityWeighting::Geometric) {
+            return rho_b * omega_a;
+        } else {
+            return rho_a * omega_a;
+        }
+    }
+
+    /**
+     * @brief Sum form of the divergence of B (diagnostic), the normalisation is factored out:
+     * (div B)_a = -div_b_norm(rho_a, Omega_a)
+     *             * sum_b m_b div_b_weight(rho_b) (B_a - B_b) . nabla_a W_ab(h_a)
+     *  - Standard  (xi = rho): weight = 1,       norm = 1/(rho_a Omega_a)
+     *  - Geometric (xi = 1)  : weight = 1/rho_b, norm = 1/Omega_a
+     *
+     * Apply the weight to m_b first: with a unit weight m_b * 1 * x is exactly m_b * x.
+     */
+    template<shammodels::MHDDensityWeighting weighting, class Tscal>
+    inline Tscal div_b_weight(Tscal rho_b) {
+        if constexpr (weighting == shammodels::MHDDensityWeighting::Geometric) {
+            return sham::inv_sat_zero(rho_b);
+        } else {
+            return Tscal(1);
+        }
+    }
+
+    /// Normalisation of the sum form of the divergence of B, see div_b_weight
+    template<shammodels::MHDDensityWeighting weighting, class Tscal>
+    inline Tscal div_b_norm(Tscal rho_a, Tscal omega_a) {
+        if constexpr (weighting == shammodels::MHDDensityWeighting::Geometric) {
+            return sham::inv_sat_zero(omega_a);
+        } else {
+            return sham::inv_sat_zero(omega_a * rho_a);
+        }
+    }
 
     template<class Tvec, class Tscal, MHDType mhd_mode = NonIdeal>
     inline Tvec mag_current_j_sum(
@@ -124,18 +197,13 @@ namespace shamrock::sph::mhd {
     template<class Tvec, class Tscal>
     inline Tvec b_dot_grad_w(
         Tscal m_b,
-        Tscal rho_a_sq,
-        Tscal rho_b_sq,
         Tvec B_a,
         Tvec B_b,
-        Tscal omega_a,
-        Tscal omega_b,
         Tvec nabla_Wab_ha,
         Tvec nabla_Wab_hb,
+        Tscal sub_fact_a,
+        Tscal sub_fact_b,
         Tscal mu_0) {
-
-        Tscal sub_fact_a = rho_a_sq * omega_a;
-        Tscal sub_fact_b = rho_b_sq * omega_b;
 
         Tscal B_dot_grad_W_a = sycl::dot(B_a, nabla_Wab_ha);
         Tscal B_dot_grad_W_b = sycl::dot(B_b, nabla_Wab_hb);
@@ -229,23 +297,22 @@ namespace shamrock::sph::mhd {
         return -tensile_corr_factor_a * B_a * m_b * (acc_fdivB_a + acc_fdivB_b) / mu_0;
     }
 
+    /**
+     * @brief Heating by the artificial resistivity, must use the same density factors as the
+     * dissipation term of the induction equation for the total energy to be conserved.
+     */
     template<class Tvec, class Tscal>
     inline Tscal lambda_artes(
         Tscal m_b,
-        Tscal rho_a_sq,
-        Tscal rho_b_sq,
         Tscal vsigb,
         Tvec B_a,
         Tvec B_b,
-        Tscal omega_a,
-        Tscal omega_b,
         Tscal Fab_a,
-        Tscal Fab_b) {
+        Tscal Fab_b,
+        Tscal sub_fact_a,
+        Tscal sub_fact_b) {
 
         Tscal B_ab_sq = sycl::dot(B_a - B_b, B_a - B_b);
-
-        Tscal sub_fact_a = rho_a_sq * omega_a;
-        Tscal sub_fact_b = rho_b_sq * omega_b;
 
         Tscal acc_a = Fab_a * sham::inv_sat_zero(sub_fact_a);
         Tscal acc_b = Fab_b * sham::inv_sat_zero(sub_fact_b);
@@ -256,9 +323,8 @@ namespace shamrock::sph::mhd {
 
     template<class Tvec, class Tscal, MHDType mhd_mode = Ideal>
     inline Tscal d_b_on_rho_induction_term(
-        Tscal m_b, Tscal rho_a_sq, Tvec B_a, Tscal omega_a, Tvec nabla_Wab_ha) {
+        Tscal m_b, Tvec B_a, Tvec nabla_Wab_ha, Tscal sub_fact_a) {
 
-        Tscal sub_fact_a = rho_a_sq * omega_a;
         Tscal induction_term_no_vab
             = -sham::inv_sat_zero(sub_fact_a) * m_b * sycl::dot(B_a, nabla_Wab_ha);
 
@@ -268,17 +334,12 @@ namespace shamrock::sph::mhd {
     template<class Tvec, class Tscal, MHDType mhd_mode = Ideal>
     inline Tvec d_b_on_rho_psi_term(
         Tscal m_b,
-        Tscal rho_a_sq,
-        Tscal rho_b_sq,
         Tscal psi_a,
         Tscal psi_b,
-        Tscal omega_a,
-        Tscal omega_b,
         Tvec nabla_Wab_ha,
-        Tvec nabla_Wab_hb) {
-
-        Tscal sub_fact_a = rho_a_sq * omega_a;
-        Tscal sub_fact_b = rho_b_sq * omega_b;
+        Tvec nabla_Wab_hb,
+        Tscal sub_fact_a,
+        Tscal sub_fact_b) {
 
         Tvec psisubterm_a = ((psi_a) *sham::inv_sat_zero(sub_fact_a)) * nabla_Wab_ha;
         Tvec psisubterm_b = ((psi_b) *sham::inv_sat_zero(sub_fact_b)) * nabla_Wab_hb;
@@ -288,14 +349,15 @@ namespace shamrock::sph::mhd {
         return psiterm;
     }
 
+    /**
+     * @brief -ch_a (div B)_a contribution of the pair (a,b) to d(psi/ch)_a/dt, sub_fact_a is
+     * given by div_b_sub_fact.
+     */
     template<class Tvec, class Tscal, MHDType mhd_mode = Ideal>
     inline Tscal dpsi_on_ch_parabolic_propag(
-        Tscal m_b, Tscal rho_a, Tvec B_a, Tvec B_b, Tscal omega_a, Tvec nabla_Wab_ha, Tscal ch_a) {
+        Tscal m_b, Tvec B_a, Tvec B_b, Tvec nabla_Wab_ha, Tscal ch_a, Tscal sub_fact_a) {
 
-        Tscal sub_fact_a = rho_a * omega_a;
-        Tvec B_ab        = (B_a - B_b);
-
-        Tscal divB_a = -(1. * sham::inv_sat_zero(sub_fact_a)) * m_b * sycl::dot(B_ab, nabla_Wab_ha);
+        Tvec B_ab = (B_a - B_b);
 
         Tscal parabolic_propag = m_b * (ch_a * sham::inv_sat_zero(sub_fact_a))
                                  * sycl::dot(B_ab, nabla_Wab_ha); //-ch_a * divB_a;
@@ -326,8 +388,17 @@ namespace shamrock::sph::mhd {
      *
      * The gas pressure, artificial viscosity & artificial conductivity terms are not included
      * here, they are added beforehand by the hydro update derivs (using the MHD signal velocity).
+     *
+     * @tparam weighting density weighting of the magnetic gradient operators: the magnetic
+     * tension, tensile correction, induction, grad psi, artificial resistivity (and its heating)
+     * and div B terms. The magnetic pressure always uses the standard weighting.
      */
-    template<class Kernel, class Tvec, class Tscal, MHDType mhd_mode = Ideal>
+    template<
+        class Kernel,
+        class Tvec,
+        class Tscal,
+        MHDType mhd_mode                          = Ideal,
+        shammodels::MHDDensityWeighting weighting = shammodels::MHDDensityWeighting::Standard>
     inline void add_to_derivs_spmhd(
         Tscal pmass,
         Tvec dr,
@@ -391,8 +462,14 @@ namespace shamrock::sph::mhd {
         Tscal dWab_a = Fab_a;
         Tscal dWab_b = Fab_b;
 
-        Tscal sub_fact_a = rho_a_sq * omega_a;
-        Tscal sub_fact_b = rho_b * rho_b * omega_b;
+        // density factors of the anisotropic (magnetic) gradient terms
+        PairSubFacts<Tscal> sub_facts
+            = pair_sub_facts<weighting>(rho_a, rho_a_sq, rho_b, omega_a, omega_b);
+        Tscal sub_fact_a = sub_facts.a;
+        Tscal sub_fact_b = sub_facts.b;
+
+        // density factor of the difference form of div B (psi evolution)
+        Tscal div_b_sub_fact_a = div_b_sub_fact<weighting>(rho_a, rho_b, omega_a);
 
         Tscal v_shock_a = shamphys::MHD_physics<Tvec, Tscal>::v_shock(cs_a, B_a, rho_a, mu_0);
         Tscal v_shock_b = shamphys::MHD_physics<Tvec, Tscal>::v_shock(cs_b, B_b, rho_b, mu_0);
@@ -422,17 +499,9 @@ namespace shamrock::sph::mhd {
             tensile_corr_factor_a);
 
         sum_mag_tension += -b_dot_grad_w(
-            pmass,
-            rho_a_sq,
-            rho_b * rho_b,
-            B_a,
-            B_b,
-            omega_a,
-            omega_b,
-            r_ab_unit * dWab_a,
-            r_ab_unit * dWab_b,
-            mu_0);
+            pmass, B_a, B_b, r_ab_unit * dWab_a, r_ab_unit * dWab_b, sub_fact_a, sub_fact_b, mu_0);
 
+        // isotropic part of the stress, always with the standard weighting
         Tvec magnetic_pressure_term = (1. / (2 * mu_0))
                                       * sph::sph_pressure_symetric(
                                           pmass,
@@ -456,17 +525,7 @@ namespace shamrock::sph::mhd {
 
         // du/dt terms
         du_dt += alpha_B
-                 * lambda_artes(
-                     pmass,
-                     rho_a_sq,
-                     rho_b * rho_b,
-                     vsig_B,
-                     B_a,
-                     B_b,
-                     omega_a,
-                     omega_b,
-                     Fab_a,
-                     Fab_b);
+                 * lambda_artes(pmass, vsig_B, B_a, B_b, Fab_a, Fab_b, sub_fact_a, sub_fact_b);
 
         // end du/dt terms
 
@@ -479,18 +538,10 @@ namespace shamrock::sph::mhd {
 
         dB_on_rho_dt += v_ab
                         * d_b_on_rho_induction_term(
-                            pmass, rho_a_sq, B_a, omega_a, r_ab_unit * dWab_a); // @@@ dWab_b ?
+                            pmass, B_a, r_ab_unit * dWab_a, sub_fact_a); // @@@ dWab_b ?
 
         dB_on_rho_dt += d_b_on_rho_psi_term(
-            pmass,
-            rho_a_sq,
-            rho_b * rho_b,
-            psi_a,
-            psi_b,
-            omega_a,
-            omega_b,
-            r_ab_unit * dWab_a,
-            r_ab_unit * dWab_b);
+            pmass, psi_a, psi_b, r_ab_unit * dWab_a, r_ab_unit * dWab_b, sub_fact_a, sub_fact_b);
 
         dB_on_rho_dt += alpha_B * dB_on_rho_dissipation_term;
 
@@ -498,7 +549,7 @@ namespace shamrock::sph::mhd {
 
         // d(psi/ch)/dt terms
         sum_psi_propag = dpsi_on_ch_parabolic_propag(
-            pmass, rho_a, B_a, B_b, omega_a, r_ab_unit * dWab_a, v_shock_a);
+            pmass, B_a, B_b, r_ab_unit * dWab_a, v_shock_a, div_b_sub_fact_a);
 
         sum_psi_diff = dpsi_on_ch_parabolic_diff(
             pmass, rho_a, v_ab, psi_a, omega_a, r_ab_unit * dWab_a, v_shock_a);

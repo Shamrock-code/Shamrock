@@ -11,6 +11,7 @@
 
 /**
  * @file ComputeCFLNIMHDVaryingEta.hpp
+ * @author Timothée David--Cléris (tim.shamrock@proton.me)
  * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief CFL limiter for non-ideal MHD when etaO/etaH/etaAD are set per-particle
  *        (SolverConfig::has_field_eta()) instead of being global constants.
@@ -21,7 +22,7 @@
 #include "shamrock/solvergraph/IFieldSpan.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 #include "shamsys/NodeInstance.hpp"
 
 #define NODE_EDGES(X_RO, X_RW)                                                                     \

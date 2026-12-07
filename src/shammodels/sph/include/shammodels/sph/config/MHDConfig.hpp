@@ -21,6 +21,7 @@
 #include "shambase/memory.hpp"
 #include "shambackends/vec.hpp"
 #include "shamcomm/worldInfo.hpp"
+#include "shammodels/common/config/enum_MHDDensityWeighting.hpp"
 #include "shammodels/common/config/enum_TensileCorrection.hpp"
 #include "shamrock/experimental_features.hpp"
 #include "shamsys/legacy/log.hpp"
@@ -44,9 +45,10 @@ struct shammodels::sph::MHDConfig {
     struct None {};
 
     struct IdealMhdConstrainedHyperPara {
-        Tscal sigma_mhd                = 0.1;
-        Tscal alpha_B                  = 1.;
-        TensileCorrection tensile_corr = TensileCorrection::Borve;
+        Tscal sigma_mhd                       = 0.1;
+        Tscal alpha_B                         = 1.;
+        TensileCorrection tensile_corr        = TensileCorrection::Borve;
+        MHDDensityWeighting density_weighting = MHDDensityWeighting::Standard;
     };
 
     struct NonIdealMHD {
@@ -61,6 +63,9 @@ struct shammodels::sph::MHDConfig {
         /// prescription (Wurster, Price & Bate 2016, NICIL `icnstsemi`), and the per-particle
         /// fields are recomputed every step.
         bool eta_semi_constant = false;
+        /// Only Standard is implemented for non-ideal MHD (Geometric is rejected by
+        /// check_config). Last member so that positional initialisations stay valid.
+        MHDDensityWeighting density_weighting = MHDDensityWeighting::Standard;
     };
 
     // how to set a new state of a variant as a dummy:
@@ -97,6 +102,16 @@ struct shammodels::sph::MHDConfig {
         return is_curlB;
     }
 
+    inline MHDDensityWeighting get_density_weighting() const {
+        if (const IdealMhdConstrainedHyperPara *v
+            = std::get_if<IdealMhdConstrainedHyperPara>(&configMHD)) {
+            return v->density_weighting;
+        } else if (const NonIdealMHD *v = std::get_if<NonIdealMHD>(&configMHD)) {
+            return v->density_weighting;
+        }
+        return MHDDensityWeighting::Standard;
+    }
+
     inline bool has_dtdiv_b_field() {
         bool is_dtdivB = bool(std::get_if<NonIdealMHD>(&configMHD));
         return is_dtdivB;
@@ -129,6 +144,8 @@ struct shammodels::sph::MHDConfig {
             logger::raw_ln("  sigma_mhd    =", v->sigma_mhd);
             logger::raw_ln("  alpha_B      =", v->alpha_B);
             logger::raw_ln("  tensile_corr =", tensile_correction_to_string(v->tensile_corr));
+            logger::raw_ln(
+                "  density_weighting =", mhd_density_weighting_to_string(v->density_weighting));
         } else if (NonIdealMHD *v = std::get_if<NonIdealMHD>(&configMHD)) {
             logger::raw_ln("  Config MHD Type : Non Ideal MHD");
             logger::raw_ln("  sigma_mhd    =", v->sigma_mhd);
@@ -146,6 +163,8 @@ struct shammodels::sph::MHDConfig {
                 logger::raw_ln("  etaAD        =", v->etaAD);
             }
             logger::raw_ln("  tensile_corr =", tensile_correction_to_string(v->tensile_corr));
+            logger::raw_ln(
+                "  density_weighting =", mhd_density_weighting_to_string(v->density_weighting));
         } else {
             shambase::throw_unimplemented();
         }
@@ -158,6 +177,11 @@ struct shammodels::sph::MHDConfig {
     inline void check_config() {
 
         if (do_nimhd()) {
+
+            if (get_density_weighting() == MHDDensityWeighting::Geometric) {
+                shambase::throw_unimplemented(
+                    "Geometric density weighting is not implemented for non-ideal MHD");
+            }
 
             if (!shamrock::are_experimental_features_allowed()) {
                 shambase::throw_with_loc<std::runtime_error>("Non Ideal MHD is experimental");
@@ -210,6 +234,7 @@ namespace shammodels::sph {
                 {"sigma_mhd", v->sigma_mhd},
                 {"alpha_B", v->alpha_B},
                 {"tensile_corr", tensile_correction_to_string(v->tensile_corr)},
+                {"density_weighting", mhd_density_weighting_to_string(v->density_weighting)},
             };
         } else if (const NonIdealMHD *v = std::get_if<NonIdealMHD>(&p.configMHD)) {
             // Write the shear base, direction, and speed into the JSON object
@@ -221,6 +246,7 @@ namespace shammodels::sph {
                 {"etaH", v->etaH},
                 {"etaAD", v->etaAD},
                 {"tensile_corr", tensile_correction_to_string(v->tensile_corr)},
+                {"density_weighting", mhd_density_weighting_to_string(v->density_weighting)},
                 {"eta_fields", v->eta_fields},
                 {"eta_semi_constant", v->eta_semi_constant},
             };
@@ -261,6 +287,14 @@ namespace shammodels::sph {
                        : def;
         };
 
+        // older configs have no density_weighting field, they used the standard weighting
+        auto get_density_weighting = [&](MHDDensityWeighting def) {
+            return (j.contains("density_weighting"))
+                       ? mhd_density_weighting_from_string(
+                             j.at("density_weighting").get<std::string>())
+                       : def;
+        };
+
         // Set the BCConfig based on the configMHD type
         if (mhd_type == "none") {
             p.set(None{});
@@ -273,6 +307,7 @@ namespace shammodels::sph {
                     j.at("sigma_mhd").get<Tscal>(),
                     j.value("alpha_B", def.alpha_B),
                     get_tensile_corr(def.tensile_corr),
+                    get_density_weighting(def.density_weighting),
                 });
         } else if (mhd_type == "non_ideal_mhd") {
             // alpha_u, alpha_AV & beta_AV are now in the artificial viscosity config, they are
@@ -288,6 +323,7 @@ namespace shammodels::sph {
                     get_tensile_corr(def.tensile_corr),
                     j.value("eta_fields", def.eta_fields),
                     j.value("eta_semi_constant", def.eta_semi_constant),
+                    get_density_weighting(def.density_weighting),
                 });
         } else {
             shambase::throw_unimplemented("wtf !");

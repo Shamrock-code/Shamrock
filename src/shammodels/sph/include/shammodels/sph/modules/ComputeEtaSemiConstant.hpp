@@ -11,6 +11,7 @@
 
 /**
  * @file ComputeEtaSemiConstant.hpp
+ * @author Timothée David--Cléris (tim.shamrock@proton.me)
  * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief Set the per-particle non-ideal MHD resistivities from the local state using the
  * "semi-constant" prescription of Wurster, Price & Bate (2016) (NICIL `icnstsemi`).
@@ -20,7 +21,7 @@
 #include "shammodels/sph/math/density.hpp"
 #include "shamrock/solvergraph/IFieldSpan.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 #include "shamsys/NodeInstance.hpp"
 
 #define NODE_EDGES(X_RO, X_RW)                                                                     \

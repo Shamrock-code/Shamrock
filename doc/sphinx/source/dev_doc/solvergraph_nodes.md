@@ -10,7 +10,13 @@ scalars, indexes, ...). Most nodes can be found under the `shamrock::solvergraph
 
 ## Node layout
 
+The edge macros (`NODE_EDGES` expansion) live in
+`shamsolvergraph/node/INodeMacros.hpp`, which also includes `INode.hpp` and
+`SolverGraph.hpp`.
+
 ```cpp
+#include "shamsolvergraph/node/INodeMacros.hpp"
+
 // 1. declare inputs (X_RO) and outputs (X_RW)
 #define NODE_EDGES(X_RO, X_RW) \
     X_RO(shamrock::solvergraph::IDataEdge<T>, in) \
@@ -39,6 +45,8 @@ class MyNode : public shamrock::solvergraph::INode {
 
 - `struct Edges` — `const T&` for read-only edges, `T&` for read-write edges
 - `set_edges(shared_ptr...)` — wire before `evaluate()`
+- `set_edges(solver_graph, "name"...)` — same, but each edge is given by its name
+  in a `SolverGraph` (see [Wiring by name](#wiring-by-name))
 - `get_edges()` — typed access in `_impl_evaluate_internal()`
 - `get_edges_tex_symbols()` — returns `struct EdgesTexSymbols`, one `std::string`
   TeX symbol per edge, named after it
@@ -71,12 +79,32 @@ std::string _impl_get_tex() const override {
 
 ### Edge macros
 
-| Macro | Role in `NODE_EDGES` | `set_edges` argument | `get_edges()` member |
-|-------|----------------------|----------------------|----------------------|
-| `X_RO` | required read-only input | `shared_ptr<T>` | `const T&` |
-| `X_RW` | required read-write output | `shared_ptr<T>` | `T&` |
+| Macro | Role in `NODE_EDGES` | `set_edges` argument | by-name `set_edges` argument | `get_edges()` member |
+|-------|----------------------|----------------------|------------------------------|----------------------|
+| `X_RO` | required read-only input | `shared_ptr<T>` | `std::string` | `const T&` |
+| `X_RW` | required read-write output | `shared_ptr<T>` | `std::string` | `T&` |
 
 List inputs first, outputs last.
+
+### Wiring by name
+
+When the edges are registered in a `SolverGraph`, pass the graph and the edge
+names instead of the shared pointers. The edge types come from `NODE_EDGES`:
+
+```cpp
+// before
+node.set_edges(
+    solver_graph.get_edge_ptr<IDataEdge<Tscal>>("dt"),
+    solver_graph.get_edge_ptr<IFieldSpan<Tvec>>("field_xyz"),
+    solver_graph.get_edge_ptr<IFieldSpan<Tvec>>("field_axyz"));
+
+// after
+node.set_edges(solver_graph, "dt", "field_xyz", "field_axyz");
+```
+
+A missing name or an edge of the wrong type throws `std::invalid_argument`
+when `set_edges` is called, naming the node, the edge parameter and the graph
+edge.
 
 ## Optional edges
 
@@ -112,10 +140,10 @@ class OptionalEdgeProbeNode : public shamrock::solvergraph::INode {
 
 ### Optional edge macros
 
-| Macro | `set_edges` argument | `get_edges()` member |
-|-------|----------------------|----------------------|
-| `X_RO_OPTIONAL` | `optional<shared_ptr<T>>` or `nullopt` | `optional<reference_wrapper<const T>>` |
-| `X_RW_OPTIONAL` | `optional<shared_ptr<T>>` or `nullopt` | `optional<reference_wrapper<T>>` |
+| Macro | `set_edges` argument | by-name `set_edges` argument | `get_edges()` member |
+|-------|----------------------|------------------------------|----------------------|
+| `X_RO_OPTIONAL` | `optional<shared_ptr<T>>` or `nullopt` | `optional<string>` or `nullopt` | `optional<reference_wrapper<const T>>` |
+| `X_RW_OPTIONAL` | `optional<shared_ptr<T>>` or `nullopt` | `optional<string>` or `nullopt` | `optional<reference_wrapper<T>>` |
 
 ### Wiring
 
@@ -125,6 +153,7 @@ Pass `std::nullopt` for absent optional inputs:
 node.set_edges(std::nullopt, std::nullopt, out);  // neither optional present
 node.set_edges(a, std::nullopt, out);             // only opt_a
 node.set_edges(a, b, out);                        // both present
+node.set_edges(solver_graph, "a", std::nullopt, "out"); // by name, only opt_a
 node.evaluate();
 ```
 
@@ -233,6 +262,7 @@ as the body.
 ## Related files
 
 - [`INode.hpp`](../../../src/shamsolvergraph/include/shamsolvergraph/node/INode.hpp)
+- [`INodeMacros.hpp`](../../../src/shamsolvergraph/include/shamsolvergraph/node/INodeMacros.hpp)
 - [`INullOptEdge.hpp`](../../../src/shamsolvergraph/include/shamsolvergraph/edge/INullOptEdge.hpp)
 - [`OperationIf.hpp`](../../../src/shamsolvergraph/include/shamsolvergraph/node/OperationIf.hpp)
 - [`OperationFor.hpp`](../../../src/shamsolvergraph/include/shamsolvergraph/node/OperationFor.hpp)

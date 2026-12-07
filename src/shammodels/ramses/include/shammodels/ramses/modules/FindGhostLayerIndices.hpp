@@ -17,6 +17,7 @@
 
 #include "shammodels/ramses/modules/FindGhostLayerCandidates.hpp"
 #include "shamrock/solvergraph/DDSharedBuffers.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 
 #define NODE_EDGES(X_RO, X_RW)                                                                     \
     /* ------------------- inputs ------------------- */                                           \

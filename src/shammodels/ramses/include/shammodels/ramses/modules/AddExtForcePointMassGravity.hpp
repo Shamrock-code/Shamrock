@@ -11,6 +11,7 @@
 /**
  * @file AddExtForcePointMassGravity.hpp
  * @author Noé Brucy (noe.brucy@ens-lyon.fr)
+ * @author Timothée David--Cléris (tim.shamrock@proton.me)
  * @brief Compute a gravitational acceleration at the center of each cell,
     using an analytical formula.
  */
@@ -19,7 +20,7 @@
 #include "shamrock/solvergraph/IFieldSpan.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamrock/solvergraph/ScalarEdge.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 
 #define NODE_EDGES(X_RO, X_RW)                                                                     \
     /* ------------------- inputs ------------------- */                                           \

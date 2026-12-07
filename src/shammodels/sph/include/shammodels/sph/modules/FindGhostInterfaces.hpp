@@ -29,7 +29,7 @@
 #include "shamrock/solvergraph/ScalarsEdge.hpp"
 #include "shamrock/solvergraph/SerialPatchTreeEdge.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 
 /// Edges common to every ghost interface finder
 #define FIND_GHOST_INTERFACES_EDGES_IN(X_RO)                                                       \

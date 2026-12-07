@@ -60,7 +60,8 @@ namespace shammodels::basegodunov::modules {
          * @brief Refinement pass of the old AMR
          *
          * @return rank_has_block_order_changed true if blocks were added or removed in a patch of
-         * this rank, in which case the blocks must be sorted again (see AMRSortBlocks)
+         * this rank, in which case the blocks must be sorted again (see
+         * create_reorder_amr_blocks_sequence)
          */
         bool update_refinement_old();
 
@@ -68,7 +69,8 @@ namespace shammodels::basegodunov::modules {
          * @brief Refinement pass of the new AMR
          *
          * @return rank_has_block_order_changed true if blocks were added or removed in a patch of
-         * this rank, in which case the blocks must be sorted again (see AMRSortBlocks)
+         * this rank, in which case the blocks must be sorted again (see
+         * create_reorder_amr_blocks_sequence)
          */
         bool update_refinement_new();
 

@@ -45,7 +45,7 @@ struct shammodels::sph::MHDConfig {
     struct None {};
 
     struct IdealMhdConstrainedHyperPara {
-        Tscal sigma_mhd                       = 0.1;
+        Tscal sigma_mhd                       = 1.; // 0.1
         Tscal alpha_B                         = 1.;
         TensileCorrection tensile_corr        = TensileCorrection::Borve;
         MHDDensityWeighting density_weighting = MHDDensityWeighting::Standard;

@@ -167,7 +167,8 @@ namespace shamphys::metrics {
         for (int i = 0; i < 3; i++) {
             for (int j = 0; j < 3; j++) {
                 d.gamma_down(i, j) = gcovar(i + 1, j + 1);
-                d.gamma_up(i, j)   = gcontra(i + 1, j + 1) - gcontra(0, i + 1) * gcontra(0, j + 1) / gtt_up;
+                d.gamma_up(i, j)
+                    = gcontra(i + 1, j + 1) - gcontra(0, i + 1) * gcontra(0, j + 1) / gtt_up;
             }
         }
 
@@ -183,14 +184,16 @@ namespace shamphys::metrics {
 
     /// Contravariant metric \f$ g^{\mu\nu} \f$ at position `pos`, from its analytic expression
     template<class Metric, class Tscal>
-    inline shammath::mat<Tscal, 4, 4> gcontra_analytic(const Metric &metric, sycl::vec<Tscal, 3> pos) {
+    inline shammath::mat<Tscal, 4, 4> gcontra_analytic(
+        const Metric &metric, sycl::vec<Tscal, 3> pos) {
         return metric.gcontra_analytic(pos.x(), pos.y(), pos.z());
     }
 
     /// Contravariant metric \f$ g^{\mu\nu} \f$ at position `pos`, by the adjugate inverse of
     /// \f$ g_{\mu\nu} \f$ (eqs. C19-C20)
     template<class Metric, class Tscal>
-    inline shammath::mat<Tscal, 4, 4> gcontra_adjugate(const Metric &metric, sycl::vec<Tscal, 3> pos) {
+    inline shammath::mat<Tscal, 4, 4> gcontra_adjugate(
+        const Metric &metric, sycl::vec<Tscal, 3> pos) {
         return inverse_adjugate(gcovar(metric, pos));
     }
 

@@ -300,14 +300,18 @@ NEW_TEST(Unittest, "shamphys/metrics/gcov_gcon_identity", 1) {
 
         if (a == 0.) {
             gr::SchwarzschildCartesian<f64> schw{1.};
-            Mat4 gs      = gr::gcovar(schw, pos);
-            err_adj_schw = max_err(err_adj_schw, inverse_error(gs, gr::gcontra_adjugate(schw, pos)));
-            err_ana_schw = max_err(err_ana_schw, inverse_error(gs, gr::gcontra_analytic(schw, pos)));
+            Mat4 gs = gr::gcovar(schw, pos);
+            err_adj_schw
+                = max_err(err_adj_schw, inverse_error(gs, gr::gcontra_adjugate(schw, pos)));
+            err_ana_schw
+                = max_err(err_ana_schw, inverse_error(gs, gr::gcontra_analytic(schw, pos)));
 
             gr::Minkowski<f64> mink{};
-            Mat4 gm      = gr::gcovar(mink, pos);
-            err_adj_mink = max_err(err_adj_mink, inverse_error(gm, gr::gcontra_adjugate(mink, pos)));
-            err_ana_mink = max_err(err_ana_mink, inverse_error(gm, gr::gcontra_analytic(mink, pos)));
+            Mat4 gm = gr::gcovar(mink, pos);
+            err_adj_mink
+                = max_err(err_adj_mink, inverse_error(gm, gr::gcontra_adjugate(mink, pos)));
+            err_ana_mink
+                = max_err(err_ana_mink, inverse_error(gm, gr::gcontra_analytic(mink, pos)));
         }
     });
 
@@ -349,7 +353,8 @@ NEW_TEST(Unittest, "shamphys/metrics/kerr_matches_paper_C9_C10", 1) {
             return; // eqs. (C9-C10) are singular on the axis
         }
         gr::KerrBLCartesian<f64> kerr{.M = 1., .a = a};
-        err_cov = max_err(err_cov, max_rel_diff(kerr_gcov_paper(1., a, pos), gr::gcovar(kerr, pos)));
+        err_cov
+            = max_err(err_cov, max_rel_diff(kerr_gcov_paper(1., a, pos), gr::gcovar(kerr, pos)));
         err_con = max_err(
             err_con, max_rel_diff(kerr_gcon_paper(1., a, pos), gr::gcontra_analytic(kerr, pos)));
     });
@@ -385,8 +390,8 @@ NEW_TEST(Unittest, "shamphys/metrics/limits", 1) {
         // Kerr with a = 0 is Schwarzschild
         gr::KerrBLCartesian<f64> kerr{.M = 1., .a = 0.};
         gr::SchwarzschildCartesian<f64> schw{1.};
-        err_kerr_schw_cov
-            = max_err(err_kerr_schw_cov, max_rel_diff(gr::gcovar(schw, pos), gr::gcovar(kerr, pos)));
+        err_kerr_schw_cov = max_err(
+            err_kerr_schw_cov, max_rel_diff(gr::gcovar(schw, pos), gr::gcovar(kerr, pos)));
         err_kerr_schw_con = max_err(
             err_kerr_schw_con,
             max_rel_diff(gr::gcontra_analytic(schw, pos), gr::gcontra_analytic(kerr, pos)));
@@ -394,14 +399,16 @@ NEW_TEST(Unittest, "shamphys/metrics/limits", 1) {
         // M -> 0 gives Minkowski (for any a: flat space in oblate spheroidal coordinates)
         for (f64 a0 : {0., 0.5, 1.}) {
             gr::KerrBLCartesian<f64> flat_kerr{.M = 0., .a = a0};
-            err_flat
-                = max_err(err_flat, max_rel_diff(gr::gcovar(mink, pos), gr::gcovar(flat_kerr, pos)));
+            err_flat = max_err(
+                err_flat, max_rel_diff(gr::gcovar(mink, pos), gr::gcovar(flat_kerr, pos)));
             err_flat = max_err(
                 err_flat,
-                max_rel_diff(gr::gcontra_analytic(mink, pos), gr::gcontra_analytic(flat_kerr, pos)));
+                max_rel_diff(
+                    gr::gcontra_analytic(mink, pos), gr::gcontra_analytic(flat_kerr, pos)));
         }
         gr::SchwarzschildCartesian<f64> flat_schw{0.};
-        err_flat = max_err(err_flat, max_rel_diff(gr::gcovar(mink, pos), gr::gcovar(flat_schw, pos)));
+        err_flat
+            = max_err(err_flat, max_rel_diff(gr::gcovar(mink, pos), gr::gcovar(flat_schw, pos)));
         err_flat = max_err(
             err_flat,
             max_rel_diff(gr::gcontra_analytic(mink, pos), gr::gcontra_analytic(flat_schw, pos)));
@@ -495,8 +502,8 @@ NEW_TEST(Unittest, "shamphys/metrics/derivatives", 1) {
             err_schw_ana = max_err(
                 err_schw_ana,
                 rel_err_derivs(dgs, schw.dgcovar_dx_analytic(pos.x(), pos.y(), pos.z())));
-            err_schw_fd
-                = max_err(err_schw_fd, rel_err_derivs(dgs, gr::dgcovar_dx_centered(schw, pos, eps)));
+            err_schw_fd = max_err(
+                err_schw_fd, rel_err_derivs(dgs, gr::dgcovar_dx_centered(schw, pos, eps)));
         }
     });
 
@@ -542,7 +549,8 @@ NEW_TEST(Unittest, "shamphys/metrics/axis_regularity", 1) {
             err    = max_err(err, max_rel_diff(g0, gr::gcovar(kerr, near_axis)));
             err    = max_err(
                 err,
-                max_rel_diff(gr::gcontra_analytic(kerr, on_axis), gr::gcontra_analytic(kerr, near_axis)));
+                max_rel_diff(
+                    gr::gcontra_analytic(kerr, on_axis), gr::gcontra_analytic(kerr, near_axis)));
         }
     }
     REQUIRE_NAMED("Kerr metric and derivatives finite on the axis", finite);

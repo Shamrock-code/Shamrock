@@ -240,8 +240,7 @@ shamrock::patch::PatchDataLayer shammodels::sph::modules::GeneratorMCTorus<Tvec,
     auto set_field = [&](const char *name, auto &vec) {
         using T              = typename std::remove_reference_t<decltype(vec)>::value_type;
         PatchDataField<T> &f = tmp.get_field<T>(sched.pdl_old().get_field_idx<T>(name));
-        sycl::buffer<T> buf(vec.data(), len);
-        f.override(buf, len);
+        f.override(vec, len);
     };
 
     set_field("xyz", vec_pos);

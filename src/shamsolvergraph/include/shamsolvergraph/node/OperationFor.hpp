@@ -11,6 +11,7 @@
 
 /**
  * @file OperationFor.hpp
+ * @author Timothée David--Cléris (tim.shamrock@proton.me)
  * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief Meta node that evaluates a node a number of times
  *
@@ -18,7 +19,7 @@
 
 #include "shambase/exception.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 #include <stdexcept>
 
 #define NODE_EDGES(X_RO, X_RW) X_RO(shamrock::solvergraph::IDataEdge<u32>, count)

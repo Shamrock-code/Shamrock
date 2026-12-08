@@ -22,7 +22,7 @@
 #include "shamrock/solvergraph/IFieldSpan.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamrock/solvergraph/ScalarEdge.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 #include <array>
 
 // Note on the edge lists below: the Euler time derivatives (dt_rho, dt_vel,

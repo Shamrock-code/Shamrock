@@ -20,7 +20,7 @@
 
 #include "shamrock/solvergraph/Field.hpp"
 #include "shamrock/solvergraph/IFieldRefs.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 #include <memory>
 
 #define NODE_EDGES(X_RO, X_RW)                                                                     \

@@ -17,6 +17,7 @@
 
 #include "shambindings/pybindaliases.hpp"
 #include "shambindings/pytypealias.hpp"
+#include "shammodels/common/config/enum_MHDDensityWeighting.hpp"
 #include "shammodels/common/config/enum_TensileCorrection.hpp"
 #include "shammodels/common/shamrock_json_to_py_json.hpp"
 #include "shammodels/sph/SolverConfig.hpp"
@@ -204,13 +205,15 @@ namespace shammodels::sph::pybindings {
             [](TConfig &self,
                Tscal sigma_mhd,
                Tscal alpha_B,
-               shammodels::TensileCorrection tensile_corr) {
-                self.set_ideal_mhd({sigma_mhd, alpha_B, tensile_corr});
+               shammodels::TensileCorrection tensile_corr,
+               shammodels::MHDDensityWeighting density_weighting) {
+                self.set_ideal_mhd({sigma_mhd, alpha_B, tensile_corr, density_weighting});
             },
             py::kw_only(),
             py::arg("sigma_mhd"),
-            py::arg("alpha_B")      = 1.0,
-            py::arg("tensile_corr") = TensileCorrection::Borve,
+            py::arg("alpha_B")           = 1.0,
+            py::arg("tensile_corr")      = TensileCorrection::Borve,
+            py::arg("density_weighting") = MHDDensityWeighting::Standard,
             R"==(
     Enable ideal SPMHD.
 
@@ -220,6 +223,9 @@ namespace shammodels::sph::pybindings {
     alpha_B : float, default 1.0
     tensile_corr : TensileCorrection, default TensileCorrection.Borve
         Tensile instability correction.
+    density_weighting : MHDDensityWeighting, default MHDDensityWeighting.Standard
+        Density weighting of the magnetic gradient operators. Geometric is much less
+        dissipative across steep density gradients (Narvaez Coral, Tricco & Lapeyre 2026).
 )==");
         config_cls.def(
             "set_NonIdealMHD",
@@ -231,7 +237,8 @@ namespace shammodels::sph::pybindings {
                Tscal alpha_B,
                shammodels::TensileCorrection tensile_corr,
                bool eta_fields,
-               bool eta_semi_constant) {
+               bool eta_semi_constant,
+               shammodels::MHDDensityWeighting density_weighting) {
                 self.set_non_ideal_mhd(
                     {sigma_mhd,
                      alpha_B,
@@ -240,7 +247,8 @@ namespace shammodels::sph::pybindings {
                      etaAD,
                      tensile_corr,
                      eta_fields,
-                     eta_semi_constant});
+                     eta_semi_constant,
+                     density_weighting});
             },
             py::kw_only(),
             py::arg("sigma_mhd"),
@@ -251,6 +259,7 @@ namespace shammodels::sph::pybindings {
             py::arg("tensile_corr")      = TensileCorrection::Borve,
             py::arg("eta_fields")        = false,
             py::arg("eta_semi_constant") = false,
+            py::arg("density_weighting") = MHDDensityWeighting::Standard,
             R"==(
     Enable non-ideal SPMHD.
 
@@ -269,6 +278,8 @@ namespace shammodels::sph::pybindings {
     eta_semi_constant : bool, default False
         Recompute the per-particle eta fields every step with the semi-constant
         prescription (Wurster, Price & Bate 2016).
+    density_weighting : MHDDensityWeighting, default MHDDensityWeighting.Standard
+        Only Standard is implemented for non-ideal MHD, Geometric raises an error.
 )==");
         config_cls.def("set_self_gravity_none", [](TConfig &self) {
             self.self_grav_config.set_none();

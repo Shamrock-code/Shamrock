@@ -140,4 +140,4 @@ Use `--smi-full` instead of `--smi` to print which device each rank ended up on.
 
 ## Getting help
 
-If you are a bit lost or can not get it to work ask on [Discord](https://discord.gg/Q69s5buyr5) and we'll try to fix and also fill holes in the documentation for your current setup.
+If you are a bit lost or can not get it to work ask on [Zulip](https://shamrock-code.zulipchat.com/login/) or [Discord](https://discord.gg/Q69s5buyr5) and we'll try to fix and also fill holes in the documentation for your current setup.

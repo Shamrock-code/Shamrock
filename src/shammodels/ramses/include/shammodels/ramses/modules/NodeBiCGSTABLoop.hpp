@@ -42,7 +42,7 @@
 #include "shamrock/solvergraph/ReplaceGhostField.hpp"
 #include "shamrock/solvergraph/ScalarEdge.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
-#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/INodeMacros.hpp"
 #include <memory>
 
 #define NODE_EDGES(X_RO, X_RW)                                                                     \

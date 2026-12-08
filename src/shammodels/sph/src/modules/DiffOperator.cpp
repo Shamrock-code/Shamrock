@@ -20,6 +20,7 @@
 #include "shambackends/math.hpp"
 #include "shammath/sphkernels.hpp"
 #include "shammodels/sph/math/density.hpp"
+#include "shammodels/sph/math/mhd.hpp"
 #include "shammodels/sph/modules/DiffOperator.hpp"
 #include "shamrock/scheduler/InterfacesUtility.hpp"
 
@@ -265,74 +266,81 @@ void shammodels::sph::modules::DiffOperators<Tvec, SPHKernel>::update_div_b() {
 
     const u32 idivB = pdl.get_field_idx<Tscal>("divB");
 
-    scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
-        PatchDataLayer &mpdat = mpdats.get(cur_p.id_patch);
+    // the weighting tag is captured by the kernel and selects the formula at compile time
+    auto weighting = solver_config.mhd_config.get_density_weighting();
+    dispatch_mhd_density_weighting(weighting, [&](auto weighting_tag) {
+        scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
+            PatchDataLayer &mpdat = mpdats.get(cur_p.id_patch);
 
-        sham::DeviceBuffer<Tvec> &buf_xyz
-            = merged_xyzh.get(cur_p.id_patch).template get_field_buf_ref<Tvec>(0);
-        sham::DeviceBuffer<Tvec> &buf_B_on_rho = mpdat.get_field_buf_ref<Tvec>(iB_on_rho_interf);
-        sham::DeviceBuffer<Tscal> &buf_hpart   = mpdat.get_field_buf_ref<Tscal>(ihpart_interf);
-        sham::DeviceBuffer<Tscal> &buf_omega   = mpdat.get_field_buf_ref<Tscal>(iomega_interf);
-        sham::DeviceBuffer<Tscal> &buf_divB    = pdat.get_field_buf_ref<Tscal>(idivB);
+            sham::DeviceBuffer<Tvec> &buf_xyz
+                = merged_xyzh.get(cur_p.id_patch).template get_field_buf_ref<Tvec>(0);
+            sham::DeviceBuffer<Tvec> &buf_B_on_rho
+                = mpdat.get_field_buf_ref<Tvec>(iB_on_rho_interf);
+            sham::DeviceBuffer<Tscal> &buf_hpart = mpdat.get_field_buf_ref<Tscal>(ihpart_interf);
+            sham::DeviceBuffer<Tscal> &buf_omega = mpdat.get_field_buf_ref<Tscal>(iomega_interf);
+            sham::DeviceBuffer<Tscal> &buf_divB  = pdat.get_field_buf_ref<Tscal>(idivB);
 
-        tree::ObjectCache &pcache
-            = shambase::get_check_ref(storage.neigh_cache).get_cache(cur_p.id_patch);
+            tree::ObjectCache &pcache
+                = shambase::get_check_ref(storage.neigh_cache).get_cache(cur_p.id_patch);
 
-        sham::kernel_call(
-            q,
-            sham::MultiRef{pcache, buf_xyz, buf_B_on_rho, buf_hpart, buf_omega},
-            sham::MultiRef{buf_divB},
-            pdat.get_obj_cnt(),
-            [pmass = gpart_mass](
-                u32 id_a,
-                auto ploop_ptrs,
-                const Tvec *__restrict xyz,
-                const Tvec *__restrict B_on_rho,
-                const Tscal *__restrict hpart,
-                const Tscal *__restrict omega,
-                Tscal *__restrict divB) {
-                using namespace shamrock::sph;
+            sham::kernel_call(
+                q,
+                sham::MultiRef{pcache, buf_xyz, buf_B_on_rho, buf_hpart, buf_omega},
+                sham::MultiRef{buf_divB},
+                pdat.get_obj_cnt(),
+                [pmass = gpart_mass, weighting_tag](
+                    u32 id_a,
+                    auto ploop_ptrs,
+                    const Tvec *__restrict xyz,
+                    const Tvec *__restrict B_on_rho,
+                    const Tscal *__restrict hpart,
+                    const Tscal *__restrict omega,
+                    Tscal *__restrict divB) {
+                    using namespace shamrock::sph;
+                    using namespace shamrock::sph::mhd;
+                    constexpr MHDDensityWeighting w = decltype(weighting_tag)::value;
 
-                tree::ObjectCacheIterator particle_looper(ploop_ptrs);
+                    tree::ObjectCacheIterator particle_looper(ploop_ptrs);
 
-                constexpr Tscal Rker2 = Kernel::Rkern * Kernel::Rkern;
+                    constexpr Tscal Rker2 = Kernel::Rkern * Kernel::Rkern;
 
-                Tscal h_a     = hpart[id_a];
-                Tvec xyz_a    = xyz[id_a];
-                Tscal omega_a = omega[id_a];
+                    Tscal h_a     = hpart[id_a];
+                    Tvec xyz_a    = xyz[id_a];
+                    Tscal omega_a = omega[id_a];
 
-                Tscal rho_a = rho_h(pmass, h_a, Kernel::hfactd);
-                Tvec B_a    = B_on_rho[id_a] * rho_a;
+                    Tscal rho_a = rho_h(pmass, h_a, Kernel::hfactd);
+                    Tvec B_a    = B_on_rho[id_a] * rho_a;
 
-                Tscal sum_nabla_B = 0;
+                    Tscal sum_nabla_B = 0;
 
-                particle_looper.for_each_object(id_a, [&](u32 id_b) {
-                    Tvec dr    = xyz_a - xyz[id_b];
-                    Tscal rab2 = sycl::dot(dr, dr);
-                    Tscal h_b  = hpart[id_b];
+                    particle_looper.for_each_object(id_a, [&](u32 id_b) {
+                        Tvec dr    = xyz_a - xyz[id_b];
+                        Tscal rab2 = sycl::dot(dr, dr);
+                        Tscal h_b  = hpart[id_b];
 
-                    if (rab2 > h_a * h_a * Rker2 && rab2 > h_b * h_b * Rker2) {
-                        return;
-                    }
+                        if (rab2 > h_a * h_a * Rker2 && rab2 > h_b * h_b * Rker2) {
+                            return;
+                        }
 
-                    Tscal rab = sycl::sqrt(rab2);
+                        Tscal rab = sycl::sqrt(rab2);
 
-                    Tscal rho_b = rho_h(pmass, h_b, Kernel::hfactd);
-                    Tvec B_ab   = B_a - B_on_rho[id_b] * rho_b;
+                        Tscal rho_b = rho_h(pmass, h_b, Kernel::hfactd);
+                        Tvec B_ab   = B_a - B_on_rho[id_b] * rho_b;
 
-                    Tvec r_ab_unit = dr / rab;
+                        Tvec r_ab_unit = dr / rab;
 
-                    if (rab < 1e-9) {
-                        r_ab_unit = {0, 0, 0};
-                    }
+                        if (rab < 1e-9) {
+                            r_ab_unit = {0, 0, 0};
+                        }
 
-                    Tvec dWab_a = Kernel::dW_3d(rab, h_a) * r_ab_unit;
+                        Tvec dWab_a = Kernel::dW_3d(rab, h_a) * r_ab_unit;
 
-                    sum_nabla_B += pmass * sycl::dot(B_ab, dWab_a);
+                        sum_nabla_B += pmass * div_b_weight<w>(rho_b) * sycl::dot(B_ab, dWab_a);
+                    });
+
+                    divB[id_a] = -div_b_norm<w>(rho_a, omega_a) * sum_nabla_B;
                 });
-
-                divB[id_a] = -sham::inv_sat_zero(omega_a * rho_a) * sum_nabla_B;
-            });
+        });
     });
 }
 

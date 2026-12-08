@@ -21,9 +21,9 @@
  * shamphys::metrics::KerrBLCartesian<f64> kerr{1.0, 0.9}; // M = 1, a = 0.9
  * f64_3 pos = {3., 1., 0.5};
  *
- * auto g    = shamphys::metrics::gcov(kerr, pos);         // g_{mu nu}
- * auto ginv = shamphys::metrics::gcon(kerr, pos);         // g^{mu nu}, analytic inverse
- * auto dg   = shamphys::metrics::dgcov_dx(kerr, pos);     // d g_{mu nu} / d x^i, exact
+ * auto g    = shamphys::metrics::gcovar(kerr, pos);         // g_{mu nu}
+ * auto ginv = shamphys::metrics::gcontra(kerr, pos);         // g^{mu nu}, analytic inverse
+ * auto dg   = shamphys::metrics::dgcovar_dx(kerr, pos);     // d g_{mu nu} / d x^i, exact
  * auto adm  = shamphys::metrics::decompose_3p1(kerr, pos); // alpha, beta, gamma (eq. 11)
  * \endcode
  */

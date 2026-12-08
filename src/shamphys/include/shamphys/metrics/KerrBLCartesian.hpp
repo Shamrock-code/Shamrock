@@ -136,7 +136,7 @@ namespace shamphys::metrics {
          * @tparam U scalar type of the evaluation (plain float or shammath::DualNumber)
          */
         template<class U>
-        inline shammath::mat<U, 4, 4> gcov(U x, U y, U z) const {
+        inline shammath::mat<U, 4, 4> gcovar(U x, U y, U z) const {
             Tscal a2 = a * a;
 
             U r2    = r2_bl(x, y, z);
@@ -175,7 +175,7 @@ namespace shamphys::metrics {
          * regular form (see the file documentation)
          */
         template<class U>
-        inline shammath::mat<U, 4, 4> gcon_analytic(U x, U y, U z) const {
+        inline shammath::mat<U, 4, 4> gcontra_analytic(U x, U y, U z) const {
             Tscal a2 = a * a;
 
             U r2    = r2_bl(x, y, z);

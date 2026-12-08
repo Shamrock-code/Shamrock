@@ -293,21 +293,21 @@ NEW_TEST(Unittest, "shamphys/metrics/gcov_gcon_identity", 1) {
 
     for_each_test_point([&](f64 a, f64 rr, Tvec pos) {
         gr::KerrBLCartesian<f64> kerr{.M = 1., .a = a};
-        Mat4 g       = gr::gcov(kerr, pos);
+        Mat4 g       = gr::gcovar(kerr, pos);
         finite       = finite && all_finite(g);
-        err_adj_kerr = max_err(err_adj_kerr, inverse_error(g, gr::gcon_adjugate(kerr, pos)));
-        err_ana_kerr = max_err(err_ana_kerr, inverse_error(g, gr::gcon_analytic(kerr, pos)));
+        err_adj_kerr = max_err(err_adj_kerr, inverse_error(g, gr::gcontra_adjugate(kerr, pos)));
+        err_ana_kerr = max_err(err_ana_kerr, inverse_error(g, gr::gcontra_analytic(kerr, pos)));
 
         if (a == 0.) {
             gr::SchwarzschildCartesian<f64> schw{1.};
-            Mat4 gs      = gr::gcov(schw, pos);
-            err_adj_schw = max_err(err_adj_schw, inverse_error(gs, gr::gcon_adjugate(schw, pos)));
-            err_ana_schw = max_err(err_ana_schw, inverse_error(gs, gr::gcon_analytic(schw, pos)));
+            Mat4 gs      = gr::gcovar(schw, pos);
+            err_adj_schw = max_err(err_adj_schw, inverse_error(gs, gr::gcontra_adjugate(schw, pos)));
+            err_ana_schw = max_err(err_ana_schw, inverse_error(gs, gr::gcontra_analytic(schw, pos)));
 
             gr::Minkowski<f64> mink{};
-            Mat4 gm      = gr::gcov(mink, pos);
-            err_adj_mink = max_err(err_adj_mink, inverse_error(gm, gr::gcon_adjugate(mink, pos)));
-            err_ana_mink = max_err(err_ana_mink, inverse_error(gm, gr::gcon_analytic(mink, pos)));
+            Mat4 gm      = gr::gcovar(mink, pos);
+            err_adj_mink = max_err(err_adj_mink, inverse_error(gm, gr::gcontra_adjugate(mink, pos)));
+            err_ana_mink = max_err(err_ana_mink, inverse_error(gm, gr::gcontra_analytic(mink, pos)));
         }
     });
 
@@ -349,9 +349,9 @@ NEW_TEST(Unittest, "shamphys/metrics/kerr_matches_paper_C9_C10", 1) {
             return; // eqs. (C9-C10) are singular on the axis
         }
         gr::KerrBLCartesian<f64> kerr{.M = 1., .a = a};
-        err_cov = max_err(err_cov, max_rel_diff(kerr_gcov_paper(1., a, pos), gr::gcov(kerr, pos)));
+        err_cov = max_err(err_cov, max_rel_diff(kerr_gcov_paper(1., a, pos), gr::gcovar(kerr, pos)));
         err_con = max_err(
-            err_con, max_rel_diff(kerr_gcon_paper(1., a, pos), gr::gcon_analytic(kerr, pos)));
+            err_con, max_rel_diff(kerr_gcon_paper(1., a, pos), gr::gcontra_analytic(kerr, pos)));
     });
 
     // eq. (C11): the Boyer-Lindquist radius is recovered from (x, y, z)
@@ -386,25 +386,25 @@ NEW_TEST(Unittest, "shamphys/metrics/limits", 1) {
         gr::KerrBLCartesian<f64> kerr{.M = 1., .a = 0.};
         gr::SchwarzschildCartesian<f64> schw{1.};
         err_kerr_schw_cov
-            = max_err(err_kerr_schw_cov, max_rel_diff(gr::gcov(schw, pos), gr::gcov(kerr, pos)));
+            = max_err(err_kerr_schw_cov, max_rel_diff(gr::gcovar(schw, pos), gr::gcovar(kerr, pos)));
         err_kerr_schw_con = max_err(
             err_kerr_schw_con,
-            max_rel_diff(gr::gcon_analytic(schw, pos), gr::gcon_analytic(kerr, pos)));
+            max_rel_diff(gr::gcontra_analytic(schw, pos), gr::gcontra_analytic(kerr, pos)));
 
         // M -> 0 gives Minkowski (for any a: flat space in oblate spheroidal coordinates)
         for (f64 a0 : {0., 0.5, 1.}) {
             gr::KerrBLCartesian<f64> flat_kerr{.M = 0., .a = a0};
             err_flat
-                = max_err(err_flat, max_rel_diff(gr::gcov(mink, pos), gr::gcov(flat_kerr, pos)));
+                = max_err(err_flat, max_rel_diff(gr::gcovar(mink, pos), gr::gcovar(flat_kerr, pos)));
             err_flat = max_err(
                 err_flat,
-                max_rel_diff(gr::gcon_analytic(mink, pos), gr::gcon_analytic(flat_kerr, pos)));
+                max_rel_diff(gr::gcontra_analytic(mink, pos), gr::gcontra_analytic(flat_kerr, pos)));
         }
         gr::SchwarzschildCartesian<f64> flat_schw{0.};
-        err_flat = max_err(err_flat, max_rel_diff(gr::gcov(mink, pos), gr::gcov(flat_schw, pos)));
+        err_flat = max_err(err_flat, max_rel_diff(gr::gcovar(mink, pos), gr::gcovar(flat_schw, pos)));
         err_flat = max_err(
             err_flat,
-            max_rel_diff(gr::gcon_analytic(mink, pos), gr::gcon_analytic(flat_schw, pos)));
+            max_rel_diff(gr::gcontra_analytic(mink, pos), gr::gcontra_analytic(flat_schw, pos)));
     });
 
     REQUIRE_FLOAT_EQUAL_NAMED("Kerr(a=0) == Schwarzschild, g_munu", err_kerr_schw_cov, 0., 1e-14);
@@ -432,7 +432,7 @@ NEW_TEST(Unittest, "shamphys/metrics/sqrt_minus_g", 1) {
 
     auto check = [&](const auto &metric, f64 rr, Tvec pos) {
         exact   = exact && (gr::sqrt_minus_g(metric, pos) == 1.);
-        f64 err = std::abs(std::sqrt(-gr::determinant(gr::gcov(metric, pos))) - 1);
+        f64 err = std::abs(std::sqrt(-gr::determinant(gr::gcovar(metric, pos))) - 1);
         if (rr >= 3.) {
             err_far = max_err(err_far, err);
         } else {
@@ -485,18 +485,18 @@ NEW_TEST(Unittest, "shamphys/metrics/derivatives", 1) {
         Mat4 g{};
         std::array<Mat4, 3> dg{};
         gr::gcov_and_derivatives(kerr, pos, g, dg);
-        err_val = max_err(err_val, max_rel_diff(gr::gcov(kerr, pos), g));
+        err_val = max_err(err_val, max_rel_diff(gr::gcovar(kerr, pos), g));
         err_kerr_fd
-            = max_err(err_kerr_fd, rel_err_derivs(dg, gr::dgcov_dx_centered(kerr, pos, eps)));
+            = max_err(err_kerr_fd, rel_err_derivs(dg, gr::dgcovar_dx_centered(kerr, pos, eps)));
 
         if (a == 0.) {
             gr::SchwarzschildCartesian<f64> schw{1.};
-            auto dgs     = gr::dgcov_dx(schw, pos);
+            auto dgs     = gr::dgcovar_dx(schw, pos);
             err_schw_ana = max_err(
                 err_schw_ana,
-                rel_err_derivs(dgs, schw.dgcov_dx_analytic(pos.x(), pos.y(), pos.z())));
+                rel_err_derivs(dgs, schw.dgcovar_dx_analytic(pos.x(), pos.y(), pos.z())));
             err_schw_fd
-                = max_err(err_schw_fd, rel_err_derivs(dgs, gr::dgcov_dx_centered(schw, pos, eps)));
+                = max_err(err_schw_fd, rel_err_derivs(dgs, gr::dgcovar_dx_centered(schw, pos, eps)));
         }
     });
 
@@ -515,7 +515,7 @@ NEW_TEST(Unittest, "shamphys/metrics/derivatives", 1) {
     REQUIRE_FLOAT_EQUAL_NAMED("Kerr: dual vs eq. (C18)", err_kerr_fd, 0., 1e-5);
 
     // Minkowski: all derivatives vanish
-    auto dgm = gr::dgcov_dx(gr::Minkowski<f64>{}, Tvec{1., -2., 0.5});
+    auto dgm = gr::dgcovar_dx(gr::Minkowski<f64>{}, Tvec{1., -2., 0.5});
     f64 sum  = 0;
     for (auto &d : dgm) {
         sum += max_abs(d);
@@ -533,16 +533,16 @@ NEW_TEST(Unittest, "shamphys/metrics/axis_regularity", 1) {
         for (f64 z : {-30., -2.5, 2.5, 30.}) {
             Tvec on_axis{0., 0., z};
             Tvec near_axis{1e-7, -2e-7, z};
-            Mat4 g0 = gr::gcov(kerr, on_axis);
+            Mat4 g0 = gr::gcovar(kerr, on_axis);
             std::array<Mat4, 3> dg0{};
             Mat4 tmp{};
             gr::gcov_and_derivatives(kerr, on_axis, tmp, dg0);
-            finite = finite && all_finite(g0) && all_finite(gr::gcon_analytic(kerr, on_axis))
+            finite = finite && all_finite(g0) && all_finite(gr::gcontra_analytic(kerr, on_axis))
                      && all_finite(dg0[0]) && all_finite(dg0[1]) && all_finite(dg0[2]);
-            err    = max_err(err, max_rel_diff(g0, gr::gcov(kerr, near_axis)));
+            err    = max_err(err, max_rel_diff(g0, gr::gcovar(kerr, near_axis)));
             err    = max_err(
                 err,
-                max_rel_diff(gr::gcon_analytic(kerr, on_axis), gr::gcon_analytic(kerr, near_axis)));
+                max_rel_diff(gr::gcontra_analytic(kerr, on_axis), gr::gcontra_analytic(kerr, near_axis)));
         }
     }
     REQUIRE_NAMED("Kerr metric and derivatives finite on the axis", finite);
@@ -559,9 +559,9 @@ NEW_TEST(Unittest, "shamphys/metrics/symmetries", 1) {
     Mat4 Lt = transpose(L);
 
     auto check = [&](const auto &metric, Tvec pos) {
-        Mat4 g = gr::gcov(metric, pos);
+        Mat4 g = gr::gcovar(metric, pos);
 
-        Mat4 gr_ = gr::gcov(metric, Tvec{pos.x(), pos.y(), -pos.z()});
+        Mat4 gr_ = gr::gcovar(metric, Tvec{pos.x(), pos.y(), -pos.z()});
         Mat4 Pg  = g;
         for (int mu = 0; mu < 3; mu++) {
             Pg(mu, 3) = -Pg(mu, 3);
@@ -572,7 +572,7 @@ NEW_TEST(Unittest, "shamphys/metrics/symmetries", 1) {
         f64 c = std::cos(0.7), s = std::sin(0.7);
         Tvec pos_rot{c * pos.x() - s * pos.y(), s * pos.x() + c * pos.y(), pos.z()};
         err_rot
-            = max_err(err_rot, max_rel_diff(matmul(matmul(L, g), Lt), gr::gcov(metric, pos_rot)));
+            = max_err(err_rot, max_rel_diff(matmul(matmul(L, g), Lt), gr::gcovar(metric, pos_rot)));
     };
 
     for_each_test_point([&](f64 a, f64 rr, Tvec pos) {
@@ -596,7 +596,7 @@ NEW_TEST(Unittest, "shamphys/metrics/decomposition_3p1", 1) {
 
     for_each_test_point([&](f64 a, f64 rr, Tvec pos) {
         gr::KerrBLCartesian<f64> kerr{.M = 1., .a = a};
-        Mat4 g = gr::gcov(kerr, pos);
+        Mat4 g = gr::gcovar(kerr, pos);
         auto d = gr::decompose_3p1(kerr, pos);
 
         // g_tt = -alpha^2 + beta_i beta^i
@@ -686,7 +686,7 @@ NEW_TEST(Unittest, "shamphys/metrics/device_kernel", 1) {
             Mat4 g{};
             std::array<Mat4, 3> dg{};
             gr::gcov_and_derivatives(kerr, pos[i], g, dg);
-            Mat4 ginv     = gr::gcon(kerr, pos[i]);
+            Mat4 ginv     = gr::gcontra(kerr, pos[i]);
             Mat4 ginv_adj = gr::inverse_adjugate(g);
 
             f64 *o = out + i * nval_per_point;
@@ -704,10 +704,10 @@ NEW_TEST(Unittest, "shamphys/metrics/device_kernel", 1) {
 
     f64 err = 0;
     for (u32 i = 0; i < N; i++) {
-        Mat4 g        = gr::gcov(kerr, positions[i]);
-        Mat4 ginv     = gr::gcon(kerr, positions[i]);
-        Mat4 ginv_adj = gr::gcon_adjugate(kerr, positions[i]);
-        auto dg       = gr::dgcov_dx(kerr, positions[i]);
+        Mat4 g        = gr::gcovar(kerr, positions[i]);
+        Mat4 ginv     = gr::gcontra(kerr, positions[i]);
+        Mat4 ginv_adj = gr::gcontra_adjugate(kerr, positions[i]);
+        auto dg       = gr::dgcovar_dx(kerr, positions[i]);
 
         std::array<const Mat4 *, 6> ref{&g, &ginv, &ginv_adj, &dg[0], &dg[1], &dg[2]};
         for (u32 m = 0; m < 6; m++) {

@@ -57,7 +57,7 @@ namespace shamphys::metrics {
          * @tparam U scalar type of the evaluation (plain float or shammath::DualNumber)
          */
         template<class U>
-        inline shammath::mat<U, 4, 4> gcov(U x, U y, U z) const {
+        inline shammath::mat<U, 4, 4> gcovar(U x, U y, U z) const {
             U r2 = x * x + y * y + z * z;
             U r  = shammath::ad::sqrt(r2);
 
@@ -90,7 +90,7 @@ namespace shamphys::metrics {
          * @brief Contravariant metric \f$ g^{\mu\nu} \f$ at \f$ (x, y, z) \f$, eq. (C4)
          */
         template<class U>
-        inline shammath::mat<U, 4, 4> gcon_analytic(U x, U y, U z) const {
+        inline shammath::mat<U, 4, 4> gcontra_analytic(U x, U y, U z) const {
             U r2 = x * x + y * y + z * z;
             U r  = shammath::ad::sqrt(r2);
 
@@ -122,7 +122,7 @@ namespace shamphys::metrics {
          *
          * @return element `k` is \f$ \partial g_{\mu\nu} / \partial x^{k+1} \f$
          */
-        inline std::array<shammath::mat<Tscal, 4, 4>, 3> dgcov_dx_analytic(
+        inline std::array<shammath::mat<Tscal, 4, 4>, 3> dgcovar_dx_analytic(
             Tscal x, Tscal y, Tscal z) const {
             Tscal r2  = x * x + y * y + z * z;
             Tscal r   = sycl::sqrt(r2);

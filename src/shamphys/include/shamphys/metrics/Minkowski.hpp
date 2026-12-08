@@ -39,7 +39,7 @@ namespace shamphys::metrics {
          * @tparam U scalar type of the evaluation (plain float or shammath::DualNumber)
          */
         template<class U>
-        inline shammath::mat<U, 4, 4> gcov(U /*x*/, U /*y*/, U /*z*/) const {
+        inline shammath::mat<U, 4, 4> gcovar(U /*x*/, U /*y*/, U /*z*/) const {
             shammath::mat<U, 4, 4> g{};
             g(0, 0) = U(-1);
             g(1, 1) = U(1);
@@ -58,8 +58,8 @@ namespace shamphys::metrics {
          * @brief Contravariant metric \f$ g^{\mu\nu} \f$ at \f$ (x, y, z) \f$, analytic form
          */
         template<class U>
-        inline shammath::mat<U, 4, 4> gcon_analytic(U x, U y, U z) const {
-            return gcov(x, y, z);
+        inline shammath::mat<U, 4, 4> gcontra_analytic(U x, U y, U z) const {
+            return gcovar(x, y, z);
         }
     };
 

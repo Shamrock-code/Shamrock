@@ -15,8 +15,8 @@
  * @brief Generic operations on a fixed space-time metric, usable in device code.
  *
  * A metric type (Minkowski, SchwarzschildCartesian, KerrBLCartesian) provides
- * - `template<class U> shammath::mat<U, 4, 4> gcov(U x, U y, U z) const` (covariant metric),
- * - `template<class U> shammath::mat<U, 4, 4> gcon_analytic(U x, U y, U z) const`,
+ * - `template<class U> shammath::mat<U, 4, 4> gcovar(U x, U y, U z) const` (covariant metric),
+ * - `template<class U> shammath::mat<U, 4, 4> gcontra_analytic(U x, U y, U z) const`,
  * - `template<class U> U sqrt_minus_g(U x, U y, U z) const`,
  * - `Tscal horizon_radius() const`,
  *
@@ -31,8 +31,8 @@
  * \f$ \delta_{ij} + O(1/\Delta)\, k_i k_j \f$, so the cofactors of the adjugate cancel terms of
  * order \f$ 1/\Delta^2 \f$. In the unit tests, at \f$ 1.01\, r_+ \f$ for \f$ a \to M \f$,
  * \f$ g_{\mu\alpha} g^{\alpha\nu} = \delta_\mu^\nu \f$ holds to \f$ \sim 10^{-8} \f$ with the
- * adjugate and to \f$ \sim 10^{-11} \f$ with the analytic inverse. gcon() therefore returns the
- * analytic inverse; gcon_adjugate() is kept for metrics without one and as a cross-check. For
+ * adjugate and to \f$ \sim 10^{-11} \f$ with the analytic inverse. gcontra() therefore returns the
+ * analytic inverse; gcontra_adjugate() is kept for metrics without one and as a cross-check. For
  * the same reason \f$ \sqrt{-g} \f$ is taken from the metric (exactly 1 for the metrics of
  * Appendix C) and not from \f$ \det g_{\mu\nu} \f$.
  */
@@ -153,21 +153,21 @@ namespace shamphys::metrics {
      */
     template<class Tscal>
     inline Decomposition3p1<Tscal> decompose_3p1(
-        const shammath::mat<Tscal, 4, 4> &gcov,
-        const shammath::mat<Tscal, 4, 4> &gcon,
+        const shammath::mat<Tscal, 4, 4> &gcovar,
+        const shammath::mat<Tscal, 4, 4> &gcontra,
         Tscal sqrt_minus_g) {
         Decomposition3p1<Tscal> d{};
 
-        Tscal gtt_up = gcon(0, 0);
+        Tscal gtt_up = gcontra(0, 0);
         d.alpha      = sycl::sqrt(-Tscal(1) / gtt_up);
 
-        d.beta_up   = {-gcon(0, 1) / gtt_up, -gcon(0, 2) / gtt_up, -gcon(0, 3) / gtt_up};
-        d.beta_down = {gcov(0, 1), gcov(0, 2), gcov(0, 3)};
+        d.beta_up   = {-gcontra(0, 1) / gtt_up, -gcontra(0, 2) / gtt_up, -gcontra(0, 3) / gtt_up};
+        d.beta_down = {gcovar(0, 1), gcovar(0, 2), gcovar(0, 3)};
 
         for (int i = 0; i < 3; i++) {
             for (int j = 0; j < 3; j++) {
-                d.gamma_down(i, j) = gcov(i + 1, j + 1);
-                d.gamma_up(i, j)   = gcon(i + 1, j + 1) - gcon(0, i + 1) * gcon(0, j + 1) / gtt_up;
+                d.gamma_down(i, j) = gcovar(i + 1, j + 1);
+                d.gamma_up(i, j)   = gcontra(i + 1, j + 1) - gcontra(0, i + 1) * gcontra(0, j + 1) / gtt_up;
             }
         }
 
@@ -177,28 +177,28 @@ namespace shamphys::metrics {
 
     /// Covariant metric \f$ g_{\mu\nu} \f$ at position `pos`
     template<class Metric, class Tscal>
-    inline shammath::mat<Tscal, 4, 4> gcov(const Metric &metric, sycl::vec<Tscal, 3> pos) {
-        return metric.gcov(pos.x(), pos.y(), pos.z());
+    inline shammath::mat<Tscal, 4, 4> gcovar(const Metric &metric, sycl::vec<Tscal, 3> pos) {
+        return metric.gcovar(pos.x(), pos.y(), pos.z());
     }
 
     /// Contravariant metric \f$ g^{\mu\nu} \f$ at position `pos`, from its analytic expression
     template<class Metric, class Tscal>
-    inline shammath::mat<Tscal, 4, 4> gcon_analytic(const Metric &metric, sycl::vec<Tscal, 3> pos) {
-        return metric.gcon_analytic(pos.x(), pos.y(), pos.z());
+    inline shammath::mat<Tscal, 4, 4> gcontra_analytic(const Metric &metric, sycl::vec<Tscal, 3> pos) {
+        return metric.gcontra_analytic(pos.x(), pos.y(), pos.z());
     }
 
     /// Contravariant metric \f$ g^{\mu\nu} \f$ at position `pos`, by the adjugate inverse of
     /// \f$ g_{\mu\nu} \f$ (eqs. C19-C20)
     template<class Metric, class Tscal>
-    inline shammath::mat<Tscal, 4, 4> gcon_adjugate(const Metric &metric, sycl::vec<Tscal, 3> pos) {
-        return inverse_adjugate(gcov(metric, pos));
+    inline shammath::mat<Tscal, 4, 4> gcontra_adjugate(const Metric &metric, sycl::vec<Tscal, 3> pos) {
+        return inverse_adjugate(gcovar(metric, pos));
     }
 
     /// Contravariant metric \f$ g^{\mu\nu} \f$ at position `pos` (the default: the analytic
     /// inverse, more accurate near the horizon than the adjugate, see the file documentation)
     template<class Metric, class Tscal>
-    inline shammath::mat<Tscal, 4, 4> gcon(const Metric &metric, sycl::vec<Tscal, 3> pos) {
-        return gcon_analytic(metric, pos);
+    inline shammath::mat<Tscal, 4, 4> gcontra(const Metric &metric, sycl::vec<Tscal, 3> pos) {
+        return gcontra_analytic(metric, pos);
     }
 
     /// \f$ \sqrt{-g} \f$ at position `pos`, as given by the metric (exact, not from the
@@ -211,7 +211,7 @@ namespace shamphys::metrics {
     /// 3+1 decomposition (eq. 11) of the metric at position `pos`
     template<class Metric, class Tscal>
     inline Decomposition3p1<Tscal> decompose_3p1(const Metric &metric, sycl::vec<Tscal, 3> pos) {
-        return decompose_3p1(gcov(metric, pos), gcon(metric, pos), sqrt_minus_g(metric, pos));
+        return decompose_3p1(gcovar(metric, pos), gcontra(metric, pos), sqrt_minus_g(metric, pos));
     }
 
     /**
@@ -235,7 +235,7 @@ namespace shamphys::metrics {
 
         using Tdual = shammath::DualNumber<Tscal, 3>;
 
-        shammath::mat<Tdual, 4, 4> gd = metric.gcov(
+        shammath::mat<Tdual, 4, 4> gd = metric.gcovar(
             Tdual::variable(pos.x(), 0), Tdual::variable(pos.y(), 1), Tdual::variable(pos.z(), 2));
 
         for (int mu = 0; mu < 4; mu++) {
@@ -250,7 +250,7 @@ namespace shamphys::metrics {
 
     /// Exact spatial derivatives of the covariant metric at position `pos` (dual numbers)
     template<class Metric, class Tscal>
-    inline std::array<shammath::mat<Tscal, 4, 4>, 3> dgcov_dx(
+    inline std::array<shammath::mat<Tscal, 4, 4>, 3> dgcovar_dx(
         const Metric &metric, sycl::vec<Tscal, 3> pos) {
         shammath::mat<Tscal, 4, 4> g{};
         std::array<shammath::mat<Tscal, 4, 4>, 3> dg{};
@@ -265,10 +265,10 @@ namespace shamphys::metrics {
      * \f$ \partial g_{\mu\nu} / \partial x^i \approx [g_{\mu\nu}(x^i + \epsilon) -
      * g_{\mu\nu}(x^i - \epsilon)] / (2\epsilon) \f$. Second order in \f$ \epsilon \f$ with a
      * round-off error \f$ \sim |g| \varepsilon_{\rm mach} / \epsilon \f$; kept as a cross-check of
-     * dgcov_dx.
+     * dgcovar_dx.
      */
     template<class Metric, class Tscal>
-    inline std::array<shammath::mat<Tscal, 4, 4>, 3> dgcov_dx_centered(
+    inline std::array<shammath::mat<Tscal, 4, 4>, 3> dgcovar_dx_centered(
         const Metric &metric, sycl::vec<Tscal, 3> pos, Tscal eps) {
 
         std::array<shammath::mat<Tscal, 4, 4>, 3> dg{};
@@ -277,8 +277,8 @@ namespace shamphys::metrics {
             sycl::vec<Tscal, 3> dx = {0, 0, 0};
             dx[i]                  = eps;
 
-            shammath::mat<Tscal, 4, 4> gp = gcov(metric, pos + dx);
-            shammath::mat<Tscal, 4, 4> gm = gcov(metric, pos - dx);
+            shammath::mat<Tscal, 4, 4> gp = gcovar(metric, pos + dx);
+            shammath::mat<Tscal, 4, 4> gm = gcovar(metric, pos - dx);
 
             Tscal inv_2eps = Tscal(1) / (Tscal(2) * eps);
             for (int mu = 0; mu < 4; mu++) {

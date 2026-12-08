@@ -1354,6 +1354,9 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
         shamlog_debug_sycl_ln("deriv kernel", "etaAD      :", etaAD);
         shamlog_debug_ln("@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@", "");
 
+        // sigma_mhd = 0 disables the divergence cleaning
+        const Tscal cleaning_fac = (sigma_mhd > 0) ? Tscal(1) : Tscal(0);
+
         // optional buffers: J only with nimhd, the eta fields only with per-particle etas, the
         // debug fields only with MHD debug
         OptionalReadBuf<Tvec> opt_J{
@@ -1419,6 +1422,7 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
             pdat.get_obj_cnt(),
             [pmass,
              sigma_mhd,
+             cleaning_fac,
              alpha_B,
              mu_0,
              etaO,
@@ -1592,9 +1596,9 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
                     mag_pressure[id_a] = mag_pressure_term;
                     mag_tension[id_a]  = mag_tension_term;
                     tensile_corr[id_a] = tensile_corr_term;
-                    psi_propag[id_a]   = psi_propag_term;
-                    psi_diff[id_a]     = psi_diff_term;
-                    psi_cons[id_a]     = -sigma_mhd * psi_a / h_a;
+                    psi_propag[id_a]   = cleaning_fac * psi_propag_term;
+                    psi_diff[id_a]     = cleaning_fac * psi_diff_term;
+                    psi_cons[id_a]     = cleaning_fac * (-sigma_mhd * psi_a / h_a);
                     u_mhd[id_a]        = tmpdU_mhd;
                 }
 
@@ -1602,7 +1606,7 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
                 du[id_a] += tmpdU_mhd;
                 dB_on_rho[id_a] = magnetic_eq;
                 // damping -psi/(ch tau), tau = h/(sigma ch) (Tricco & Price 2012)
-                dpsi_on_ch[id_a] = psi_eq - sigma_mhd * psi_a / h_a;
+                dpsi_on_ch[id_a] = cleaning_fac * (psi_eq - sigma_mhd * psi_a / h_a);
                 drho_dt[id_a]    = drho_eq;
             });
     });

@@ -56,8 +56,21 @@ namespace shammodels::basegodunov::modules {
         AMRGridRefinementHandler(ShamrockCtx &context, Config &solver_config, Storage &storage)
             : context(context), solver_config(solver_config), storage(storage) {}
 
-        void update_refinement_old();
-        void update_refinement_new();
+        /**
+         * @brief Refinement pass of the old AMR
+         *
+         * @return rank_has_block_order_changed true if blocks were added or removed in a patch of
+         * this rank, in which case the blocks must be sorted again (see AMRSortBlocks)
+         */
+        bool update_refinement_old();
+
+        /**
+         * @brief Refinement pass of the new AMR
+         *
+         * @return rank_has_block_order_changed true if blocks were added or removed in a patch of
+         * this rank, in which case the blocks must be sorted again (see AMRSortBlocks)
+         */
+        bool update_refinement_new();
 
         private:
         /**
@@ -88,9 +101,6 @@ namespace shammodels::basegodunov::modules {
         bool internal_derefine_grid_old(
             shambase::DistributedData<sham::DeviceBuffer<u32>> &&derefine_list);
 
-        template<class UserAccCrit, class UserAccSplit, class UserAccMerge>
-        void internal_update_refinement_old();
-
         /**
          * @brief Generate the list of blocks that need to be refined or derefined.
          *
@@ -114,15 +124,22 @@ namespace shammodels::basegodunov::modules {
         /**
          * @brief
          */
+        void check_geometrical_validity(
+            shambase::DistributedData<sham::DeviceBuffer<u32>> &dd_refine_flags,
+            shambase::DistributedData<sham::DeviceBuffer<u32>> &dd_derefine_flags);
+
+        /**
+         * @brief
+         */
         void enforce_two_to_one_refinement_new(
-            shambase::DistributedData<sham::DeviceBuffer<u32>> &&dd_refine_flags);
+            shambase::DistributedData<sham::DeviceBuffer<u32>> &dd_refine_flags);
 
         /**
          * @brief
          */
         void enforce_two_to_one_derefinement_new(
-            shambase::DistributedData<sham::DeviceBuffer<u32>> &&dd_derefine_flags,
-            shambase::DistributedData<sham::DeviceBuffer<u32>> &&dd_refine_flags);
+            shambase::DistributedData<sham::DeviceBuffer<u32>> &dd_derefine_flags,
+            shambase::DistributedData<sham::DeviceBuffer<u32>> &dd_refine_flags);
 
         template<class UserAcc>
         bool internal_refine_grid_new(
@@ -133,9 +150,6 @@ namespace shammodels::basegodunov::modules {
         bool internal_derefine_grid_new(
             shambase::DistributedData<sham::DeviceBuffer<u32>> &&dd_derefine_flags,
             const AMRInterpMode amr_refine_interp_mode);
-
-        template<class UserAccCrit, class UserAccSplit, class UserAccMerge>
-        void internal_update_refinement_new(const AMRInterpMode amr_refine_interp_mode);
 
         inline PatchScheduler &scheduler() { return shambase::get_check_ref(context.sched); }
     };

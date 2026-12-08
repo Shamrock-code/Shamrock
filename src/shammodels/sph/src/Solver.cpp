@@ -19,6 +19,7 @@
 #include "shambase/logs/loglevels.hpp"
 #include "shambase/memory.hpp"
 #include "shambase/numeric_limits.hpp"
+#include "shambase/overloaded.hpp"
 #include "shambase/string.hpp"
 #include "shambase/tabulate.hpp"
 #include "shambase/time.hpp"
@@ -39,7 +40,6 @@
 #include "shammodels/common/modules/ForwardEulerPositive.hpp"
 #include "shammodels/common/timestep_report.hpp"
 #include "shammodels/sph/BasicSPHGhosts.hpp"
-#include "shammodels/sph/SPHUtilities.hpp"
 #include "shammodels/sph/Solver.hpp"
 #include "shammodels/sph/SolverConfig.hpp"
 #include "shammodels/sph/io/PhantomDump.hpp"
@@ -47,6 +47,7 @@
 #include "shammodels/sph/math/forces.hpp"
 #include "shammodels/sph/math/q_ab.hpp"
 #include "shammodels/sph/modules/BallabioTsLimiter.hpp"
+#include "shammodels/sph/modules/BuildGhostInterfaceIdTable.hpp"
 #include "shammodels/sph/modules/BuildTrees.hpp"
 #include "shammodels/sph/modules/ComputeCFLCourant.hpp"
 #include "shammodels/sph/modules/ComputeCFLDivBCleaning.hpp"
@@ -54,8 +55,10 @@
 #include "shammodels/sph/modules/ComputeCFLDustDrift.hpp"
 #include "shammodels/sph/modules/ComputeCFLForce.hpp"
 #include "shammodels/sph/modules/ComputeCFLNIMHD.hpp"
+#include "shammodels/sph/modules/ComputeCFLNIMHDVaryingEta.hpp"
 #include "shammodels/sph/modules/ComputeCFLSinkSink.hpp"
 #include "shammodels/sph/modules/ComputeEos.hpp"
+#include "shammodels/sph/modules/ComputeEtaSemiConstant.hpp"
 #include "shammodels/sph/modules/ComputeJ.hpp"
 #include "shammodels/sph/modules/ComputeLoadBalanceValue.hpp"
 #include "shammodels/sph/modules/ComputeLuminosity.hpp"
@@ -65,8 +68,10 @@
 #include "shammodels/sph/modules/DiffOperator.hpp"
 #include "shammodels/sph/modules/DiffOperatorDtDivv.hpp"
 #include "shammodels/sph/modules/ExternalForces.hpp"
+#include "shammodels/sph/modules/FindGhostInterfaces.hpp"
 #include "shammodels/sph/modules/GetParticlesOutsideSphere.hpp"
 #include "shammodels/sph/modules/IterateSmoothingLengthDensity.hpp"
+#include "shammodels/sph/modules/IterateSmoothingLengthDensityBisectingNR.hpp"
 #include "shammodels/sph/modules/IterateSmoothingLengthDensityNeighLim.hpp"
 #include "shammodels/sph/modules/KillParticles.hpp"
 #include "shammodels/sph/modules/LoopSmoothingLengthIter.hpp"
@@ -77,7 +82,9 @@
 #include "shammodels/sph/modules/ParticleReordering.hpp"
 #include "shammodels/sph/modules/SetDustStoppingTimeConstant.hpp"
 #include "shammodels/sph/modules/SetDustStoppingTimeEpstein.hpp"
+#include "shammodels/sph/modules/SetWhenMask.hpp"
 #include "shammodels/sph/modules/SinkParticlesAccreteQuantities.hpp"
+#include "shammodels/sph/modules/SinkParticlesAddSPHForces.hpp"
 #include "shammodels/sph/modules/SinkParticlesEvictAccretedParticles.hpp"
 #include "shammodels/sph/modules/SinkParticlesFlagAccreteHard.hpp"
 #include "shammodels/sph/modules/SinkSelfGravityHost.hpp"
@@ -101,6 +108,7 @@
 #include "shamrock/scheduler/SchedulerUtility.hpp"
 #include "shamrock/scheduler/SerialPatchTree.hpp"
 #include "shamrock/solvergraph/CopyPatchDataFieldFromLayer.hpp"
+#include "shamrock/solvergraph/DDSharedScalar.hpp"
 #include "shamrock/solvergraph/DistributedBuffers.hpp"
 #include "shamrock/solvergraph/Field.hpp"
 #include "shamrock/solvergraph/FieldRefs.hpp"
@@ -109,8 +117,11 @@
 #include "shamrock/solvergraph/IFieldRefs.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamrock/solvergraph/PatchDataLayerRefs.hpp"
+#include "shamrock/solvergraph/PatchtreeFieldEdge.hpp"
 #include "shamrock/solvergraph/RankGetter.hpp"
+#include "shamrock/solvergraph/ScalarEdge.hpp"
 #include "shamrock/solvergraph/ScalarsEdge.hpp"
+#include "shamrock/solvergraph/SerialPatchTreeEdge.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
 #include "shamsolvergraph/edge/IDataEdgeSerializable.hpp"
@@ -274,8 +285,71 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
     bool has_epsilon_field                     = solver_config.dust_config.has_epsilon_field();
     bool has_deltav_field                      = solver_config.dust_config.has_deltav_field();
     bool has_s_j_field                         = solver_config.dust_config.has_s_j_field();
+    bool has_freeze_flag_field                 = solver_config.has_field_freeze_flag();
 
     using namespace shamrock::solvergraph;
+
+    ////////////////////////////////////////////////////////////////////////////////////////
+    // synchronized edges
+    ////////////////////////////////////////////////////////////////////////////////////////
+
+    // register a synchronized edge only if missing, as it may have been restored from a dump
+    auto ensure_sync_edge
+        = [&](const std::string &name, const std::string &tex_symbol, auto init_value) {
+              using T = decltype(init_value);
+              if (!sync_data.has_edge(name)) {
+                  auto edge
+                      = sync_data.register_edge(name, IDataEdgeSerializable<T>(name, tex_symbol));
+                  edge->data = std::move(init_value);
+              }
+          };
+
+    ensure_sync_edge("time", "t", Tscal{0});
+    ensure_sync_edge("dt", "dt", Tscal{0});
+    ensure_sync_edge("cfl_multiplier", "C_{\\rm CFL}", Tscal{1e-2});
+
+    // last cfl dt, plus one edge per cfl type if cfl detail is on
+    // (the types must match the ones evaluated in evolve_once)
+    ensure_sync_edge(cfl_dt_edge_name, "\\Delta t_{\\rm cfl}", Tscal{0});
+    if (solver_config.show_cfl_detail) {
+        auto ensure_cfl_detail_edge = [&](const std::string &type, const std::string &tex_type) {
+            ensure_sync_edge(
+                cfl_dt_detail_edge_prefix + type,
+                "\\Delta t_{\\rm cfl, " + tex_type + "}",
+                Tscal{0});
+        };
+        ensure_cfl_detail_edge("courant", "courant");
+        ensure_cfl_detail_edge("force", "force");
+        if (solver_config.do_nimhd()) {
+            ensure_cfl_detail_edge("NIMHD", "NIMHD");
+        }
+        if (has_psi_field) {
+            ensure_cfl_detail_edge("divB_cleaning", "\\nabla \\cdot B\\ cleaning");
+        }
+        if (has_s_j_field) {
+            ensure_cfl_detail_edge("dust1_fluid", "dust\\ 1\\ fluid");
+            ensure_cfl_detail_edge("dust_drift", "dust\\ drift");
+        }
+        // sinks can be added at any time, so this edge is always registered
+        ensure_cfl_detail_edge("sink_sink", "sink-sink");
+    }
+
+    ensure_sync_edge("sink_pos", "\\bf{r}_{\\mathrm{sink}}", std::vector<Tvec>{});
+    ensure_sync_edge("sink_vel", "\\bf{v}_{\\mathrm{sink}}", std::vector<Tvec>{});
+    ensure_sync_edge("sink_acc_sph", "\\bf{a}_{\\mathrm{sink, sph}}", std::vector<Tvec>{});
+    ensure_sync_edge("sink_acc_ext", "\\bf{a}_{\\mathrm{sink, ext}}", std::vector<Tvec>{});
+    ensure_sync_edge("sink_mass", "m_{\\mathrm{sink}}", std::vector<Tscal>{});
+    ensure_sync_edge("sink_angular_momentum", "\\bf{L}_{\\mathrm{sink}}", std::vector<Tvec>{});
+    ensure_sync_edge("sink_accretion_radius", "r_{\\mathrm{accretion}}", std::vector<Tscal>{});
+    // per species accreted dust mass, flattened as [i_sink * ndust + j_dust]
+    if (has_s_j_field) {
+        ensure_sync_edge(
+            "sink_accreted_dust_mass", "m_{\\mathrm{sink, acc}, j}", std::vector<Tscal>{});
+    }
+
+    ////////////////////////////////////////////////////////////////////////////////////////
+    // main solver graph
+    ////////////////////////////////////////////////////////////////////////////////////////
 
     SolverGraph &solver_graph = storage.solver_graph;
 
@@ -315,6 +389,9 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
 
         u32 ndust = solver_config.dust_config.get_dust_nvar();
         solver_graph.register_edge("Ts_j", Field<Tscal>(ndust, "Ts_j", "Ts_j"));
+    }
+    if (has_freeze_flag_field) {
+        solver_graph.register_edge("freeze_flag", FieldRefs<u32>("freeze_flag", "f_{\\rm freeze}"));
     }
 
     {
@@ -517,9 +594,68 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     solver_graph.get_edge_ptr<FieldRefs<Tscal>>("ds_j_dt"));
             attach_field_sequence.push_back(attach_ds_j_dt);
         }
+        if (has_freeze_flag_field) {
+            auto attach_freeze_flag = solver_graph.register_node(
+                "attach_freeze_flag", GetFieldRefFromLayer<u32>(pdl, "freeze_flag"));
+            shambase::get_check_ref(attach_freeze_flag)
+                .set_edges(
+                    solver_graph.get_edge_ptr<PatchDataLayerRefs>("scheduler_patchdata"),
+                    solver_graph.get_edge_ptr<FieldRefs<u32>>("freeze_flag"));
+            attach_field_sequence.push_back(attach_freeze_flag);
+        }
+
         solver_graph.register_node(
             "attach fields to scheduler",
             OperationSequence("attach fields", std::move(attach_field_sequence)));
+    }
+
+    ////////////////////////////////////////////////////////////////////////////////////////
+    // freeze boundary particles
+    ////////////////////////////////////////////////////////////////////////////////////////
+
+    if (has_freeze_flag_field) {
+        // Boundary particles (freeze_flag != 0) keep all their evolved quantities: every time
+        // derivative is set to zero, so that the leapfrog kicks and the corrector leave them
+        // unchanged, while the drift moves them at their constant velocity.
+        std::vector<std::shared_ptr<shamrock::solvergraph::INode>> freeze_sequence;
+
+        auto add_freeze_node = [&](const std::string &edge_name, auto zero, u32 nvar) {
+            using T   = decltype(zero);
+            auto node = solver_graph.register_node(
+                "freeze_" + edge_name, modules::SetWhenMask<T>(zero, nvar));
+            shambase::get_check_ref(node).set_edges(
+                solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+                solver_graph.get_edge_ptr<FieldRefs<u32>>("freeze_flag"),
+                solver_graph.get_edge_ptr<FieldRefs<T>>(edge_name));
+            freeze_sequence.push_back(node);
+        };
+
+        add_freeze_node("axyz", Tvec{0, 0, 0}, 1);
+        add_freeze_node("duint", Tscal{0}, 1);
+
+        if (has_b_field) {
+            add_freeze_node("dB/rho", Tvec{0, 0, 0}, 1);
+        }
+        if (has_psi_field) {
+            add_freeze_node("dpsi/ch", Tscal{0}, 1);
+        }
+
+        if (has_epsilon_field) {
+            u32 ndust = solver_config.dust_config.get_dust_nvar();
+            add_freeze_node("dtepsilon", Tscal{0}, ndust);
+        }
+        if (has_deltav_field) {
+            u32 ndust = solver_config.dust_config.get_dust_nvar();
+            add_freeze_node("dtdeltav", Tvec{0, 0, 0}, ndust);
+        }
+        if (has_s_j_field) {
+            u32 ndust = solver_config.dust_config.get_dust_nvar();
+            add_freeze_node("ds_j_dt", Tscal{0}, ndust);
+        }
+
+        solver_graph.register_node(
+            "freeze boundary particles",
+            OperationSequence("freeze boundary particles", std::move(freeze_sequence)));
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////
@@ -535,11 +671,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                 auto half_step_vxyz = solver_graph.register_node(
                     prefix + "_vxyz", shammodels::common::modules::ForwardEuler<Tvec>{});
                 shambase::get_check_ref(half_step_vxyz)
-                    .set_edges(
-                        solver_graph.get_edge_ptr<IDataEdge<Tscal>>("dt_half"),
-                        solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz"),
-                        solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
-                        solver_graph.get_edge_ptr<FieldRefs<Tvec>>("vxyz"));
+                    .set_edges(solver_graph, "dt_half", "axyz", "part_counts", "vxyz");
                 half_step_sequence.push_back(half_step_vxyz);
             }
 
@@ -823,6 +955,30 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         shambase::get_check_ref(free_axyz).set_edges(
             solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz"));
 
+        // dust fields needed to track the accreted dust mass per species (monofluid TVA only)
+        u32 sink_acc_ndust = has_s_j_field ? solver_config.dust_config.get_dust_nvar() : 0;
+
+        std::optional<std::shared_ptr<FieldRefs<Tscal>>> sink_acc_hpart = std::nullopt;
+        std::optional<std::shared_ptr<FieldRefs<Tscal>>> sink_acc_s_j   = std::nullopt;
+
+        std::vector<std::shared_ptr<shamrock::solvergraph::INode>> attach_sink_dust_fields{};
+        std::vector<std::shared_ptr<shamrock::solvergraph::INode>> free_sink_dust_fields{};
+
+        auto add_sink_dust_field = [&](const std::string &name) {
+            auto edge = solver_graph.get_edge_ptr<FieldRefs<Tscal>>(name);
+            attach_sink_dust_fields.push_back(solver_graph.get_node_ptr_base("attach_" + name));
+            auto free_node
+                = solver_graph.register_node("free_" + name + "_refs_sink", NodeFreeAlloc{});
+            shambase::get_check_ref(free_node).set_edges(edge);
+            free_sink_dust_fields.push_back(free_node);
+            return edge;
+        };
+
+        if (has_s_j_field) {
+            sink_acc_hpart = add_sink_dust_field("hpart");
+            sink_acc_s_j   = add_sink_dust_field("s_j");
+        }
+
         // sink synchronized edges, kept around as they are used by several nodes below
         auto sink_positions
             = sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_pos");
@@ -836,6 +992,14 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             = sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>("sink_mass");
         auto sink_accr_radii = sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>(
             "sink_accretion_radius");
+        // only registered with monofluid TVA dust (see synchronized edges above)
+        std::optional<std::shared_ptr<IDataEdgeSerializable<std::vector<Tscal>>>>
+            sink_accreted_dust_mass = std::nullopt;
+        if (sink_acc_ndust > 0) {
+            sink_accreted_dust_mass
+                = sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>(
+                    "sink_accreted_dust_mass");
+        }
 
         solver_graph.register_edge(
             "sink_accretion_table", Field<u32>(1, "sink_accretion_table", "\\mathrm{acc}"));
@@ -850,7 +1014,8 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             solver_graph.get_edge_ptr<Field<u32>>("sink_accretion_table"));
 
         auto qty_node = solver_graph.register_node(
-            "accrete_quantities", modules::SinkParticlesAccreteQuantities<Tvec>{});
+            "accrete_quantities",
+            modules::SinkParticlesAccreteQuantities<Tvec>{sink_acc_ndust, Kernel::hfactd});
         shambase::get_check_ref(qty_node).set_edges(
             solver_graph.get_edge_ptr<IDataEdge<Tscal>>("gpart_mass"),
             sync_data.get_edge_ptr<IDataEdge<Tscal>>("dt"),
@@ -858,12 +1023,15 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             solver_graph.get_edge_ptr<FieldRefs<Tvec>>("xyz"),
             solver_graph.get_edge_ptr<FieldRefs<Tvec>>("vxyz"),
             solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz"),
+            sink_acc_hpart,
+            sink_acc_s_j,
             solver_graph.get_edge_ptr<Field<u32>>("sink_accretion_table"),
             sink_positions,
             sink_velocities,
             sink_accelerations,
             sink_angmom,
-            sink_mass);
+            sink_mass,
+            sink_accreted_dust_mass);
 
         auto evict_node = solver_graph.register_node(
             "evict_accreted_particles", modules::SinkParticlesEvictAccretedParticles<Tvec>{});
@@ -873,28 +1041,42 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                 solver_graph.get_edge_ptr<Field<u32>>("sink_accretion_table"),
                 solver_graph.get_edge_ptr<PatchDataLayerRefs>("scheduler_patchdata"));
 
+        // the "time_step" sequence (set_gpart_mass, attach fields to scheduler, ...)
+        // has not run yet at this stage of the timestep
+        std::vector<std::shared_ptr<shamrock::solvergraph::INode>> accretion_sequence{
+            solver_graph.get_node_ptr_base("set_gpart_mass"),
+            solver_graph.get_node_ptr_base("set_scheduler_patchdata"),
+            solver_graph.get_node_ptr_base("attach_part_counts"),
+            solver_graph.get_node_ptr_base("attach_xyz"),
+            solver_graph.get_node_ptr_base("attach_vxyz"),
+            solver_graph.get_node_ptr_base("attach_axyz"),
+        };
+        accretion_sequence.insert(
+            accretion_sequence.end(),
+            attach_sink_dust_fields.begin(),
+            attach_sink_dust_fields.end());
+
+        // Actually perform the accretion
+        accretion_sequence.push_back(flag_node);
+        accretion_sequence.push_back(qty_node);
+        accretion_sequence.push_back(evict_node);
+
+        // free the refs since the particle counts may have changed
+        accretion_sequence.push_back(free_xyz);
+        accretion_sequence.push_back(free_vxyz);
+        accretion_sequence.push_back(free_axyz);
+        accretion_sequence.insert(
+            accretion_sequence.end(), free_sink_dust_fields.begin(), free_sink_dust_fields.end());
+
+        auto accretion_body = solver_graph.register_node(
+            "sink accretion body",
+            OperationSequence("sink accretion body", std::move(accretion_sequence)));
+
+        // skip the accretion entirely when there are no sinks
         auto if_has_sinks = solver_graph.register_node(
-            "if_has_sinks",
-            OperationSequence(
-                "if_has_sinks",
-                {
-                    // the "time_step" sequence (set_gpart_mass, attach fields to scheduler, ...)
-                    // has not run yet at this stage of the timestep
-                    solver_graph.get_node_ptr_base("set_gpart_mass"),
-                    solver_graph.get_node_ptr_base("set_scheduler_patchdata"),
-                    solver_graph.get_node_ptr_base("attach_part_counts"),
-                    solver_graph.get_node_ptr_base("attach_xyz"),
-                    solver_graph.get_node_ptr_base("attach_vxyz"),
-                    solver_graph.get_node_ptr_base("attach_axyz"),
-                    // Actually perform the accretion
-                    flag_node,
-                    qty_node,
-                    evict_node,
-                    // free the refs since the particle counts may have changed
-                    free_xyz,
-                    free_vxyz,
-                    free_axyz,
-                }));
+            "if_has_sinks", OperationIf("if_has_sinks", accretion_body));
+        shambase::get_check_ref(if_has_sinks)
+            .set_edges(solver_graph.get_edge_ptr<IDataEdge<bool>>("has_sinks"));
 
         // register the actual node that will be used
         solver_graph.register_node(
@@ -1049,6 +1231,11 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
     }
 
     ////////////////////////////////////////////////////////////////////////////////////////
+    // sink <-> SPH particles gravitational interaction
+    ////////////////////////////////////////////////////////////////////////////////////////
+    init_sink_sph_forces_graph();
+
+    ////////////////////////////////////////////////////////////////////////////////////////
     // external force (point mass) accretion
     ////////////////////////////////////////////////////////////////////////////////////////
     {
@@ -1186,6 +1373,11 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         seq.push_back(solver_graph.get_node_ptr_base("dt_to_half_dt"));
         seq.push_back(solver_graph.get_node_ptr_base("set_gpart_mass"));
         seq.push_back(solver_graph.get_node_ptr_base("attach fields to scheduler"));
+        if (has_freeze_flag_field) {
+            // the derivatives may come from a dump or a setup, ensure that the predictor kicks
+            // nothing on the boundary particles
+            seq.push_back(solver_graph.get_node_ptr_base("freeze boundary particles"));
+        }
         seq.push_back(solver_graph.get_node_ptr_base("leapfrog predictor"));
         if (do_part_killing_step) {
             seq.push_back(solver_graph.get_node_ptr_base("part killing step"));
@@ -1285,6 +1477,84 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     sg_inode,
                 }));
     }
+}
+
+template<class Tvec, template<class> class Kern>
+void shammodels::sph::Solver<Tvec, Kern>::init_sink_sph_forces_graph() {
+
+    using namespace shamrock::solvergraph;
+
+    PatchScheduler &sched = scheduler();
+
+    SolverGraph &solver_graph = storage.solver_graph;
+    auto &sync_data           = sched.synchronized_data;
+
+    shamrock::patch::PatchDataLayerLayout &pdl = sched.pdl_old();
+
+    solver_graph.register_edge("constant_G", IDataEdge<Tscal>("constant_G", "G"));
+    solver_graph.register_edge("axyz_ext", FieldRefs<Tvec>("axyz_ext", "\\mathbf{a}_{\\rm ext}"));
+
+    auto set_constant_G = solver_graph.register_node(
+        "set_constant_G", NodeSetEdge<IDataEdge<Tscal>>([&](IDataEdge<Tscal> &constant_G) {
+            constant_G.data = solver_config.get_constant_G();
+        }));
+    shambase::get_check_ref(set_constant_G)
+        .set_edges(solver_graph.get_edge_ptr<IDataEdge<Tscal>>("constant_G"));
+
+    auto attach_axyz_ext = solver_graph.register_node(
+        "attach_axyz_ext", GetFieldRefFromLayer<Tvec>(pdl, "axyz_ext"));
+    shambase::get_check_ref(attach_axyz_ext)
+        .set_edges(
+            solver_graph.get_edge_ptr<PatchDataLayerRefs>("scheduler_patchdata"),
+            solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"));
+
+    auto add_sph_forces = solver_graph.register_node(
+        "sink_add_sph_forces", modules::SinkParticlesAddSPHForces<Tvec>{});
+    shambase::get_check_ref(add_sph_forces)
+        .set_edges(
+            solver_graph.get_edge_ptr<IDataEdge<Tscal>>("constant_G"),
+            solver_graph.get_edge_ptr<IDataEdge<Tscal>>("gpart_mass"),
+            solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+            solver_graph.get_edge_ptr<FieldRefs<Tvec>>("xyz"),
+            sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_pos"),
+            sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>("sink_mass"),
+            sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>(
+                "sink_accretion_radius"),
+            solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"),
+            sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_acc_sph"));
+
+    // the field refs are re-attached on every evaluation since the patchdata may have changed
+    // since the last one (particles moved, patches split/merged, ...)
+    auto sph_forces_body = solver_graph.register_node(
+        "sink_sph_forces_body",
+        OperationSequence(
+            "sink sph forces body",
+            {
+                set_constant_G,
+                solver_graph.get_node_ptr_base("set_gpart_mass"),
+                solver_graph.get_node_ptr_base("set_scheduler_patchdata"),
+                solver_graph.get_node_ptr_base("attach_part_counts"),
+                solver_graph.get_node_ptr_base("attach_xyz"),
+                attach_axyz_ext,
+                add_sph_forces,
+            }));
+
+    // skip the whole body when there are no sinks
+    auto if_has_sinks = solver_graph.register_node(
+        "if_has_sinks_sph_forces", OperationIf("if_has_sinks_sph_forces", sph_forces_body));
+    shambase::get_check_ref(if_has_sinks)
+        .set_edges(solver_graph.get_edge_ptr<IDataEdge<bool>>("has_sinks"));
+
+    // register the actual node that will be used, refreshing the "has_sinks" edge first
+    // (set_has_sinks is registered by the "sink accretion" section of init_solver_graph)
+    solver_graph.register_node(
+        "sink sph forces",
+        OperationSequence(
+            "sink sph forces",
+            {
+                solver_graph.get_node_ptr_base("set_has_sinks"),
+                if_has_sinks,
+            }));
 }
 
 template<class Tvec, template<class> class Kern>
@@ -1511,17 +1781,229 @@ void shammodels::sph::Solver<Tvec, Kern>::apply_position_boundary(Tscal time_val
 }
 
 template<class Tvec, template<class> class Kern>
-void shammodels::sph::Solver<Tvec, Kern>::build_ghost_cache() {
+void shammodels::sph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
 
     StackEntry stack_loc{};
 
-    using SPHUtils = sph::SPHUtilities<Tvec, Kernel>;
-    SPHUtils sph_utils(scheduler());
+    using namespace shamrock::patch;
+    using namespace shamrock::solvergraph;
 
-    storage.ghost_patch_cache.set(sph_utils.build_interf_cache(
-        storage.ghost_handler.get(),
-        storage.serial_patch_tree.get(),
-        solver_config.htol_up_coarse_cycle));
+    using InterfaceBuildInfos = typename GhostHandle::InterfaceBuildInfos;
+    using InterfaceIdTable    = typename GhostHandle::InterfaceIdTable;
+
+    using BCConfig           = typename Config::BCConfig;
+    using BCFree             = typename BCConfig::Free;
+    using BCPeriodic         = typename BCConfig::Periodic;
+    using BCShearingPeriodic = typename BCConfig::ShearingPeriodic;
+
+    const auto &bc_config = solver_config.boundary_config.config;
+
+    // ----------------------------------------------------------------------------------------
+    // Generate the ghost handler
+    // ----------------------------------------------------------------------------------------
+
+    storage.ghost_handler.set(
+        GhostHandle{scheduler(), storage.patch_rank_owner, storage.xyzh_ghost_layout});
+
+    // ----------------------------------------------------------------------------------------
+    // Build the ghost cache
+    // ----------------------------------------------------------------------------------------
+
+    PatchScheduler &sched         = scheduler();
+    SerialPatchTree<Tvec> &sptree = storage.serial_patch_tree.get();
+    const Tscal h_evol_max        = solver_config.htol_up_coarse_cycle;
+
+    const u32 ihpart = sched.pdl_old().template get_field_idx<Tscal>("hpart");
+
+    PatchField<Tscal> interactR_patch = sched.map_owned_to_patch_field_simple<Tscal>(
+        [&](const Patch p, PatchDataLayer &pdat) -> Tscal {
+            if (!pdat.is_empty()) {
+                Tscal rghost = pdat.get_field<Tscal>(ihpart).compute_max() * h_evol_max * Rkern;
+                shamlog_debug_ln("Ghost", "patch", p.id_patch, "Rghost =", rghost);
+                return rghost;
+            } else {
+                return shambase::VectorProperties<Tscal>::get_min();
+            }
+        });
+
+    PatchtreeField<Tscal> interactR_mpi_tree = sptree.make_patch_tree_field(
+        sched,
+        shamsys::instance::get_compute_queue(),
+        interactR_patch,
+        [](Tscal h0, Tscal h1, Tscal h2, Tscal h3, Tscal h4, Tscal h5, Tscal h6, Tscal h7) {
+            return sham::max_8points(h0, h1, h2, h3, h4, h5, h6, h7);
+        });
+
+    // ----------------------------------------------------------------------------------------
+    // Edges
+    // ----------------------------------------------------------------------------------------
+
+    auto sim_box_edge         = std::make_shared<ScalarEdge<shammath::AABB<Tvec>>>("", "");
+    auto patch_tree_edge      = std::make_shared<SerialPatchTreeRefEdge<Tvec>>("", "");
+    auto interact_radius_tree = std::make_shared<PatchtreeFieldEdge<Tscal>>("", "");
+    auto interact_radius      = std::make_shared<ScalarsEdge<Tscal>>("", "");
+    auto local_patch_boxes    = std::make_shared<ScalarsEdge<shammath::CoordRange<Tvec>>>("", "");
+    auto shear_value          = IDataEdge<Tscal>::make_shared("", "");
+    auto positions            = std::make_shared<FieldRefs<Tvec>>("", "");
+    auto interface_infos      = std::make_shared<DDSharedScalar<InterfaceBuildInfos>>("", "");
+    auto interface_id_table   = std::make_shared<DDSharedScalar<InterfaceIdTable>>("", "");
+
+    // ----------------------------------------------------------------------------------------
+    // Nodes
+    // ----------------------------------------------------------------------------------------
+
+    std::vector<std::shared_ptr<INode>> build_ghost_cache_sequence;
+
+    std::visit(
+        shambase::overloaded{
+            [&](const BCFree &) {
+                auto node = std::make_shared<modules::FindGhostInterfacesFree<Tvec>>();
+                node->set_edges(
+                    sim_box_edge,
+                    patch_tree_edge,
+                    interact_radius_tree,
+                    interact_radius,
+                    local_patch_boxes,
+                    interface_infos);
+                build_ghost_cache_sequence.push_back(node);
+            },
+            [&](const BCPeriodic &) {
+                auto node = std::make_shared<modules::FindGhostInterfacesPeriodic<Tvec>>();
+                node->set_edges(
+                    sim_box_edge,
+                    patch_tree_edge,
+                    interact_radius_tree,
+                    interact_radius,
+                    local_patch_boxes,
+                    interface_infos);
+                build_ghost_cache_sequence.push_back(node);
+            },
+            [&](const BCShearingPeriodic &cfg) {
+                auto node = std::make_shared<modules::FindGhostInterfacesShearingPeriodic<Tvec>>(
+                    cfg.shear_base, cfg.shear_dir, cfg.shear_speed);
+                node->set_edges(
+                    sim_box_edge,
+                    patch_tree_edge,
+                    interact_radius_tree,
+                    interact_radius,
+                    local_patch_boxes,
+                    shear_value,
+                    interface_infos);
+                build_ghost_cache_sequence.push_back(node);
+            },
+        },
+        bc_config);
+
+    using GeneratorMap = shambase::DistributedDataShared<InterfaceBuildInfos>;
+
+    if (solver_config.has_filter_empty_patch_gz()) {
+        auto filter_empty_patch_gz
+            = std::make_shared<NodeSetEdge<DDSharedScalar<InterfaceBuildInfos>>>(
+                [&](DDSharedScalar<InterfaceBuildInfos> &interface_infos_edge) {
+                    GeneratorMap &interf_map = interface_infos_edge.values;
+
+                    PatchField<u32> patchdata_obj_cnt = sched.map_owned_to_patch_field_simple<u32>(
+                        [&](const Patch p, PatchDataLayer &pdat) -> u32 {
+                            return pdat.get_obj_cnt();
+                        });
+
+                    GeneratorMap filtered_interf_map = {};
+
+                    interf_map.for_each([&](u64 sender, u64 receiver, InterfaceBuildInfos &build) {
+                        u32 sender_obj_cnt   = patchdata_obj_cnt.get(sender);
+                        u32 receiver_obj_cnt = patchdata_obj_cnt.get(receiver);
+
+                        if (sender_obj_cnt == 0 || receiver_obj_cnt == 0) {
+                            shamlog_debug_ln(
+                                "Ghost", "patch", sender, "->", receiver, "is empty, skipping");
+                            return;
+                        }
+
+                        filtered_interf_map.add_obj(sender, receiver, InterfaceBuildInfos{build});
+                    });
+                    interf_map = std::move(filtered_interf_map);
+                });
+        filter_empty_patch_gz->set_edges(interface_infos);
+        build_ghost_cache_sequence.push_back(filter_empty_patch_gz);
+    }
+
+    auto build_id_table = std::make_shared<modules::BuildGhostInterfaceIdTable<Tvec>>();
+    build_id_table->set_edges(positions, interface_infos, interface_id_table);
+    build_ghost_cache_sequence.push_back(build_id_table);
+
+    OperationSequence build_ghost_cache_seq(
+        "build ghost cache", std::move(build_ghost_cache_sequence));
+
+    // ----------------------------------------------------------------------------------------
+    // Set edges
+    // ----------------------------------------------------------------------------------------
+
+    SimulationBoxInfo &sim_box                   = sched.get_sim_box();
+    PatchCoordTransform<Tvec> patch_coord_transf = sim_box.get_patch_transform<Tvec>();
+    auto [bmin, bmax]                            = sim_box.get_bounding_box<Tvec>();
+
+    sim_box_edge->value = shammath::AABB<Tvec>(bmin, bmax);
+
+    patch_tree_edge->patch_tree = std::ref(sptree);
+
+    interact_radius_tree->patchtree_field = std::move(interactR_mpi_tree);
+
+    // interactR_patch is not used afterwards, so move it (O(1)) instead of copying over all
+    // global patches
+    interact_radius->values = std::move(interactR_patch.field_all);
+
+    sched.for_each_local_patch([&](const Patch &p) {
+        local_patch_boxes->values.add_obj(p.id_patch, patch_coord_transf.to_obj_coord(p));
+    });
+
+    if (const BCShearingPeriodic *cfg = std::get_if<BCShearingPeriodic>(&bc_config)) {
+        shear_value->data = cfg->shear_speed * time_val;
+    }
+
+    DDPatchDataFieldRef<Tvec> positions_refs = {};
+    sched.for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
+        positions_refs.add_obj(p.id_patch, std::ref(pdat.get_field<Tvec>(0)));
+    });
+    positions->set_refs(positions_refs);
+
+    // ----------------------------------------------------------------------------------------
+    // Evaluate
+    // ----------------------------------------------------------------------------------------
+
+    build_ghost_cache_seq.evaluate();
+
+    // ----------------------------------------------------------------------------------------
+
+    u32 total          = 0;
+    u32 empty_receiver = 0;
+    u32 empty_sender   = 0;
+    u32 empty_either   = 0;
+    interface_infos->values.for_each([&](u64 sender, u64 receiver, InterfaceBuildInfos &build) {
+        bool receiver_empty = sched.get_patch(receiver).load_value == 0;
+        bool sender_empty   = sched.get_patch(sender).load_value == 0;
+        total++;
+        if (receiver_empty) {
+            empty_receiver++;
+        }
+        if (sender_empty) {
+            empty_sender++;
+        }
+        if (receiver_empty || sender_empty) {
+            empty_either++;
+        }
+    });
+    shamlog_debug_ln(
+        "Ghost",
+        "total:",
+        total,
+        "empty_receiver:",
+        empty_receiver,
+        "empty_sender:",
+        empty_sender,
+        "empty_either:",
+        empty_either);
+
+    storage.ghost_patch_cache.set(std::move(interface_id_table->values));
 
     // storage.ghost_handler.get().gen_debug_patch_ghost(storage.ghost_patch_cache.get());
 }
@@ -1593,10 +2075,7 @@ void shammodels::sph::Solver<Tvec, Kern>::sph_prestep(Tscal time_val, Tscal dt) 
     using namespace shamrock;
     using namespace shamrock::patch;
 
-    using RTree    = shamtree::CompressedLeafBVH<u_morton, Tvec, 3>;
-    using SPHUtils = sph::SPHUtilities<Tvec, Kernel>;
-
-    SPHUtils sph_utils(scheduler());
+    using RTree = shamtree::CompressedLeafBVH<u_morton, Tvec, 3>;
     shamrock::SchedulerUtility utility(scheduler());
 
     PatchDataLayerLayout &pdl = scheduler().pdl_old();
@@ -1611,8 +2090,7 @@ void shammodels::sph::Solver<Tvec, Kern>::sph_prestep(Tscal time_val, Tscal dt) 
     u32 hstep_max = solver_config.h_max_subcycles_count;
     for (; hstep_cnt < hstep_max; hstep_cnt++) {
 
-        gen_ghost_handler(time_val + dt);
-        build_ghost_cache();
+        build_ghost_cache(time_val + dt);
         merge_position_ghost();
         build_merged_pos_trees();
         compute_presteps_rint();
@@ -1678,6 +2156,7 @@ void shammodels::sph::Solver<Tvec, Kern>::sph_prestep(Tscal time_val, Tscal dt) 
 
         using h_conf_density_based = typename SmoothingLengthConfig::DensityBased;
         using h_conf_neigh_lim     = typename SmoothingLengthConfig::DensityBasedNeighLim;
+        using h_conf_bisect_nr     = typename SmoothingLengthConfig::DensityBasedBisectingNR;
 
         if (h_conf_density_based *conf
             = std::get_if<h_conf_density_based>(&solver_config.smoothing_length_config.config)) {
@@ -1707,6 +2186,50 @@ void shammodels::sph::Solver<Tvec, Kern>::sph_prestep(Tscal time_val, Tscal dt) 
             smth_h_iter_neigh_lim->set_edges(
                 sizes, neigh_cache, pos_merged, hold, hnew, eps_h, should_set_omega_mask);
             smth_h_iter_ptr = smth_h_iter_neigh_lim;
+        } else if (
+            h_conf_bisect_nr *conf
+            = std::get_if<h_conf_bisect_nr>(&solver_config.smoothing_length_config.config)) {
+
+            if (!storage.h_bisect_lo) {
+                storage.h_bisect_lo = std::make_shared<shamrock::solvergraph::Field<Tscal>>(
+                    1, "h_bisect_lo", "h_{\\rm lo}");
+            }
+            if (!storage.h_bisect_hi) {
+                storage.h_bisect_hi = std::make_shared<shamrock::solvergraph::Field<Tscal>>(
+                    1, "h_bisect_hi", "h_{\\rm hi}");
+            }
+            storage.h_bisect_lo->ensure_sizes(sizes->indexes);
+            storage.h_bisect_hi->ensure_sizes(sizes->indexes);
+
+            if (hstep_cnt == 0) {
+                // fresh bisection bracket for this call to sph_prestep, mirrors the Python
+                // bisect_NR_iterate_new_h init (lo=0, hi=+inf); NOT reset on ghost-rebuild
+                // retries of the hstep_cnt loop.
+                scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
+                    storage.h_bisect_lo->get(p.id_patch).override(Tscal(0));
+                    storage.h_bisect_hi->get(p.id_patch).override(shambase::get_infty<Tscal>());
+                });
+            }
+
+            std::shared_ptr<
+                shammodels::sph::modules::IterateSmoothingLengthDensityBisectingNR<Tvec, Kernel>>
+                smth_h_iter_bisect_nr
+                = std::make_shared<shammodels::sph::modules::
+                                       IterateSmoothingLengthDensityBisectingNR<Tvec, Kernel>>(
+                    solver_config.gpart_mass,
+                    solver_config.htol_up_coarse_cycle,
+                    solver_config.htol_up_fine_cycle,
+                    solver_config.epsilon_h);
+            smth_h_iter_bisect_nr->set_edges(
+                sizes,
+                neigh_cache,
+                pos_merged,
+                hold,
+                hnew,
+                eps_h,
+                storage.h_bisect_lo,
+                storage.h_bisect_hi);
+            smth_h_iter_ptr = smth_h_iter_bisect_nr;
         } else {
             shambase::throw_with_loc<std::runtime_error>("Invalid smoothing length configuration");
         }
@@ -1945,6 +2468,7 @@ void shammodels::sph::Solver<Tvec, Kern>::communicate_merge_ghosts_fields() {
     bool has_epsilon_field = solver_config.dust_config.has_epsilon_field();
     bool has_deltav_field  = solver_config.dust_config.has_deltav_field();
     bool has_s_j_field     = solver_config.dust_config.has_s_j_field();
+    bool has_eta_field     = solver_config.has_field_eta();
 
     PatchDataLayerLayout &pdl = scheduler().pdl_old();
     const u32 ixyz            = pdl.get_field_idx<Tvec>("xyz");
@@ -1977,6 +2501,10 @@ void shammodels::sph::Solver<Tvec, Kern>::communicate_merge_ghosts_fields() {
     const u32 ideltav  = (has_deltav_field) ? pdl.get_field_idx<Tvec>("deltav") : 0;
     const u32 is_j     = (has_s_j_field) ? pdl.get_field_idx<Tscal>("s_j") : 0;
 
+    const u32 ieta_o  = (has_eta_field) ? pdl.get_field_idx<Tscal>("eta_o") : 0;
+    const u32 ieta_h  = (has_eta_field) ? pdl.get_field_idx<Tscal>("eta_h") : 0;
+    const u32 ieta_ad = (has_eta_field) ? pdl.get_field_idx<Tscal>("eta_ad") : 0;
+
     auto &ghost_layout_ptr                              = storage.ghost_layout;
     shamrock::patch::PatchDataLayerLayout &ghost_layout = shambase::get_check_ref(ghost_layout_ptr);
     u32 ihpart_interf = ghost_layout.get_field_idx<Tscal>("hpart");
@@ -1998,6 +2526,10 @@ void shammodels::sph::Solver<Tvec, Kern>::communicate_merge_ghosts_fields() {
         = (has_epsilon_field) ? ghost_layout.get_field_idx<Tscal>("epsilon") : 0;
     const u32 ideltav_interf = (has_deltav_field) ? ghost_layout.get_field_idx<Tvec>("deltav") : 0;
     const u32 is_j_interf    = (has_s_j_field) ? ghost_layout.get_field_idx<Tscal>("s_j") : 0;
+
+    const u32 ieta_o_interf  = (has_eta_field) ? ghost_layout.get_field_idx<Tscal>("eta_o") : 0;
+    const u32 ieta_h_interf  = (has_eta_field) ? ghost_layout.get_field_idx<Tscal>("eta_h") : 0;
+    const u32 ieta_ad_interf = (has_eta_field) ? ghost_layout.get_field_idx<Tscal>("eta_ad") : 0;
 
     using InterfaceBuildInfos = typename sph::BasicSPHGhostHandler<Tvec>::InterfaceBuildInfos;
 
@@ -2074,6 +2606,15 @@ void shammodels::sph::Solver<Tvec, Kern>::communicate_merge_ghosts_fields() {
             if (has_s_j_field) {
                 sender_patch.get_field<Tscal>(is_j).append_subset_to(
                     buf_idx, cnt, pdat.get_field<Tscal>(is_j_interf));
+            }
+
+            if (has_eta_field) {
+                sender_patch.get_field<Tscal>(ieta_o).append_subset_to(
+                    buf_idx, cnt, pdat.get_field<Tscal>(ieta_o_interf));
+                sender_patch.get_field<Tscal>(ieta_h).append_subset_to(
+                    buf_idx, cnt, pdat.get_field<Tscal>(ieta_h_interf));
+                sender_patch.get_field<Tscal>(ieta_ad).append_subset_to(
+                    buf_idx, cnt, pdat.get_field<Tscal>(ieta_ad_interf));
             }
         });
 
@@ -2153,6 +2694,13 @@ void shammodels::sph::Solver<Tvec, Kern>::communicate_merge_ghosts_fields() {
 
                 if (has_s_j_field) {
                     pdat_new.get_field<Tscal>(is_j_interf).insert(pdat.get_field<Tscal>(is_j));
+                }
+
+                if (has_eta_field) {
+                    pdat_new.get_field<Tscal>(ieta_o_interf).insert(pdat.get_field<Tscal>(ieta_o));
+                    pdat_new.get_field<Tscal>(ieta_h_interf).insert(pdat.get_field<Tscal>(ieta_h));
+                    pdat_new.get_field<Tscal>(ieta_ad_interf)
+                        .insert(pdat.get_field<Tscal>(ieta_ad));
                 }
 
                 pdat_new.check_field_obj_cnt_match();
@@ -2353,6 +2901,43 @@ void map_field_refs_ext(
 }
 
 template<class Tvec, template<class> class Kern>
+void shammodels::sph::Solver<Tvec, Kern>::update_eta_semi_constant() {
+
+    using namespace shamrock::patch;
+    PatchDataLayerLayout &pdl = scheduler().pdl_old();
+
+    Cfg_MHD cfg_mhd = solver_config.mhd_config;
+    auto &nimhd
+        = shambase::get_check_ref(std::get_if<typename Cfg_MHD::NonIdealMHD>(&cfg_mhd.configMHD));
+
+    auto B_on_rho_refs
+        = std::make_shared<shamrock::solvergraph::FieldRefs<Tvec>>("B_on_rho", "B/\\rho");
+    auto hpart_refs = std::make_shared<shamrock::solvergraph::FieldRefs<Tscal>>("hpart", "h");
+    auto eta_o_refs
+        = std::make_shared<shamrock::solvergraph::FieldRefs<Tscal>>("eta_o", "\\eta_{O}");
+    auto eta_h_refs
+        = std::make_shared<shamrock::solvergraph::FieldRefs<Tscal>>("eta_h", "\\eta_{H}");
+    auto eta_ad_refs
+        = std::make_shared<shamrock::solvergraph::FieldRefs<Tscal>>("eta_ad", "\\eta_{AD}");
+
+    map_field_refs(scheduler(), pdl.get_field_idx<Tvec>("B/rho"), *B_on_rho_refs);
+    map_field_refs(scheduler(), pdl.get_field_idx<Tscal>("hpart"), *hpart_refs);
+    map_field_refs(scheduler(), pdl.get_field_idx<Tscal>("eta_o"), *eta_o_refs);
+    map_field_refs(scheduler(), pdl.get_field_idx<Tscal>("eta_h"), *eta_h_refs);
+    map_field_refs(scheduler(), pdl.get_field_idx<Tscal>("eta_ad"), *eta_ad_refs);
+
+    ComputeEtaSemiConstant<Tvec, Kern> compute_eta{
+        solver_config.gpart_mass,
+        solver_config.get_constant_mu_0(),
+        nimhd.etaO,
+        nimhd.etaH,
+        nimhd.etaAD};
+    compute_eta.set_edges(
+        storage.part_counts, B_on_rho_refs, hpart_refs, eta_o_refs, eta_h_refs, eta_ad_refs);
+    compute_eta.evaluate();
+}
+
+template<class Tvec, template<class> class Kern>
 void shammodels::sph::Solver<Tvec, Kern>::update_derivs(Tscal dt_hydro) {
 
     // if one fluid is enabled time to compute the stopping times
@@ -2516,6 +3101,11 @@ void shammodels::sph::Solver<Tvec, Kern>::update_derivs(Tscal dt_hydro) {
 
     modules::ExternalForces<Tvec, Kern> ext_forces(context, solver_config, storage);
     ext_forces.add_ext_forces();
+
+    if (solver_config.has_field_freeze_flag()) {
+        // must come after every contribution to the derivatives (hydro, MHD, dust, ext forces)
+        storage.solver_graph.get_node_ref_base("freeze boundary particles").evaluate();
+    }
 }
 
 template<class Tvec, template<class> class Kern>
@@ -2682,6 +3272,12 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
             throw shambase::make_except_with_loc<std::runtime_error>(
                 "the corrector has made over 50 loops, either their is a bug, either you are using "
                 "a dt that is too large");
+        }
+
+        // the semi-constant etas depend on B and rho, refresh them before they are sent to the
+        // ghosts
+        if (solver_config.has_eta_semi_constant()) {
+            update_eta_semi_constant();
         }
 
         // communicate fields
@@ -3221,6 +3817,12 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
 
             storage.solver_graph.get_node_ref_base("sink corrector").evaluate();
 
+            // the corrector changed B/rho, refresh the semi-constant etas so that the NIMHD CFL
+            // (and the dumped fields) see the corrected state
+            if (solver_config.has_eta_semi_constant()) {
+                update_eta_semi_constant();
+            }
+
             // write back alpha av field
             if (solver_config.has_field_alphaAV()) {
 
@@ -3235,20 +3837,17 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
                         = alpha_av_updated.get_field(cur_p.id_patch).get_buf();
 
                     auto &q = shamsys::instance::get_compute_scheduler().get_queue();
-                    sham::EventList depends_list;
 
-                    auto alpha_av         = buf_alpha_av.get_write_access(depends_list);
-                    auto alpha_av_updated = buf_alpha_av_updated.get_read_access(depends_list);
-
-                    auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-                        shambase::parallel_for(
-                            cgh, pdat.get_obj_cnt(), "write back alpha_av", [=](i32 id_a) {
-                                alpha_av[id_a] = alpha_av_updated[id_a];
-                            });
-                    });
-
-                    buf_alpha_av.complete_event_state(e);
-                    buf_alpha_av_updated.complete_event_state(e);
+                    sham::kernel_call(
+                        q,
+                        sham::MultiRef{buf_alpha_av_updated},
+                        sham::MultiRef{buf_alpha_av},
+                        pdat.get_obj_cnt(),
+                        [](u32 id_a,
+                           const Tscal *__restrict alpha_av_updated,
+                           Tscal *__restrict alpha_av) {
+                            alpha_av[id_a] = alpha_av_updated[id_a];
+                        });
                 });
             }
 
@@ -3265,20 +3864,15 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
                         = MagCurrentJ.get_field(cur_p.id_patch).get_buf();
 
                     auto &q = shamsys::instance::get_compute_scheduler().get_queue();
-                    sham::EventList depends_list;
 
-                    auto J           = buf_J.get_write_access(depends_list);
-                    auto MagCurrentJ = buf_MagCurrentJ.get_read_access(depends_list);
-
-                    auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-                        shambase::parallel_for(
-                            cgh, pdat.get_obj_cnt(), "write back J", [=](i32 id_a) {
-                                J[id_a] = MagCurrentJ[id_a];
-                            });
-                    });
-
-                    buf_J.complete_event_state(e);
-                    buf_MagCurrentJ.complete_event_state(e);
+                    sham::kernel_call(
+                        q,
+                        sham::MultiRef{buf_MagCurrentJ},
+                        sham::MultiRef{buf_J},
+                        pdat.get_obj_cnt(),
+                        [](u32 id_a, const Tvec *__restrict MagCurrentJ, Tvec *__restrict J) {
+                            J[id_a] = MagCurrentJ[id_a];
+                        });
                 });
             }
 
@@ -3331,143 +3925,133 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
                 /////////////////////////////////////////////
 
                 {
-
                     auto &q = shamsys::instance::get_compute_scheduler().get_queue();
-                    sham::EventList depends_list;
-
-                    auto xyz                  = buf_xyz.get_read_access(depends_list);
-                    auto vxyz                 = buf_vxyz.get_read_access(depends_list);
-                    auto hpart                = buf_hpart.get_read_access(depends_list);
-                    auto u                    = buf_uint.get_read_access(depends_list);
-                    auto pressure             = buf_pressure.get_read_access(depends_list);
-                    auto cs                   = cs_buf.get_read_access(depends_list);
-                    auto vsig                 = vsig_buf.get_write_access(depends_list);
-                    auto particle_looper_ptrs = pcache.get_read_access(depends_list);
 
                     NamedStackEntry tmppp{"compute vsig"};
-                    auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-                        const Tscal pmass    = solver_config.gpart_mass;
-                        const Tscal alpha_u  = 1.0;
-                        const Tscal alpha_AV = 1.0;
-                        const Tscal beta_AV  = 2.0;
 
-                        tree::ObjectCacheIterator particle_looper(particle_looper_ptrs);
+                    const Tscal pmass    = solver_config.gpart_mass;
+                    const Tscal alpha_AV = 1.0;
+                    const Tscal beta_AV  = 2.0;
 
-                        constexpr Tscal Rker2 = Kernel::Rkern * Kernel::Rkern;
+                    sham::kernel_call(
+                        q,
+                        sham::MultiRef{
+                            pcache, buf_xyz, buf_vxyz, buf_hpart, buf_uint, buf_pressure, cs_buf},
+                        sham::MultiRef{vsig_buf},
+                        pdat.get_obj_cnt(),
+                        [pmass, alpha_AV, beta_AV](
+                            u32 id_a,
+                            auto ploop_ptrs,
+                            const Tvec *__restrict xyz,
+                            const Tvec *__restrict vxyz,
+                            const Tscal *__restrict hpart,
+                            const Tscal *__restrict u,
+                            const Tscal *__restrict pressure,
+                            const Tscal *__restrict cs,
+                            Tscal *__restrict vsig) {
+                            using namespace shamrock::sph;
 
-                        shambase::parallel_for(
-                            cgh, pdat.get_obj_cnt(), "compute vsig", [=](i32 id_a) {
-                                using namespace shamrock::sph;
-
-                                Tvec sum_axyz  = {0, 0, 0};
-                                Tscal sum_du_a = 0;
-                                Tscal h_a      = hpart[id_a];
-
-                                Tvec xyz_a  = xyz[id_a];
-                                Tvec vxyz_a = vxyz[id_a];
-
-                                Tscal rho_a     = rho_h(pmass, h_a, Kernel::hfactd);
-                                Tscal rho_a_sq  = rho_a * rho_a;
-                                Tscal rho_a_inv = 1. / rho_a;
-
-                                Tscal P_a = pressure[id_a];
-
-                                const Tscal u_a = u[id_a];
-
-                                Tscal cs_a = cs[id_a];
-
-                                Tscal vsig_max = 0;
-
-                                particle_looper.for_each_object(id_a, [&](u32 id_b) {
-                                    // compute only omega_a
-                                    Tvec dr    = xyz_a - xyz[id_b];
-                                    Tscal rab2 = sycl::dot(dr, dr);
-                                    Tscal h_b  = hpart[id_b];
-
-                                    if (rab2 > h_a * h_a * Rker2 && rab2 > h_b * h_b * Rker2) {
-                                        return;
-                                    }
-
-                                    Tscal rab       = sycl::sqrt(rab2);
-                                    Tvec vxyz_b     = vxyz[id_b];
-                                    Tvec v_ab       = vxyz_a - vxyz_b;
-                                    const Tscal u_b = u[id_b];
-
-                                    Tvec r_ab_unit = dr / rab;
-
-                                    if (rab < 1e-9) {
-                                        r_ab_unit = {0, 0, 0};
-                                    }
-
-                                    Tscal rho_b         = rho_h(pmass, h_b, Kernel::hfactd);
-                                    Tscal P_b           = pressure[id_b];
-                                    Tscal cs_b          = cs[id_b];
-                                    Tscal v_ab_r_ab     = sycl::dot(v_ab, r_ab_unit);
-                                    Tscal abs_v_ab_r_ab = sycl::fabs(v_ab_r_ab);
-
-                                    /////////////////
-                                    // internal energy update
-                                    //  scalar : f32  | vector : f32_3
-                                    const Tscal alpha_a = alpha_AV;
-                                    const Tscal alpha_b = alpha_AV;
-
-                                    Tscal vsig_a = alpha_a * cs_a + beta_AV * abs_v_ab_r_ab;
-
-                                    vsig_max = sycl::fmax(vsig_max, vsig_a);
-                                });
-
-                                vsig[id_a] = vsig_max;
-                            });
-                    });
-
-                    if (has_psi_field) {
-                        NamedStackEntry tmppp{"compute vclean"};
-                        Tscal const mu_0                      = solver_config.get_constant_mu_0();
-                        sham::DeviceBuffer<Tscal> &vclean_buf = vclean_dt->get_buf(cur_p.id_patch);
-
-                        Tvec *B_on_rho = mpdat.get_field_buf_ref<Tvec>(iB_on_rho_interf)
-                                             .get_write_access(depends_list);
-
-                        auto vclean = vclean_buf.get_write_access(depends_list);
-
-                        auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-                            const Tscal pmass = solver_config.gpart_mass;
-
-                            tree::ObjectCacheIterator particle_looper(particle_looper_ptrs);
+                            tree::ObjectCacheIterator particle_looper(ploop_ptrs);
 
                             constexpr Tscal Rker2 = Kernel::Rkern * Kernel::Rkern;
 
-                            shambase::parallel_for(
-                                cgh, pdat.get_obj_cnt(), "compute vclean", [=](i32 id_a) {
-                                    using namespace shamrock::sph;
+                            Tvec sum_axyz  = {0, 0, 0};
+                            Tscal sum_du_a = 0;
+                            Tscal h_a      = hpart[id_a];
 
-                                    Tscal h_a       = hpart[id_a];
-                                    Tscal rho_a     = rho_h(pmass, h_a, Kernel::hfactd);
-                                    const Tscal u_a = u[id_a];
-                                    Tscal cs_a      = cs[id_a];
-                                    Tvec B_a        = B_on_rho[id_a] * rho_a;
+                            Tvec xyz_a  = xyz[id_a];
+                            Tvec vxyz_a = vxyz[id_a];
 
-                                    Tscal vclean_a = shamphys::MHD_physics<Tvec, Tscal>::v_shock(
-                                        cs_a, B_a, rho_a, mu_0);
+                            Tscal rho_a     = rho_h(pmass, h_a, Kernel::hfactd);
+                            Tscal rho_a_sq  = rho_a * rho_a;
+                            Tscal rho_a_inv = 1. / rho_a;
 
-                                    vclean[id_a] = vclean_a;
-                                });
+                            Tscal P_a = pressure[id_a];
+
+                            const Tscal u_a = u[id_a];
+
+                            Tscal cs_a = cs[id_a];
+
+                            Tscal vsig_max = 0;
+
+                            particle_looper.for_each_object(id_a, [&](u32 id_b) {
+                                // compute only omega_a
+                                Tvec dr    = xyz_a - xyz[id_b];
+                                Tscal rab2 = sycl::dot(dr, dr);
+                                Tscal h_b  = hpart[id_b];
+
+                                if (rab2 > h_a * h_a * Rker2 && rab2 > h_b * h_b * Rker2) {
+                                    return;
+                                }
+
+                                Tscal rab       = sycl::sqrt(rab2);
+                                Tvec vxyz_b     = vxyz[id_b];
+                                Tvec v_ab       = vxyz_a - vxyz_b;
+                                const Tscal u_b = u[id_b];
+
+                                Tvec r_ab_unit = dr / rab;
+
+                                if (rab < 1e-9) {
+                                    r_ab_unit = {0, 0, 0};
+                                }
+
+                                Tscal rho_b         = rho_h(pmass, h_b, Kernel::hfactd);
+                                Tscal P_b           = pressure[id_b];
+                                Tscal cs_b          = cs[id_b];
+                                Tscal v_ab_r_ab     = sycl::dot(v_ab, r_ab_unit);
+                                Tscal abs_v_ab_r_ab = sycl::fabs(v_ab_r_ab);
+
+                                /////////////////
+                                // internal energy update
+                                //  scalar : f32  | vector : f32_3
+                                const Tscal alpha_a = alpha_AV;
+                                const Tscal alpha_b = alpha_AV;
+
+                                Tscal vsig_a = alpha_a * cs_a + beta_AV * abs_v_ab_r_ab;
+
+                                vsig_max = sycl::fmax(vsig_max, vsig_a);
+                            });
+
+                            vsig[id_a] = vsig_max;
                         });
-                        mpdat.get_field_buf_ref<Tvec>(iB_on_rho_interf).complete_event_state(e);
-                        vclean_buf.complete_event_state(e);
-                    };
+                }
 
-                    buf_xyz.complete_event_state(e);
-                    buf_vxyz.complete_event_state(e);
-                    buf_hpart.complete_event_state(e);
-                    buf_uint.complete_event_state(e);
-                    buf_pressure.complete_event_state(e);
-                    cs_buf.complete_event_state(e);
-                    vsig_buf.complete_event_state(e);
+                if (has_psi_field) {
+                    auto &q = shamsys::instance::get_compute_scheduler().get_queue();
 
-                    sham::EventList resulting_events;
-                    resulting_events.add_event(e);
-                    pcache.complete_event_state(resulting_events);
+                    NamedStackEntry tmppp{"compute vclean"};
+                    Tscal const mu_0                      = solver_config.get_constant_mu_0();
+                    sham::DeviceBuffer<Tscal> &vclean_buf = vclean_dt->get_buf(cur_p.id_patch);
+                    sham::DeviceBuffer<Tvec> &buf_B_on_rho
+                        = mpdat.get_field_buf_ref<Tvec>(iB_on_rho_interf);
+
+                    const Tscal pmass = solver_config.gpart_mass;
+
+                    sham::kernel_call(
+                        q,
+                        sham::MultiRef{buf_hpart, buf_uint, cs_buf, buf_B_on_rho},
+                        sham::MultiRef{vclean_buf},
+                        pdat.get_obj_cnt(),
+                        [pmass, mu_0](
+                            u32 id_a,
+                            const Tscal *__restrict hpart,
+                            const Tscal *__restrict u,
+                            const Tscal *__restrict cs,
+                            const Tvec *__restrict B_on_rho,
+                            Tscal *__restrict vclean) {
+                            using namespace shamrock::sph;
+
+                            Tscal h_a       = hpart[id_a];
+                            Tscal rho_a     = rho_h(pmass, h_a, Kernel::hfactd);
+                            const Tscal u_a = u[id_a];
+                            Tscal cs_a      = cs[id_a];
+                            Tvec B_a        = B_on_rho[id_a] * rho_a;
+
+                            Tscal vclean_a = shamphys::MHD_physics<Tvec, Tscal>::v_shock(
+                                cs_a, B_a, rho_a, mu_0);
+
+                            vclean[id_a] = vclean_a;
+                        });
                 }
             });
 
@@ -3548,9 +4132,39 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
             compute_cfl_force->set_edges(
                 storage.part_counts, C_force_edge, hpart_refs, axyz_refs, cfl_dt);
 
-            std::shared_ptr<ComputeCFLNIMHD<Tvec>> compute_cfl_NIMHD;
-            if (do_nimhd) {
-                compute_cfl_NIMHD = std::make_shared<ComputeCFLNIMHD<Tvec>>();
+            std::shared_ptr<shamrock::solvergraph::INode> compute_cfl_NIMHD;
+            if (do_nimhd && solver_config.has_field_eta()) {
+                // per-particle etas: the constant etaO/etaH/etaAD of the config are unused
+                Tscal C_NIMHD = solver_config.cfl_config.cfl_NIMHD * get_cfl_multipler();
+                std::shared_ptr<shamrock::solvergraph::IDataEdge<Tscal>> C_NIMHD_edge
+                    = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("C_NIMHD", "C_{NIMHD}");
+                C_NIMHD_edge->data = C_NIMHD;
+
+                std::shared_ptr<shamrock::solvergraph::FieldRefs<Tscal>> eta_o_refs
+                    = std::make_shared<shamrock::solvergraph::FieldRefs<Tscal>>(
+                        "eta_o", "\\eta_{O}");
+                std::shared_ptr<shamrock::solvergraph::FieldRefs<Tscal>> eta_h_refs
+                    = std::make_shared<shamrock::solvergraph::FieldRefs<Tscal>>(
+                        "eta_h", "\\eta_{H}");
+                std::shared_ptr<shamrock::solvergraph::FieldRefs<Tscal>> eta_ad_refs
+                    = std::make_shared<shamrock::solvergraph::FieldRefs<Tscal>>(
+                        "eta_ad", "\\eta_{AD}");
+                map_field_refs(scheduler(), pdl.get_field_idx<Tscal>("eta_o"), *eta_o_refs);
+                map_field_refs(scheduler(), pdl.get_field_idx<Tscal>("eta_h"), *eta_h_refs);
+                map_field_refs(scheduler(), pdl.get_field_idx<Tscal>("eta_ad"), *eta_ad_refs);
+
+                auto node = std::make_shared<ComputeCFLNIMHDVaryingEta<Tvec>>();
+                node->set_edges(
+                    storage.part_counts,
+                    C_NIMHD_edge,
+                    eta_o_refs,
+                    eta_ad_refs,
+                    eta_h_refs,
+                    hpart_refs,
+                    cfl_dt);
+                compute_cfl_NIMHD = node;
+            } else if (do_nimhd) {
+                auto node = std::make_shared<ComputeCFLNIMHD<Tvec>>();
 
                 Tscal C_NIMHD   = solver_config.cfl_config.cfl_NIMHD * get_cfl_multipler();
                 Cfg_MHD cfg_mhd = solver_config.mhd_config;
@@ -3572,7 +4186,7 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
                     = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("eta_H", "eta_{H}");
                 eta_H_edge->data = eta_H;
 
-                compute_cfl_NIMHD->set_edges(
+                node->set_edges(
                     storage.part_counts,
                     C_NIMHD_edge,
                     eta_O_edge,
@@ -3580,6 +4194,7 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
                     eta_H_edge,
                     hpart_refs,
                     cfl_dt);
+                compute_cfl_NIMHD = node;
             }
 
             std::shared_ptr<ComputeCFLDivBCleaning<Tscal>> compute_cfl_divB_cleaning;
@@ -3776,6 +4391,14 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
 
             next_cfl = shamalgs::collective::allreduce_min(rank_dt);
 
+            // store the last cfl dt in synchronized edges (values are reduced over all ranks)
+            set_cfl_dt_edge_value(cfl_dt_edge_name, next_cfl);
+            if (show_cfl_detail) {
+                for (auto &[key, value] : cfl_detail) {
+                    set_cfl_dt_edge_value(cfl_dt_detail_edge_prefix + key, value);
+                }
+            }
+
             if (shamcomm::world_rank() == 0) {
                 logger::info_ln(
                     "sph::Model", "cfl dt =", next_cfl, "cfl multiplier :", get_cfl_multipler());
@@ -3864,6 +4487,20 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
 
     u64 npatch = scheduler().patch_list.local.size();
 
+    // number of ghost particles on this rank (sum over patches of with_ghost - without)
+    std::optional<u64> nobj_ghost = std::nullopt;
+    if (solver_config.show_ghost_stats) {
+        u64 cnt_ghost = 0;
+        shambase::get_check_ref(storage.part_counts_with_ghost)
+            .indexes.for_each([&](u64 id, u32 cnt_with_ghost) {
+                cnt_ghost += cnt_with_ghost;
+            });
+        shambase::get_check_ref(storage.part_counts).indexes.for_each([&](u64 id, u32 cnt) {
+            cnt_ghost -= cnt;
+        });
+        nobj_ghost = cnt_ghost;
+    }
+
     // logger::info_ln("SPHSolver", "process rate : ", rate, "particle.s-1");
 
     std::string log_step = report_perf_timestep(
@@ -3877,7 +4514,8 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
         mem_perf_infos_end.max_allocated_byte_device,
         mem_perf_infos_end.max_allocated_byte_host,
         system_metrics_delta,
-        shamsys::has_reporter());
+        shamsys::has_reporter(),
+        nobj_ghost);
 
     if (shamcomm::world_rank() == 0) {
         logger::info_ln("sph::Model", log_step);

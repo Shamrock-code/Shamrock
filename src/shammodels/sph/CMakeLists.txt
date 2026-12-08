@@ -13,21 +13,23 @@ set(Sources
     src/BasicSPHGhosts.cpp
     src/Model.cpp
     src/Solver.cpp
-    src/SPHUtilities.cpp
     src/io/PhantomDump.cpp
     src/io/Phantom2Shamrock.cpp
     src/io/PhantomDumpEOSUtils.cpp
     src/SolverConfig.cpp
     src/pySPHModel.cpp
+    src/pybindings/pySolverConfig.cpp
+    src/pybindings/pyModel.cpp
     src/pyPhantomDump.cpp
     src/modules/AnalysisBarycenter.cpp
     src/modules/SolverStorage.cpp
     src/modules/BuildTrees.cpp
     src/modules/BuildGhostInterfaceIdTable.cpp
+    src/modules/FindGhostInterfaces.cpp
     src/modules/UpdateViscosity.cpp
     src/modules/DiffOperator.cpp
     src/modules/DiffOperatorDtDivv.cpp
-    src/modules/SinkParticlesUpdate.cpp
+    src/modules/SinkParticlesAddSPHForces.cpp
     src/modules/SinkParticlesFlagAccreteHard.cpp
     src/modules/SinkParticlesAccreteQuantities.cpp
     src/modules/SinkParticlesEvictAccretedParticles.cpp
@@ -37,6 +39,7 @@ set(Sources
     src/modules/UpdateDerivs.cpp
     src/modules/ComputeLoadBalanceValue.cpp
     src/modules/ComputeOmega.cpp
+    src/modules/SetWhenMask.cpp
     src/modules/ComputeJ.cpp
     src/modules/ComputeLuminosity.cpp
     src/modules/NeighbourCache.cpp
@@ -48,6 +51,7 @@ set(Sources
     src/modules/GetParticlesOutsideSphere.cpp
     src/modules/IterateSmoothingLengthDensity.cpp
     src/modules/IterateSmoothingLengthDensityNeighLim.cpp
+    src/modules/IterateSmoothingLengthDensityBisectingNR.cpp
     src/modules/LoopSmoothingLengthIter.cpp
     src/modules/ComputeNeighStats.cpp
     src/modules/NodeUpdateDerivsVaryingAlphaAV.cpp

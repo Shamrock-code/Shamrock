@@ -24,6 +24,7 @@
 #include "shammodels/common/timestep_report.hpp"
 #include "shammodels/ramses/Solver.hpp"
 #include "shammodels/ramses/SolverConfig.hpp"
+#include "shammodels/ramses/modules/AMRCriterion_Mass.hpp"
 #include "shammodels/ramses/modules/AMRGridRefinementHandler.hpp"
 #include "shammodels/ramses/modules/AddExtForceConstantGravity.hpp"
 #include "shammodels/ramses/modules/AddExtForceField.hpp"
@@ -2372,9 +2373,49 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
     // TODO: check if we can drop that
     if (dt_input > 0) {
         // get refine and derefine list
-        shamrock::solvergraph::DistributedBuffers<u32> refine_list("refine_list", "refine_list");
-        shamrock::solvergraph::DistributedBuffers<u32> derefine_list(
+        auto refine_list = std::make_shared<shamrock::solvergraph::DistributedBuffers<u32>>(
+            "refine_list", "refine_list");
+        auto derefine_list = std::make_shared<shamrock::solvergraph::DistributedBuffers<u32>>(
             "derefine_list", "derefine_list");
+
+        using AMRmode_DensityBased = typename AMRMode<Tvec, TgridVec>::DensityBased;
+        if (AMRmode_DensityBased *cfg
+            = std::get_if<AMRmode_DensityBased>(&solver_config.amr_mode.config)) {
+
+            // refs to the fields of the patch data without ghosts, which hold the state after
+            // the time step
+            shamrock::patch::PatchDataLayerLayout &pdl = scheduler().pdl_old();
+
+            auto refs_block_min = shamrock::solvergraph::FieldRefs<TgridVec>::make_shared(
+                "block_min_source", "\\mathbf{r}_{\\rm block, min}");
+            auto refs_block_max = shamrock::solvergraph::FieldRefs<TgridVec>::make_shared(
+                "block_max_source", "\\mathbf{r}_{\\rm block, max}");
+            auto refs_rho
+                = shamrock::solvergraph::FieldRefs<Tscal>::make_shared("rho_source", "\\rho");
+
+            shamrock::solvergraph::GetFieldRefFromLayer<TgridVec> attach_block_min(0);
+            attach_block_min.set_edges(storage.source_patches, refs_block_min);
+            attach_block_min.evaluate();
+
+            shamrock::solvergraph::GetFieldRefFromLayer<TgridVec> attach_block_max(1);
+            attach_block_max.set_edges(storage.source_patches, refs_block_max);
+            attach_block_max.evaluate();
+
+            shamrock::solvergraph::GetFieldRefFromLayer<Tscal> attach_rho(pdl, "rho");
+            attach_rho.set_edges(storage.source_patches, refs_rho);
+            attach_rho.evaluate();
+
+            modules::AMRCriterion_Mass<Tvec, TgridVec> node_crit_mass(
+                solver_config.grid_coord_to_pos_fact, cfg->crit_mass);
+            node_crit_mass.set_edges(
+                storage.block_counts,
+                refs_block_min,
+                refs_block_max,
+                refs_rho,
+                refine_list,
+                derefine_list);
+            node_crit_mass.evaluate();
+        }
 
         modules::AMRGridRefinementHandler refinement(context, solver_config, storage);
 
@@ -2384,7 +2425,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
 
         if (solver_config.amr_mode.old_amr) {
             rank_has_block_order_changed
-                = refinement.update_refinement_old(refine_list, derefine_list);
+                = refinement.update_refinement_old(*refine_list, *derefine_list);
         } else {
             using AMRmode_None = typename AMRMode<Tvec, TgridVec>::None;
             if (std::get_if<AMRmode_None>(&solver_config.amr_mode.config) == nullptr) {
@@ -2401,7 +2442,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
 
             // Then refinement pass
             rank_has_block_order_changed
-                = refinement.update_refinement_new(refine_list, derefine_list);
+                = refinement.update_refinement_new(*refine_list, *derefine_list);
         }
 
         if (rank_has_block_order_changed) {

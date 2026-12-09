@@ -51,12 +51,10 @@ namespace {
 } // namespace
 
 template<class Tvec, class TgridVec>
-template<class UserAcc, class... T>
 void shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>::
     gen_refine_block_changes_old(
         shambase::DistributedData<sham::DeviceBuffer<u32>> &dd_refine_list,
-        shambase::DistributedData<sham::DeviceBuffer<u32>> &dd_derefine_list,
-        T &&...args) {
+        shambase::DistributedData<sham::DeviceBuffer<u32>> &dd_derefine_list) {
 
     using namespace shamrock::patch;
 
@@ -66,48 +64,19 @@ void shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
     sham::DeviceQueue &q = shamsys::instance::get_compute_scheduler().get_queue();
     auto dev_sched       = shamsys::instance::get_compute_scheduler_ptr();
 
+    // the input lists hold the refine and derefine flags, they are replaced by the lists of blocks
+    shambase::DistributedData<sham::DeviceBuffer<u32>> dd_refine_flags
+        = std::exchange(dd_refine_list, {});
+    shambase::DistributedData<sham::DeviceBuffer<u32>> dd_derefine_flags
+        = std::exchange(dd_derefine_list, {});
+
     scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
         u64 id_patch = cur_p.id_patch;
 
-        // create the refine and derefine flags buffers
         u32 obj_cnt = pdat.get_obj_cnt();
 
-        sham::DeviceBuffer<u32> refine_flags(obj_cnt, dev_sched);
-        sham::DeviceBuffer<u32> derefine_flags(obj_cnt, dev_sched);
-
-        {
-            sham::EventList depends_list;
-
-            UserAcc uacc(depends_list, id_patch, cur_p, pdat, args...);
-
-            auto refine_acc   = refine_flags.get_write_access(depends_list);
-            auto derefine_acc = derefine_flags.get_write_access(depends_list);
-
-            // fill in the flags
-            auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-                cgh.parallel_for(sycl::range<1>(obj_cnt), [=](sycl::item<1> gid) {
-                    bool flag_refine   = false;
-                    bool flag_derefine = false;
-                    uacc.refine_criterion(gid.get_linear_id(), uacc, flag_refine, flag_derefine);
-
-                    // This is just a safe guard to avoid this nonsensicall case
-                    if (flag_refine && flag_derefine) {
-                        flag_derefine = false;
-                    }
-
-                    refine_acc[gid]   = (flag_refine) ? 1 : 0;
-                    derefine_acc[gid] = (flag_derefine) ? 1 : 0;
-                });
-            });
-
-            sham::EventList resulting_events;
-            resulting_events.add_event(e);
-
-            refine_flags.complete_event_state(resulting_events);
-            derefine_flags.complete_event_state(resulting_events);
-
-            uacc.finalize(resulting_events, id_patch, cur_p, pdat, args...);
-        }
+        sham::DeviceBuffer<u32> &refine_flags   = dd_refine_flags.get(id_patch);
+        sham::DeviceBuffer<u32> &derefine_flags = dd_derefine_flags.get(id_patch);
 
         sham::DeviceBuffer<TgridVec> &buf_cell_min = pdat.get_field_buf_ref<TgridVec>(0);
         sham::DeviceBuffer<TgridVec> &buf_cell_max = pdat.get_field_buf_ref<TgridVec>(1);
@@ -403,83 +372,6 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
         shamrock::solvergraph::DistributedBuffers<u32> &refine_list,
         shamrock::solvergraph::DistributedBuffers<u32> &derefine_list) {
 
-    class RefineCritBlock {
-        public:
-        const TgridVec *block_low_bound;
-        const TgridVec *block_high_bound;
-        const Tscal *block_density_field;
-
-        Tscal one_over_Nside = 1. / AMRBlock::Nside;
-
-        Tscal dxfact;
-        Tscal wanted_mass;
-
-        RefineCritBlock(
-            sham::EventList &depends_list,
-            u64 id_patch,
-            shamrock::patch::Patch p,
-            shamrock::patch::PatchDataLayer &pdat,
-            Tscal dxfact,
-            Tscal wanted_mass)
-            : dxfact(dxfact), wanted_mass(wanted_mass) {
-
-            block_low_bound  = pdat.get_field<TgridVec>(0).get_buf().get_read_access(depends_list);
-            block_high_bound = pdat.get_field<TgridVec>(1).get_buf().get_read_access(depends_list);
-            block_density_field = pdat.get_field<Tscal>(pdat.pdl().get_field_idx<Tscal>("rho"))
-                                      .get_buf()
-                                      .get_read_access(depends_list);
-        }
-
-        void finalize(
-            sham::EventList &resulting_events,
-            u64 id_patch,
-            shamrock::patch::Patch p,
-            shamrock::patch::PatchDataLayer &pdat,
-            Tscal dxfact,
-            Tscal wanted_mass) {
-
-            sham::DeviceBuffer<i64_3> &buf_cell_low_bound  = pdat.get_field<i64_3>(0).get_buf();
-            sham::DeviceBuffer<i64_3> &buf_cell_high_bound = pdat.get_field<i64_3>(1).get_buf();
-
-            buf_cell_low_bound.complete_event_state(resulting_events);
-            buf_cell_high_bound.complete_event_state(resulting_events);
-            pdat.get_field<Tscal>(pdat.pdl().get_field_idx<Tscal>("rho"))
-                .get_buf()
-                .complete_event_state(resulting_events);
-        }
-
-        void refine_criterion(
-            u32 block_id, RefineCritBlock acc, bool &should_refine, bool &should_derefine) const {
-
-            TgridVec low_bound  = acc.block_low_bound[block_id];
-            TgridVec high_bound = acc.block_high_bound[block_id];
-
-            Tvec block_cell_size
-                = (high_bound - low_bound).template convert<Tscal>() * (dxfact * one_over_Nside);
-
-            Tscal sum_mass = 0;
-            for (u32 i = 0; i < AMRBlock::block_size; i++) {
-                sum_mass += acc.block_density_field[i + block_id * AMRBlock::block_size];
-            }
-            sum_mass *= block_cell_size.x() * block_cell_size.y() * block_cell_size.z();
-
-            if (sum_mass > wanted_mass * 8) {
-                should_refine   = true;
-                should_derefine = false;
-            } else if (sum_mass < wanted_mass) {
-                should_refine   = false;
-                should_derefine = true;
-            } else {
-                should_refine   = false;
-                should_derefine = false;
-            }
-
-            should_refine = should_refine && (high_bound.x() - low_bound.x() > AMRBlock::Nside);
-            should_refine = should_refine && (high_bound.y() - low_bound.y() > AMRBlock::Nside);
-            should_refine = should_refine && (high_bound.z() - low_bound.z() > AMRBlock::Nside);
-        }
-    };
-
     class RefineCellAccessor {
         public:
         f64 *rho;
@@ -642,9 +534,8 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
     } else if (
         AMRmode_DensityBased *cfg
         = std::get_if<AMRmode_DensityBased>(&solver_config.amr_mode.config)) {
-        Tscal dxfact(solver_config.grid_coord_to_pos_fact);
-        gen_refine_block_changes_old<RefineCritBlock>(
-            refine_list.buffers, derefine_list.buffers, dxfact, cfg->crit_mass);
+        // refine_list and derefine_list hold the flags computed by AMRCriterion_Mass
+        gen_refine_block_changes_old(refine_list.buffers, derefine_list.buffers);
 
         //////// apply refine ////////
         // Note that this only add new blocks at the end of the patchdata
@@ -1414,82 +1305,6 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
     update_refinement_new(
         shamrock::solvergraph::DistributedBuffers<u32> &refine_list,
         shamrock::solvergraph::DistributedBuffers<u32> &derefine_list) {
-
-    class RefineCritBlock {
-        public:
-        const TgridVec *block_low_bound;
-        const TgridVec *block_high_bound;
-        const Tscal *block_density_field;
-
-        Tscal one_over_Nside = 1. / AMRBlock::Nside;
-
-        Tscal dxfact;
-        Tscal wanted_mass;
-
-        RefineCritBlock(
-            sham::EventList &depends_list,
-            Storage &storage,
-            u64 id_patch,
-            shamrock::patch::Patch p,
-            shamrock::patch::PatchDataLayer &pdat,
-            Tscal dxfact,
-            Tscal wanted_mass)
-            : dxfact(dxfact), wanted_mass(wanted_mass) {
-
-            block_low_bound  = pdat.get_field<TgridVec>(0).get_buf().get_read_access(depends_list);
-            block_high_bound = pdat.get_field<TgridVec>(1).get_buf().get_read_access(depends_list);
-            block_density_field = pdat.get_field<Tscal>(pdat.pdl().get_field_idx<Tscal>("rho"))
-                                      .get_buf()
-                                      .get_read_access(depends_list);
-        }
-
-        void finalize_new(
-            sham::EventList &resulting_events,
-            Storage &storage,
-            u64 id_patch,
-            shamrock::patch::Patch p,
-            shamrock::patch::PatchDataLayer &pdat,
-            Tscal dxfact,
-            Tscal wanted_mass) {
-
-            pdat.get_field<TgridVec>(0).get_buf().complete_event_state(resulting_events);
-            pdat.get_field<TgridVec>(1).get_buf().complete_event_state(resulting_events);
-            pdat.get_field<Tscal>(pdat.pdl().get_field_idx<Tscal>("rho"))
-                .get_buf()
-                .complete_event_state(resulting_events);
-        }
-
-        void refine_criterion_new(
-            u32 block_id, RefineCritBlock acc, bool &should_refine, bool &should_derefine) const {
-
-            TgridVec low_bound  = acc.block_low_bound[block_id];
-            TgridVec high_bound = acc.block_high_bound[block_id];
-
-            Tvec block_cell_size
-                = (high_bound - low_bound).template convert<Tscal>() * (dxfact * one_over_Nside);
-
-            Tscal sum_mass = 0;
-            for (u32 i = 0; i < AMRBlock::block_size; i++) {
-                sum_mass += acc.block_density_field[i + block_id * AMRBlock::block_size];
-            }
-            sum_mass *= block_cell_size.x() * block_cell_size.y() * block_cell_size.z();
-
-            if (sum_mass > wanted_mass * 8) {
-                should_refine   = true;
-                should_derefine = false;
-            } else if (sum_mass < wanted_mass) {
-                should_refine   = false;
-                should_derefine = true;
-            } else {
-                should_refine   = false;
-                should_derefine = false;
-            }
-
-            should_refine = should_refine && (high_bound.x() - low_bound.x() > AMRBlock::Nside);
-            should_refine = should_refine && (high_bound.y() - low_bound.y() > AMRBlock::Nside);
-            should_refine = should_refine && (high_bound.z() - low_bound.z() > AMRBlock::Nside);
-        }
-    };
 
     class RefineCellAccessor {
         public:
@@ -2738,10 +2553,7 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
     } else {
         if (AMRmode_DensityBased *cfg
             = std::get_if<AMRmode_DensityBased>(&solver_config.amr_mode.config)) {
-
-            Tscal dxfact(solver_config.grid_coord_to_pos_fact);
-            gen_refine_block_changes_new<RefineCritBlock>(
-                refine_list.buffers, derefine_list.buffers, dxfact, cfg->crit_mass);
+            // refine_list and derefine_list already hold the flags computed by AMRCriterion_Mass
         }
 
         else if (

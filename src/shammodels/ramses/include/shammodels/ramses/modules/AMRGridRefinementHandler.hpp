@@ -85,24 +85,20 @@ namespace shammodels::basegodunov::modules {
 
         private:
         /**
-         * @brief Generate the list of blocks that need to be refined or derefined.
+         * @brief Generate the list of blocks that need to be refined or derefined from the refine
+         * and derefine flags.
          *
-         * We then need to apply the refinement, apply the changes to the indexes in the derefine
-         * list, then apply the derefinement.
+         * A block is derefined only if the 8 blocks starting at it want to be derefined and can be
+         * merged. We then need to apply the refinement, apply the changes to the indexes in the
+         * derefine list, then apply the derefinement.
          *
-         * @tparam UserAcc
-         * @tparam Fct
-         * @tparam T
-         * @param refine_list
-         * @param derefine_list
-         * @param flag_refine_derefine_functor
-         * @param args
+         * @param refine_list in: the refine flags of each block, out: the list of blocks to refine
+         * @param derefine_list in: the derefine flags of each block, out: the list of blocks to
+         * derefine
          */
-        template<class UserAcc, class... T>
         void gen_refine_block_changes_old(
             shambase::DistributedData<sham::DeviceBuffer<u32>> &refine_list,
-            shambase::DistributedData<sham::DeviceBuffer<u32>> &derefine_list,
-            T &&...args);
+            shambase::DistributedData<sham::DeviceBuffer<u32>> &derefine_list);
 
         template<class UserAcc>
         bool internal_refine_grid_old(

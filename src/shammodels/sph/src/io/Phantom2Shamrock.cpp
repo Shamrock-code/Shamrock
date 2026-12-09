@@ -178,8 +178,16 @@ namespace shammodels::sph {
         }
 
         if (has_B_field) {
-            // Defaut values
-            cfg.set_ideal_mhd_constrained_hyper_para(0.1, 1);
+            using Tscal = shambase::VecComponent<Tvec>;
+
+            // The resistivity alphaB is in the dump header, the cleaning parameters of phantom
+            // (psidecayfac, overcleanfac) are only in the .in file, keep the default sigma_mhd
+            typename MHDConfig<Tvec>::IdealMhdConstrainedHyperPara defaults{};
+            Tscal alpha_B = (phdump.has_header_entry("alphaB"))
+                                ? phdump.read_header_float<Tscal>("alphaB")
+                                : defaults.alpha_B;
+
+            cfg.set_ideal_mhd_constrained_hyper_para(defaults.sigma_mhd, alpha_B);
         }
 
         return cfg;

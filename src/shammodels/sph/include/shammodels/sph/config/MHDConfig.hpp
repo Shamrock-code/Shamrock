@@ -78,8 +78,8 @@ struct shammodels::sph::MHDConfig {
 
     void set(Variant v) { configMHD = v; }
 
-    void set_ideal_mhd_constrained_hyper_para(Tscal sigma_mhd, Tscal alpha_u) {
-        set(IdealMhdConstrainedHyperPara{sigma_mhd, alpha_u});
+    void set_ideal_mhd_constrained_hyper_para(Tscal sigma_mhd, Tscal alpha_B) {
+        set(IdealMhdConstrainedHyperPara{sigma_mhd, alpha_B});
     }
 
     inline bool do_nimhd() {

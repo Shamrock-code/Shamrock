@@ -1275,12 +1275,30 @@ void shammodels::sph::Model<Tvec, SPHKernel>::init_from_phantom_dump(
         phdump.blocks[0].fill_vec("u", u);
         phdump.blocks[0].fill_vec("alpha", alpha);
 
+        // MHD fields are indexed by particle index below, they must hold one value per particle
+        const u64 npart     = x.size();
+        auto check_mhd_size = [&](const std::vector<Tscal> &vec, const std::string &name) {
+            if (vec.size() != npart) {
+                shambase::throw_with_loc<std::runtime_error>(sham::format(
+                    "the phantom dump field {} has {} values but there are {} particles",
+                    name,
+                    vec.size(),
+                    npart));
+            }
+        };
+
         // MHD fields, B/rho and psi/ch (Shamrock dumps) or B and psi (Phantom dumps)
         for (auto &block : phdump.blocks) {
             block.fill_vec("B/rhox", Brhox);
             block.fill_vec("B/rhoy", Brhoy);
             block.fill_vec("B/rhoz", Brhoz);
             block.fill_vec("psi/ch", psich);
+        }
+
+        if (!Brhox.empty() || !Brhoy.empty() || !Brhoz.empty()) {
+            check_mhd_size(Brhox, "B/rhox");
+            check_mhd_size(Brhoy, "B/rhoy");
+            check_mhd_size(Brhoz, "B/rhoz");
         }
 
         // Phantom dumps store B, read it and convert it in place to B/rho with rho = m (hfact/h)^3
@@ -1291,15 +1309,14 @@ void shammodels::sph::Model<Tvec, SPHKernel>::init_from_phantom_dump(
                 block.fill_vec("Bz", Brhoz);
             }
 
-            if (!Brhox.empty()) {
-                if (Brhox.size() != h.size() || Brhoy.size() != h.size()
-                    || Brhoz.size() != h.size()) {
-                    shambase::throw_with_loc<std::runtime_error>(
-                        "the number of B values does not match the number of particles");
-                }
+            if (!Brhox.empty() || !Brhoy.empty() || !Brhoz.empty()) {
+                check_mhd_size(Brhox, "Bx");
+                check_mhd_size(Brhoy, "By");
+                check_mhd_size(Brhoz, "Bz");
+                check_mhd_size(h, "h");
 
-                Tscal pmass = phdump.read_header_floats<Tscal>("massoftype")[0];
-                Tscal hfact = phdump.read_header_float<Tscal>("hfact");
+                Tscal pmass        = phdump.read_header_floats<Tscal>("massoftype")[0];
+                Tscal hfact        = phdump.read_header_float<Tscal>("hfact");
                 Tscal inv_m_hfact3 = 1 / (pmass * hfact * hfact * hfact);
 
                 for (u64 i = 0; i < h.size(); i++) {
@@ -1321,6 +1338,10 @@ void shammodels::sph::Model<Tvec, SPHKernel>::init_from_phantom_dump(
             for (auto &block : phdump.blocks) {
                 block.fill_vec("psi", psich);
             }
+        }
+
+        if (!psich.empty()) {
+            check_mhd_size(psich, "psi/ch (or psi)");
         }
 
         // same as phantom, missing cleaning field means psi/ch = 0
@@ -1763,9 +1784,12 @@ shammodels::sph::PhantomDump shammodels::sph::Model<Tvec, SPHKernel>::make_phant
         }
     }
 
-    PhantomDumpBlock block_3rd;
-    dump.blocks.push_back(std::move(block_3rd));
+    // Phantom reads the MHD arrays from the 4th block (after gas, sinks and an unused 3rd block),
+    // pad with empty blocks so that it finds them there, hydro dumps keep their layout
     if (solver.solver_config.has_field_b_on_rho()) {
+        while (dump.blocks.size() < 3) {
+            dump.blocks.push_back(PhantomDumpBlock{});
+        }
         dump.blocks.push_back(std::move(block_mhd));
     }
 

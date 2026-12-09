@@ -315,6 +315,12 @@ namespace shambase {
             u64 totlen = sizeof(T) * u64(val_count); // Total length of the array
             i32 check  = read_fortran_4byte(data);   // Read the total length
 
+            std::streamoff pos = data.tellg();
+            u64 remaining      = (pos >= 0 && u64(pos) < length) ? length - u64(pos) : 0;
+            if (val_count > remaining / sizeof(T)) {
+                throw_with_loc<std::runtime_error>("the byte count is not correct");
+            }
+
             vec.resize(val_count); // Resize the output array to the correct size
             byte *dst = reinterpret_cast<byte *>(vec.data());
 

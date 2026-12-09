@@ -15,9 +15,9 @@
  */
 
 #include "shambase/constants.hpp"
-#include "shammodels/ramses/modules/AMRCriterion_JeansLength.hpp"
 #include "shambackends/kernel_call_distrib.hpp"
 #include "shambackends/math.hpp"
+#include "shammodels/ramses/modules/AMRCriterion_JeansLength.hpp"
 #include "shamsys/NodeInstance.hpp"
 
 namespace shammodels::basegodunov::modules {

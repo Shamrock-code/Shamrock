@@ -22,6 +22,7 @@
 #include "shammodels/ramses/Solver.hpp"
 #include "shammodels/ramses/modules/SolverStorage.hpp"
 #include "shamrock/amr/AMRCell.hpp"
+#include "shamrock/solvergraph/DistributedBuffers.hpp"
 
 namespace shammodels::basegodunov::modules {
     using namespace shamrock::patch;
@@ -59,20 +60,28 @@ namespace shammodels::basegodunov::modules {
         /**
          * @brief Refinement pass of the old AMR
          *
+         * @param refine_list output edge, filled with the blocks to refine in each patch
+         * @param derefine_list output edge, filled with the blocks to derefine in each patch
          * @return rank_has_block_order_changed true if blocks were added or removed in a patch of
          * this rank, in which case the blocks must be sorted again (see
          * create_reorder_amr_blocks_sequence)
          */
-        bool update_refinement_old();
+        bool update_refinement_old(
+            shamrock::solvergraph::DistributedBuffers<u32> &refine_list,
+            shamrock::solvergraph::DistributedBuffers<u32> &derefine_list);
 
         /**
          * @brief Refinement pass of the new AMR
          *
+         * @param refine_list output edge, filled with the blocks to refine in each patch
+         * @param derefine_list output edge, filled with the blocks to derefine in each patch
          * @return rank_has_block_order_changed true if blocks were added or removed in a patch of
          * this rank, in which case the blocks must be sorted again (see
          * create_reorder_amr_blocks_sequence)
          */
-        bool update_refinement_new();
+        bool update_refinement_new(
+            shamrock::solvergraph::DistributedBuffers<u32> &refine_list,
+            shamrock::solvergraph::DistributedBuffers<u32> &derefine_list);
 
         private:
         /**

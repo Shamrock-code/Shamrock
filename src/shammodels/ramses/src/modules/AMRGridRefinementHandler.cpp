@@ -24,7 +24,6 @@
 #include "shammodels/ramses/config/enum_SlopeMode.hpp"
 #include "shammodels/ramses/modules/AMRGridRefinementHandler.hpp"
 #include "shammodels/ramses/modules/SlopeLimitedGradientUtilities.hpp"
-#include "shamrock/solvergraph/DistributedBuffers.hpp"
 #include <stdexcept>
 #include <variant>
 
@@ -400,7 +399,9 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
 
 template<class Tvec, class TgridVec>
 bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>::
-    update_refinement_old() {
+    update_refinement_old(
+        shamrock::solvergraph::DistributedBuffers<u32> &refine_list,
+        shamrock::solvergraph::DistributedBuffers<u32> &derefine_list) {
 
     class RefineCritBlock {
         public:
@@ -633,10 +634,6 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
 
     using AMRmode_None         = typename AMRMode<Tvec, TgridVec>::None;
     using AMRmode_DensityBased = typename AMRMode<Tvec, TgridVec>::DensityBased;
-
-    // get refine and derefine list
-    shamrock::solvergraph::DistributedBuffers<u32> refine_list("refine_list", "refine_list");
-    shamrock::solvergraph::DistributedBuffers<u32> derefine_list("derefine_list", "derefine_list");
 
     bool rank_has_block_order_changed = false;
 
@@ -1414,7 +1411,9 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
 
 template<class Tvec, class TgridVec>
 bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>::
-    update_refinement_new() {
+    update_refinement_new(
+        shamrock::solvergraph::DistributedBuffers<u32> &refine_list,
+        shamrock::solvergraph::DistributedBuffers<u32> &derefine_list) {
 
     class RefineCritBlock {
         public:
@@ -2733,10 +2732,6 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
     using AMRmode_PseudoGradientBased = typename AMRMode<Tvec, TgridVec>::PseudoGradientBased;
     using AMRmode_JeansLengthBased    = typename AMRMode<Tvec, TgridVec>::JeansLengthBased;
     using AMRmode_ShearBased          = typename AMRMode<Tvec, TgridVec>::ShearBased;
-
-    // get refine and derefine list
-    shamrock::solvergraph::DistributedBuffers<u32> refine_list("refine_list", "refine_list");
-    shamrock::solvergraph::DistributedBuffers<u32> derefine_list("derefine_list", "derefine_list");
 
     if (AMRmode_None *cfg = std::get_if<AMRmode_None>(&solver_config.amr_mode.config)) {
         // no refinment here turn around there is nothing to see

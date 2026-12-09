@@ -71,6 +71,7 @@
 #include "shamrock/io/LegacyVtkWriter.hpp"
 #include "shamrock/solvergraph/CopyPatchDataField.hpp"
 #include "shamrock/solvergraph/CopyPatchDataLayerFields.hpp"
+#include "shamrock/solvergraph/DistributedBuffers.hpp"
 #include "shamrock/solvergraph/ExchangeGhostLayer.hpp"
 #include "shamrock/solvergraph/ExtractCounts.hpp"
 #include "shamrock/solvergraph/Field.hpp"
@@ -2370,6 +2371,11 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
 
     // TODO: check if we can drop that
     if (dt_input > 0) {
+        // get refine and derefine list
+        shamrock::solvergraph::DistributedBuffers<u32> refine_list("refine_list", "refine_list");
+        shamrock::solvergraph::DistributedBuffers<u32> derefine_list(
+            "derefine_list", "derefine_list");
+
         modules::AMRGridRefinementHandler refinement(context, solver_config, storage);
 
         // This was not MPI synchronized as it is a local op in each patch
@@ -2377,7 +2383,8 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
         bool rank_has_block_order_changed = false;
 
         if (solver_config.amr_mode.old_amr) {
-            rank_has_block_order_changed = refinement.update_refinement_old();
+            rank_has_block_order_changed
+                = refinement.update_refinement_old(refine_list, derefine_list);
         } else {
             using AMRmode_None = typename AMRMode<Tvec, TgridVec>::None;
             if (std::get_if<AMRmode_None>(&solver_config.amr_mode.config) == nullptr) {
@@ -2393,7 +2400,8 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
             }
 
             // Then refinement pass
-            rank_has_block_order_changed = refinement.update_refinement_new();
+            rank_has_block_order_changed
+                = refinement.update_refinement_new(refine_list, derefine_list);
         }
 
         if (rank_has_block_order_changed) {

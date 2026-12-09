@@ -32,9 +32,6 @@ namespace shammodels::basegodunov::modules {
     template<class Tvec, class TgridVec>
     class AMRGridRefinementHandler {
 
-        class AMRBlockFinder;
-        class AMRLowering;
-
         public:
         using Tscal                      = shambase::VecComponent<Tvec>;
         using Tgridscal                  = shambase::VecComponent<TgridVec>;
@@ -107,26 +104,6 @@ namespace shammodels::basegodunov::modules {
         template<class UserAcc>
         bool internal_derefine_grid_old(
             shambase::DistributedData<sham::DeviceBuffer<u32>> &&derefine_list);
-
-        /**
-         * @brief Generate the list of blocks that need to be refined or derefined.
-         *
-         * We then need to apply the refinement, apply the changes to the indexes in the derefine
-         * list, then apply the derefinement.
-         *
-         * @tparam UserAcc
-         * @tparam Fct
-         * @tparam T
-         * @param refine_list
-         * @param derefine_list
-         * @param flag_refine_derefine_functor
-         * @param args
-         */
-        template<class UserAcc, class... T>
-        void gen_refine_block_changes_new(
-            shambase::DistributedData<sham::DeviceBuffer<u32>> &dd_refine_flags,
-            shambase::DistributedData<sham::DeviceBuffer<u32>> &dd_derefine_flags,
-            T &&...args);
 
         /**
          * @brief

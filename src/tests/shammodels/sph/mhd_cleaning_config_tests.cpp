@@ -21,11 +21,20 @@ using Tscal = f64;
 namespace {
     using MHDCfg  = shammodels::sph::MHDConfig<Tvec>;
     using IMHD    = typename MHDCfg::IdealMhdConstrainedHyperPara;
+    using NIMHD   = typename MHDCfg::NonIdealMHD;
     using SolvCfg = shammodels::sph::SolverConfig<Tvec, shammath::M4>;
 
     MHDCfg ideal_mhd(Tscal sigma_mhd) {
         MHDCfg cfg{};
         IMHD v{};
+        v.sigma_mhd = sigma_mhd;
+        cfg.set(v);
+        return cfg;
+    }
+
+    MHDCfg non_ideal_mhd(Tscal sigma_mhd) {
+        MHDCfg cfg{};
+        NIMHD v{};
         v.sigma_mhd = sigma_mhd;
         cfg.set(v);
         return cfg;
@@ -55,6 +64,16 @@ NEW_TEST(Unittest, "shammodels/sph/mhd/cleaning_sigma_range", 1) {
     REQUIRE(ideal_mhd(0.1).do_div_b_cleaning());
     REQUIRE(!MHDCfg{}.do_div_b_cleaning());
     REQUIRE_EQUAL(ideal_mhd(0.7).get_sigma_mhd(), 0.7);
+    REQUIRE_EQUAL(MHDCfg{}.get_sigma_mhd(), 0.);
+
+    // same bounds with non-ideal MHD (checked before the experimental-feature guard, so valid
+    // values cannot be tested here)
+    for (Tscal sigma : {-0.1, 2.5}) {
+        REQUIRE_EXCEPTION_THROW(non_ideal_mhd(sigma).check_config(), std::invalid_argument);
+    }
+    REQUIRE(!non_ideal_mhd(0).do_div_b_cleaning());
+    REQUIRE(non_ideal_mhd(0.1).do_div_b_cleaning());
+    REQUIRE_EQUAL(non_ideal_mhd(0.3).get_sigma_mhd(), 0.3);
 }
 
 NEW_TEST(Unittest, "shammodels/sph/mhd/cleaning_cfl_cour_range", 1) {

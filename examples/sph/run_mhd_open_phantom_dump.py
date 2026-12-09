@@ -13,9 +13,9 @@ import os
 
 os.system("mkdir -p " + dump_folder)
 
-url = "https://raw.githubusercontent.com/Shamrock-code/reference-files/refs/heads/main/mhdwave_00000"
+url = "https://raw.githubusercontent.com/Shamrock-code/reference-files/refs/heads/main/phdump_ref_mhd/briowu_00000"
 
-filename = dump_folder + "/mhdwave_00000"
+filename = dump_folder + "/briowu_00000"
 
 from urllib.request import urlretrieve
 

@@ -218,10 +218,6 @@ namespace shamrock::patch {
         }
     }
 
-    void PatchDataLayer::keep_ids(sycl::buffer<u32> &index_map, u32 len) {
-        index_remap_resize(index_map, len);
-    }
-
     void PatchDataLayer::keep_ids(sham::DeviceBuffer<u32> &index_map, u32 len) {
         index_remap_resize(index_map, len);
     }
@@ -443,15 +439,6 @@ namespace shamrock::patch {
         StackEntry stack_loc{};
 
         PatchDataField<T> &main_field = fields[0].get_if_ref_throw<T>();
-
-        // auto get_vec_idx = [&](T vmin, T vmax) -> std::vector<u32> {
-        //     return main_field.get_elements_with_range(
-        //         [&](T val, T vmin, T vmax) {
-        //             return Patch::is_in_patch_converted(val, vmin, vmax);
-        //         },
-        //         vmin,
-        //         vmax);
-        // };
 
         auto get_vec_idx = [&](T vmin, T vmax) -> std::vector<u32> {
             return main_field.get_ids_vec_where(

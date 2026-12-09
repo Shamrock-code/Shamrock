@@ -7,16 +7,21 @@
 //
 // -------------------------------------------------------//
 
+#pragma once
+
 /**
- * @file AMRSortBlocks.cpp
+ * @file reorder_amr_blocks_sequence.hpp
  * @author Timothée David--Cléris (tim.shamrock@proton.me)
- * @brief
+ * @brief Registration in a solver graph of the operation sequence reordering the AMR blocks
+ * along the Morton curve
  *
  */
 
-#include "shammodels/ramses/modules/AMRSortBlocks.hpp"
+#include "shambase/memory.hpp"
 #include "shammath/AABB.hpp"
 #include "shammodels/ramses/modules/ReorderAMRBlocks.hpp"
+#include "shamrock/scheduler/PatchScheduler.hpp"
+#include "shamrock/scheduler/ShamrockCtx.hpp"
 #include "shamrock/solvergraph/PatchDataLayerRefs.hpp"
 #include "shamrock/solvergraph/ScalarsEdge.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
@@ -28,46 +33,51 @@
 #include <string>
 #include <vector>
 
-namespace {
+namespace shammodels::basegodunov::modules {
 
-    /// Prefix of the edges and setter nodes created by create_reorder_amr_blocks_sequence
-    const std::string internal_prefix = "internal_reorder_block_";
+    namespace details {
 
-    /**
-     * @brief Get the edge named name from the graph, or, if name is std::nullopt, register a new
-     * edge together with a NodeSetEdge filling it, and append that setter to sequence
-     *
-     * @tparam Tedge type of the edge created when name is std::nullopt
-     * @tparam Tref type the edge is returned as (a base of Tedge, or Tedge itself)
-     * @param graph the solver graph to look up or register the edge in
-     * @param sequence the node list the setter is appended to when one is created
-     * @param name name of an existing edge in the graph, or std::nullopt to create one
-     * @param internal_name name of the created edge, registered with the internal prefix
-     * @param tex tex symbol of the created edge
-     * @param fill function filling the created edge, run by its NodeSetEdge
-     * @return std::shared_ptr<Tref> the edge
-     */
-    template<class Tedge, class Tref = Tedge>
-    std::shared_ptr<Tref> get_or_create_edge(
-        shamrock::solvergraph::SolverGraph &graph,
-        std::vector<std::shared_ptr<shamrock::solvergraph::INode>> &sequence,
-        const std::optional<std::string> &name,
-        const std::string &internal_name,
-        const std::string &tex,
-        std::function<void(Tedge &)> fill) {
+        /// Prefix of the edges and setter nodes created by create_reorder_amr_blocks_sequence
+        inline const std::string reorder_amr_blocks_internal_prefix = "internal_reorder_block_";
 
-        if (name) {
-            return graph.get_edge_ptr<Tref>(*name);
+        /**
+         * @brief Get the edge named name from the graph, or, if name is std::nullopt, register a
+         * new edge together with a NodeSetEdge filling it, and append that setter to sequence
+         *
+         * @tparam Tedge type of the edge created when name is std::nullopt
+         * @tparam Tref type the edge is returned as (a base of Tedge, or Tedge itself)
+         * @param graph the solver graph to look up or register the edge in
+         * @param sequence the node list the setter is appended to when one is created
+         * @param name name of an existing edge in the graph, or std::nullopt to create one
+         * @param internal_name name of the created edge, registered with the internal prefix
+         * @param tex tex symbol of the created edge
+         * @param fill function filling the created edge, run by its NodeSetEdge
+         * @return std::shared_ptr<Tref> the edge
+         */
+        template<class Tedge, class Tref = Tedge>
+        inline std::shared_ptr<Tref> get_or_create_edge(
+            shamrock::solvergraph::SolverGraph &graph,
+            std::vector<std::shared_ptr<shamrock::solvergraph::INode>> &sequence,
+            const std::optional<std::string> &name,
+            const std::string &internal_name,
+            const std::string &tex,
+            std::function<void(Tedge &)> fill) {
+
+            if (name) {
+                return graph.get_edge_ptr<Tref>(*name);
+            }
+
+            auto edge = graph.register_edge(
+                reorder_amr_blocks_internal_prefix + internal_name, Tedge(internal_name, tex));
+            auto setter = graph.register_node(
+                reorder_amr_blocks_internal_prefix + "set_" + internal_name,
+                shamrock::solvergraph::NodeSetEdge<Tedge>(std::move(fill)));
+            setter->set_edges(edge);
+            sequence.push_back(setter);
+            return edge;
         }
 
-        auto edge = graph.register_edge(internal_prefix + internal_name, Tedge(internal_name, tex));
-        auto setter = graph.register_node(
-            internal_prefix + "set_" + internal_name,
-            shamrock::solvergraph::NodeSetEdge<Tedge>(std::move(fill)));
-        setter->set_edges(edge);
-        sequence.push_back(setter);
-        return edge;
-    }
+    } // namespace details
 
     /**
      * @brief Register in a solver graph the operation sequence reordering the AMR blocks along
@@ -79,8 +89,11 @@ namespace {
      * per non-empty patch), both named with the "internal_reorder_block_" prefix. These setters
      * run first in the sequence.
      *
+     * The scheduler is fetched from ctx each time a setter runs, so the sequence stays valid if
+     * the scheduler of ctx is replaced after the registration.
+     *
      * @param graph the solver graph in which the edges and nodes are registered
-     * @param sched the patch scheduler used to fill the internally created edges
+     * @param ctx the context whose patch scheduler fills the internally created edges
      * @param should_reorder_blocks name of a ScalarsEdge<bool> flagging the patches to reorder
      * @param patch_boxes name of a ScalarsEdge<shammath::AABB<TgridVec>> holding the patch boxes
      * @param patchdatas name of an IPatchDataLayerRefs edge referencing the patches
@@ -88,41 +101,42 @@ namespace {
      * in the graph as "seq_reorder_amr_blocks"
      */
     template<class TgridVec>
-    std::shared_ptr<shamrock::solvergraph::INode> create_reorder_amr_blocks_sequence(
+    inline std::shared_ptr<shamrock::solvergraph::INode> create_reorder_amr_blocks_sequence(
         shamrock::solvergraph::SolverGraph &graph,
-        PatchScheduler &sched,
+        ShamrockCtx &ctx,
         std::optional<std::string> should_reorder_blocks = std::nullopt,
         std::optional<std::string> patch_boxes           = std::nullopt,
         std::optional<std::string> patchdatas            = std::nullopt) {
 
         using namespace shamrock::patch;
         using namespace shamrock::solvergraph;
-        using namespace shammodels::basegodunov::modules;
 
         using Tbox = shammath::AABB<TgridVec>;
 
         std::vector<std::shared_ptr<INode>> sequence;
 
-        auto should_reorder_blocks_edge = get_or_create_edge<ScalarsEdge<bool>>(
+        auto should_reorder_blocks_edge = details::get_or_create_edge<ScalarsEdge<bool>>(
             graph,
             sequence,
             should_reorder_blocks,
             "should_reorder_blocks",
             "\\text{reorder}",
-            [&sched](ScalarsEdge<bool> &edge) {
+            [&ctx](ScalarsEdge<bool> &edge) {
+                PatchScheduler &sched = shambase::get_check_ref(ctx.sched);
                 edge.free_alloc();
                 sched.for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &) {
                     edge.values.add_obj(cur_p.id_patch, true);
                 });
             });
 
-        auto patch_boxes_edge = get_or_create_edge<ScalarsEdge<Tbox>>(
+        auto patch_boxes_edge = details::get_or_create_edge<ScalarsEdge<Tbox>>(
             graph,
             sequence,
             patch_boxes,
             "patch_boxes",
             "\\mathcal{B}_{\\rm patch}",
-            [&sched](ScalarsEdge<Tbox> &edge) {
+            [&ctx](ScalarsEdge<Tbox> &edge) {
+                PatchScheduler &sched = shambase::get_check_ref(ctx.sched);
                 edge.free_alloc();
                 sched.for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &) {
                     auto patch_box
@@ -132,13 +146,14 @@ namespace {
                 });
             });
 
-        auto patchdatas_edge = get_or_create_edge<PatchDataLayerRefs, IPatchDataLayerRefs>(
+        auto patchdatas_edge = details::get_or_create_edge<PatchDataLayerRefs, IPatchDataLayerRefs>(
             graph,
             sequence,
             patchdatas,
             "patchdatas",
             "\\mathbb{U}_{\\rm patch}",
-            [&sched](PatchDataLayerRefs &edge) {
+            [&ctx](PatchDataLayerRefs &edge) {
+                PatchScheduler &sched = shambase::get_check_ref(ctx.sched);
                 edge.free_alloc();
                 sched.for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
                     edge.patchdatas.add_obj(cur_p.id_patch, std::ref(pdat));
@@ -152,16 +167,5 @@ namespace {
         return graph.register_node(
             "seq_reorder_amr_blocks", OperationSequence("Reorder AMR blocks", std::move(sequence)));
     }
-} // namespace
 
-template<class Tvec, class TgridVec>
-void shammodels::basegodunov::modules::AMRSortBlocks<Tvec, TgridVec>::reorder_amr_blocks() {
-
-    shamrock::solvergraph::SolverGraph graph;
-
-    create_reorder_amr_blocks_sequence<TgridVec>(graph, scheduler());
-
-    graph.get_node_ref_base("seq_reorder_amr_blocks").evaluate();
-}
-
-template class shammodels::basegodunov::modules::AMRSortBlocks<f64_3, i64_3>;
+} // namespace shammodels::basegodunov::modules

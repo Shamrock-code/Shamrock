@@ -10,7 +10,6 @@ on:
         default: false
 
 jobs:
-
   build_docker:
     name: build
     runs-on: ubuntu-latest
@@ -288,6 +287,8 @@ jobs:
             artifact_name: gallery_tests_ci_run_compare_shamrock_ph_disc
           - testfile: "examples/tests_ci/run_ramses_amr_mirror_symmetry.py"
             artifact_name: gallery_tests_ci_run_ramses_amr_mirror_symmetry
+          - testfile: "examples/tests_ci/run_torus_mc_setup.py"
+            artifact_name: gallery_tests_ci_run_torus_mc_setup.py
 
       fail-fast: ${{ inputs.fail_fast }}
 

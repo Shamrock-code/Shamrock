@@ -24,6 +24,7 @@
 #include "shammodels/ramses/config/enum_SlopeMode.hpp"
 #include "shammodels/ramses/modules/AMRGridRefinementHandler.hpp"
 #include "shammodels/ramses/modules/SlopeLimitedGradientUtilities.hpp"
+#include "shamrock/solvergraph/DistributedBuffers.hpp"
 #include <stdexcept>
 #include <variant>
 
@@ -633,6 +634,10 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
     using AMRmode_None         = typename AMRMode<Tvec, TgridVec>::None;
     using AMRmode_DensityBased = typename AMRMode<Tvec, TgridVec>::DensityBased;
 
+    // get refine and derefine list
+    shamrock::solvergraph::DistributedBuffers<u32> refine_list("refine_list", "refine_list");
+    shamrock::solvergraph::DistributedBuffers<u32> derefine_list("derefine_list", "derefine_list");
+
     bool rank_has_block_order_changed = false;
 
     if (AMRmode_None *cfg = std::get_if<AMRmode_None>(&solver_config.amr_mode.config)) {
@@ -641,17 +646,13 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
         AMRmode_DensityBased *cfg
         = std::get_if<AMRmode_DensityBased>(&solver_config.amr_mode.config)) {
         Tscal dxfact(solver_config.grid_coord_to_pos_fact);
-
-        // get refine and derefine list
-        shambase::DistributedData<sham::DeviceBuffer<u32>> refine_list;
-        shambase::DistributedData<sham::DeviceBuffer<u32>> derefine_list;
-
         gen_refine_block_changes_old<RefineCritBlock>(
-            refine_list, derefine_list, dxfact, cfg->crit_mass);
+            refine_list.buffers, derefine_list.buffers, dxfact, cfg->crit_mass);
 
         //////// apply refine ////////
         // Note that this only add new blocks at the end of the patchdata
-        bool change_refine = internal_refine_grid_old<RefineCellAccessor>(std::move(refine_list));
+        bool change_refine
+            = internal_refine_grid_old<RefineCellAccessor>(std::move(refine_list.buffers));
 
         //////// apply derefine ////////
         // Note that this will perform the merge then remove the old blocks
@@ -659,7 +660,7 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
         // derefine_list since no permutations were applied in internal_refine_grid and no cells can
         // be both refined and derefined in the same pass
         bool change_derefine
-            = internal_derefine_grid_old<RefineCellAccessor>(std::move(derefine_list));
+            = internal_derefine_grid_old<RefineCellAccessor>(std::move(derefine_list.buffers));
 
         rank_has_block_order_changed
             = rank_has_block_order_changed || (change_refine || change_derefine);
@@ -2734,8 +2735,8 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
     using AMRmode_ShearBased          = typename AMRMode<Tvec, TgridVec>::ShearBased;
 
     // get refine and derefine list
-    shambase::DistributedData<sham::DeviceBuffer<u32>> refine_list;
-    shambase::DistributedData<sham::DeviceBuffer<u32>> derefine_list;
+    shamrock::solvergraph::DistributedBuffers<u32> refine_list("refine_list", "refine_list");
+    shamrock::solvergraph::DistributedBuffers<u32> derefine_list("derefine_list", "derefine_list");
 
     if (AMRmode_None *cfg = std::get_if<AMRmode_None>(&solver_config.amr_mode.config)) {
         // no refinment here turn around there is nothing to see
@@ -2745,7 +2746,7 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
 
             Tscal dxfact(solver_config.grid_coord_to_pos_fact);
             gen_refine_block_changes_new<RefineCritBlock>(
-                refine_list, derefine_list, dxfact, cfg->crit_mass);
+                refine_list.buffers, derefine_list.buffers, dxfact, cfg->crit_mass);
         }
 
         else if (
@@ -2753,7 +2754,7 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
             = std::get_if<AMRmode_PseudoGradientBased>(&solver_config.amr_mode.config)) {
 
             gen_refine_block_changes_new<RefineCritPseudoGradientAccessor>(
-                refine_list, derefine_list, cfg->error_min, cfg->error_max);
+                refine_list.buffers, derefine_list.buffers, cfg->error_min, cfg->error_max);
         }
 
         else if (
@@ -2763,7 +2764,7 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
             Tscal gamma(solver_config.get_eos_gamma());
 
             gen_refine_block_changes_new<RefineCritShearAccessor>(
-                refine_list, derefine_list, cfg->threshold, gamma, dxfact);
+                refine_list.buffers, derefine_list.buffers, cfg->threshold, gamma, dxfact);
         }
 
         else if (
@@ -2785,8 +2786,8 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
             shammath::FluidStateAdiabatic<Tvec> adiabatic{.m_gamma = solver_config.get_eos_gamma()};
 
             gen_refine_block_changes_new<RefineCritJeansLengthAccessor>(
-                refine_list,
-                derefine_list,
+                refine_list.buffers,
+                derefine_list.buffers,
                 dxfact,
                 Tscal(cfg->N_J),
                 G,
@@ -2800,16 +2801,16 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
         }
 
         ///// enforce 2:1 for refinement ///////
-        enforce_two_to_one_refinement_new(refine_list);
+        enforce_two_to_one_refinement_new(refine_list.buffers);
         ///// check geometriy validity
-        check_geometrical_validity(refine_list, derefine_list);
+        check_geometrical_validity(refine_list.buffers, derefine_list.buffers);
         /////// enforce 2:1 for derefinement //////
-        enforce_two_to_one_derefinement_new(derefine_list, refine_list);
+        enforce_two_to_one_derefinement_new(derefine_list.buffers, refine_list.buffers);
         //////// apply refine ////////
         // Note that this only add new blocks at the end of the patchdata
         const AMRInterpMode amr_ref_interp_mode = solver_config.amr_interp_mode;
         bool change_refine                      = internal_refine_grid_new<RefineCellAccessor>(
-            std::move(refine_list), amr_ref_interp_mode);
+            std::move(refine_list.buffers), amr_ref_interp_mode);
 
         //////// apply derefine ////////
         // Note that this will perform the merge then remove the old blocks
@@ -2817,7 +2818,7 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
         // derefine_list since no permutations were applied in internal_refine_grid_new and no cells
         // can be both refined and derefined in the same pass
         bool change_derefine = internal_derefine_grid_new<RefineCellAccessor>(
-            std::move(derefine_list), amr_ref_interp_mode);
+            std::move(derefine_list.buffers), amr_ref_interp_mode);
 
         return change_refine || change_derefine;
     }

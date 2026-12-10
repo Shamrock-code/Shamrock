@@ -362,6 +362,7 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
     const u32 ivxyz     = pdl.get_field_idx<Tvec>("vxyz");
     const u32 iaxyz_ext = pdl.get_field_idx<Tvec>("axyz_ext");
 
+    std::shared_ptr<shamrock::solvergraph::INode> add_axyz_ext_seq;
     {
         // temporary solvergraph migration of axyz += axyz_ext
 
@@ -406,13 +407,13 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
         shamrock::solvergraph::NodeXPY<Tvec> add_axyz_ext{1};
         add_axyz_ext.set_edges(sizes, field_axyz_ext, field_axyz);
 
-        shamrock::solvergraph::OperationSequence seq(
+        add_axyz_ext_seq = std::make_shared<shamrock::solvergraph::OperationSequence>(
             "Add axyz_ext to axyz",
-            {shambase::to_shared(std::move(set_field_axyz)),
-             shambase::to_shared(std::move(set_field_axyz_ext)),
-             shambase::to_shared(std::move(set_sizes)),
-             shambase::to_shared(std::move(add_axyz_ext))});
-        seq.evaluate();
+            std::vector<std::shared_ptr<shamrock::solvergraph::INode>>{
+                shambase::to_shared(std::move(set_field_axyz)),
+                shambase::to_shared(std::move(set_field_axyz_ext)),
+                shambase::to_shared(std::move(set_sizes)),
+                shambase::to_shared(std::move(add_axyz_ext))});
     }
 
     using SolverConfigExtForce = typename Config::ExtForceConfig;
@@ -658,7 +659,15 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
     shambase::get_check_ref(if_has_ext_forces)
         .set_edges(solver_graph.get_edge_ptr<IDataEdge<bool>>("has_ext_forces"));
 
-    OperationSequence seq("External forces", {set_has_ext_forces, if_has_ext_forces});
+    OperationSequence seq(
+        "External forces",
+        {
+            // axyz <- axyz + axyz_ext, must come before the velocity dependent forces which are
+            // added directly to axyz
+            add_axyz_ext_seq,
+            set_has_ext_forces,
+            if_has_ext_forces,
+        });
     seq.evaluate();
 }
 

@@ -22,6 +22,45 @@
 #include "shammodels/sph/SolverConfig.hpp"
 #include "shammodels/sph/modules/SolverStorage.hpp"
 #include "shamrock/scheduler/ShamrockCtx.hpp"
+#include "shamsolvergraph/SolverGraph.hpp"
+#include "shamsolvergraph/edge/IDataEdge.hpp"
+#include "shamsolvergraph/node/INode.hpp"
+#include "shamsolvergraph/node/NodeSetEdge.hpp"
+#include <functional>
+#include <memory>
+#include <string>
+
+namespace shammodels::sph {
+
+    /**
+     * @brief Register in `solver_graph` an `IDataEdge<T>` named `name` and a node `"set_" + name`
+     * setting it to the value returned by `getter`
+     *
+     * @return the registered `"set_" + name` node
+     */
+    template<class T>
+    std::shared_ptr<shamrock::solvergraph::INode> register_constant_set(
+        shamrock::solvergraph::SolverGraph &solver_graph,
+        std::string name,
+        std::function<T()> getter) {
+        solver_graph.register_edge(name, shamrock::solvergraph::IDataEdge<T>("", ""));
+
+        solver_graph.register_node(
+            "set_" + name,
+            shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::IDataEdge<T>>(
+                [getter](shamrock::solvergraph::IDataEdge<T> &edge) {
+                    edge.data = getter();
+                }));
+
+        solver_graph
+            .get_node_ref<shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::IDataEdge<T>>>(
+                "set_" + name)
+            .set_edges(solver_graph.get_edge_ptr_base(name));
+
+        return solver_graph.get_node_ptr_base("set_" + name);
+    }
+
+} // namespace shammodels::sph
 
 namespace shammodels::sph::modules {
 
@@ -41,19 +80,6 @@ namespace shammodels::sph::modules {
 
         ExternalForces(ShamrockCtx &context, Config &solver_config, Storage &storage)
             : context(context), solver_config(solver_config), storage(storage) {}
-
-        /**
-         * @brief is ran once per timestep, it computes the forces that are independant of velocity
-         *
-         */
-        void compute_ext_forces_indep_v();
-
-        /**
-         * @brief add external forces to the particle acceleration, note that forces dependant on
-         * velocity shlould be added here
-         *
-         */
-        void add_ext_forces();
 
         private:
         using SolverConfigExtForce     = typename Config::ExtForceConfig;

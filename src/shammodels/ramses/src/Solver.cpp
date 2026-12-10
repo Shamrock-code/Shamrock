@@ -25,7 +25,6 @@
 #include "shammodels/ramses/Solver.hpp"
 #include "shammodels/ramses/SolverConfig.hpp"
 #include "shammodels/ramses/modules/AMRGridRefinementHandler.hpp"
-#include "shammodels/ramses/modules/AMRSortBlocks.hpp"
 #include "shammodels/ramses/modules/AddExtForceConstantGravity.hpp"
 #include "shammodels/ramses/modules/AddExtForceField.hpp"
 #include "shammodels/ramses/modules/AddExtForcePointMassGravity.hpp"
@@ -67,6 +66,7 @@
 #include "shammodels/ramses/modules/SumFluxDust.hpp"
 #include "shammodels/ramses/modules/SumFluxHydro.hpp"
 #include "shammodels/ramses/modules/TransformGhostLayer.hpp"
+#include "shammodels/ramses/modules/reorder_amr_blocks_sequence.hpp"
 #include "shammodels/ramses/solvegraph/OrientedAMRGraphEdge.hpp"
 #include "shamrock/io/LegacyVtkWriter.hpp"
 #include "shamrock/solvergraph/CopyPatchDataField.hpp"
@@ -2239,6 +2239,13 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
     shamrock::solvergraph::OperationSequence seq("Solver", std::move(solver_sequence));
     storage.solver_sequence = std::make_shared<decltype(seq)>(std::move(seq));
 
+    ////////////////////////////////////////////////////////////////////////////////
+    /// AMR blocks reordering
+    ////////////////////////////////////////////////////////////////////////////////
+
+    storage.reorder_amr_blocks_sequence
+        = modules::create_reorder_amr_blocks_sequence<TgridVec>(graph, context);
+
     if (false) {
         logger::raw_ln(" -- tex:\n" + shambase::get_check_ref(storage.solver_sequence).get_tex());
         logger::raw_ln(
@@ -2391,8 +2398,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
 
         if (rank_has_block_order_changed) {
             // Ensure that the blocks are sorted after refinement
-            modules::AMRSortBlocks block_sorter(context, solver_config, storage);
-            block_sorter.reorder_amr_blocks();
+            shambase::get_check_ref(storage.reorder_amr_blocks_sequence).evaluate();
         }
     }
 

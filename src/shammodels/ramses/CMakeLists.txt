@@ -31,7 +31,6 @@ set(Sources
     src/modules/AMRGridRefinementHandler.cpp
     src/modules/AnalysisSodTube.cpp
     src/modules/AMRSetup.cpp
-    src/modules/AMRSortBlocks.cpp
     src/modules/ReorderAMRBlocks.cpp
     src/modules/ComputeCFL.cpp
     src/modules/ConsToPrimGasAdiabatic.cpp

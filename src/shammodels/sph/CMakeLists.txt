@@ -34,7 +34,6 @@ set(Sources
     src/modules/SinkParticlesAccreteQuantities.cpp
     src/modules/SinkParticlesEvictAccretedParticles.cpp
     src/modules/ConservativeCheck.cpp
-    src/modules/ExternalForces.cpp
     src/modules/ComputeEos.cpp
     src/modules/UpdateDerivs.cpp
     src/modules/ComputeLoadBalanceValue.cpp

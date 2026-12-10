@@ -33,6 +33,7 @@
 #include "shamsolvergraph/edge/IDataEdge.hpp"
 #include "shamsolvergraph/node/INode.hpp"
 #include "shamsolvergraph/node/NodeSetEdge.hpp"
+#include "shamsolvergraph/node/OperationIf.hpp"
 #include "shamsolvergraph/node/OperationSequence.hpp"
 
 namespace shambase {
@@ -57,6 +58,7 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::compute_ext_forc
 
     const u32 iaxyz_ext = pdl.get_field_idx<Tvec>("axyz_ext");
 
+    std::shared_ptr<shamrock::solvergraph::INode> reset_axyz_ext_seq;
     {
         // temporary solvergraph migration of the axyz_ext reset
 
@@ -89,21 +91,22 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::compute_ext_forc
         shamrock::solvergraph::SetFieldValue<Tvec> reset_axyz_ext{1};
         reset_axyz_ext.set_edges(sizes, field_axyz_ext);
 
-        shamrock::solvergraph::OperationSequence seq(
+        reset_axyz_ext_seq = std::make_shared<shamrock::solvergraph::OperationSequence>(
             "Reset axyz_ext",
-            {shambase::to_shared(std::move(set_field_axyz_ext)),
-             shambase::to_shared(std::move(set_sizes)),
-             shambase::to_shared(std::move(reset_axyz_ext))});
-        seq.evaluate();
+            std::vector<std::shared_ptr<shamrock::solvergraph::INode>>{
+                shambase::to_shared(std::move(set_field_axyz_ext)),
+                shambase::to_shared(std::move(set_sizes)),
+                shambase::to_shared(std::move(reset_axyz_ext))});
     }
 
-    // add the sink <-> SPH particles gravitational interaction, skipped when there are no sinks
-    // (see Solver::init_sink_sph_forces_graph)
-    storage.solver_graph.get_node_ref_base("sink sph forces").evaluate();
+    auto has_ext_forces = shamrock::solvergraph::IDataEdge<bool>::make_shared(
+        "has_ext_forces", "\\rm has\\_ext\\_forces");
 
-    if (solver_config.ext_force_config.ext_forces.empty()) {
-        return;
-    }
+    shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::IDataEdge<bool>> set_has_ext_forces(
+        [&](shamrock::solvergraph::IDataEdge<bool> &has_ext_forces) {
+            has_ext_forces.data = !solver_config.ext_force_config.ext_forces.empty();
+        });
+    set_has_ext_forces.set_edges(has_ext_forces);
 
     auto field_xyz = shamrock::solvergraph::FieldRefs<Tvec>::make_shared("", "");
 
@@ -117,7 +120,6 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::compute_ext_forc
             field_xyz_edge.set_refs(field_xyz_refs);
         });
     set_field_xyz.set_edges(field_xyz);
-    set_field_xyz.evaluate();
 
     auto field_axyz_ext = shamrock::solvergraph::FieldRefs<Tvec>::make_shared("", "");
 
@@ -131,7 +133,6 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::compute_ext_forc
             field_axyz_ext_edge.set_refs(field_axyz_ext_refs);
         });
     set_field_axyz_ext.set_edges(field_axyz_ext);
-    set_field_axyz_ext.evaluate();
 
     auto sizes = shamrock::solvergraph::Indexes<u32>::make_shared("", "");
 
@@ -143,7 +144,6 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::compute_ext_forc
             });
         });
     set_sizes.set_edges(sizes);
-    set_sizes.evaluate();
 
     auto constant_G = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("", "");
     auto constant_c = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("", "");
@@ -162,6 +162,9 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::compute_ext_forc
     set_constant_c.set_edges(constant_c);
 
     std::vector<std::shared_ptr<shamrock::solvergraph::INode>> add_ext_forces_seq{};
+    add_ext_forces_seq.push_back(shambase::to_shared(std::move(set_field_xyz)));
+    add_ext_forces_seq.push_back(shambase::to_shared(std::move(set_field_axyz_ext)));
+    add_ext_forces_seq.push_back(shambase::to_shared(std::move(set_sizes)));
     add_ext_forces_seq.push_back(shambase::to_shared(std::move(set_constant_G)));
     add_ext_forces_seq.push_back(shambase::to_shared(std::move(set_constant_c)));
 
@@ -335,11 +338,22 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::compute_ext_forc
         }
     }
 
-    if (add_ext_forces_seq.size() > 0) {
-        shamrock::solvergraph::OperationSequence seq(
-            "Add external forces", std::move(add_ext_forces_seq));
-        seq.evaluate();
-    }
+    // skipped when there are no external forces
+    shamrock::solvergraph::OperationIf if_has_ext_forces(
+        "if_has_ext_forces",
+        std::make_shared<shamrock::solvergraph::OperationSequence>(
+            "Add external forces", std::move(add_ext_forces_seq)));
+    if_has_ext_forces.set_edges(has_ext_forces);
+
+    shamrock::solvergraph::OperationSequence seq(
+        "Compute external forces",
+        {reset_axyz_ext_seq,
+         // add the sink <-> SPH particles gravitational interaction, skipped when there are no
+         // sinks (see Solver::init_sink_sph_forces_graph)
+         storage.solver_graph.get_node_ptr_base("sink sph forces"),
+         shambase::to_shared(std::move(set_has_ext_forces)),
+         shambase::to_shared(std::move(if_has_ext_forces))});
+    seq.evaluate();
 }
 
 template<class T>

@@ -358,6 +358,23 @@ namespace shammodels::sph {
          */
         void init_sink_sph_forces_graph();
 
+        /**
+         * @brief Registers the "compute_ext_forces_indep_v" sequence in the solver graph
+         *
+         * Resets axyz_ext, adds the sink <-> SPH particles interaction ("sink sph forces") and
+         * the external forces independent of the velocity. Called from init_solver_graph after
+         * init_sink_sph_forces_graph.
+         */
+        void init_ext_forces_indep_v_graph();
+
+        /**
+         * @brief Registers the "external_forces" sequence in the solver graph
+         *
+         * Adds axyz_ext to axyz, then the velocity dependent external forces. Called from
+         * init_solver_graph.
+         */
+        void init_add_ext_forces_graph();
+
         /// @brief Writes VTK dump file for visualization
         void vtk_do_dump(std::string filename, bool add_patch_world_id);
 

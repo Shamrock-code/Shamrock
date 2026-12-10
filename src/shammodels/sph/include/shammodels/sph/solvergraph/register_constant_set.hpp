@@ -10,18 +10,12 @@
 #pragma once
 
 /**
- * @file ExternalForces.hpp
+ * @file register_constant_set.hpp
  * @author Timothée David--Cléris (tim.shamrock@proton.me)
- * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
- * @brief
+ * @brief Helper registering an edge holding a value and the node setting it in a solver graph
  *
  */
 
-#include "shambackends/typeAliasVec.hpp"
-#include "shambackends/vec.hpp"
-#include "shammodels/sph/SolverConfig.hpp"
-#include "shammodels/sph/modules/SolverStorage.hpp"
-#include "shamrock/scheduler/ShamrockCtx.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
 #include "shamsolvergraph/node/INode.hpp"
@@ -61,36 +55,3 @@ namespace shammodels::sph {
     }
 
 } // namespace shammodels::sph
-
-namespace shammodels::sph::modules {
-
-    template<class Tvec, template<class> class SPHKernel>
-    class ExternalForces {
-        public:
-        using Tscal              = shambase::VecComponent<Tvec>;
-        static constexpr u32 dim = shambase::VectorProperties<Tvec>::dimension;
-        using Kernel             = SPHKernel<Tscal>;
-
-        using Config  = SolverConfig<Tvec, SPHKernel>;
-        using Storage = SolverStorage<Tvec, u32>;
-
-        ShamrockCtx &context;
-        Config &solver_config;
-        Storage &storage;
-
-        ExternalForces(ShamrockCtx &context, Config &solver_config, Storage &storage)
-            : context(context), solver_config(solver_config), storage(storage) {}
-
-        private:
-        using SolverConfigExtForce     = typename Config::ExtForceConfig;
-        using EF_PointMass             = typename SolverConfigExtForce::PointMass;
-        using EF_PN_PW                 = typename SolverConfigExtForce::PN_PW;
-        using EF_LenseThirring         = typename SolverConfigExtForce::LenseThirring;
-        using EF_ShearingBoxForce      = typename SolverConfigExtForce::ShearingBoxForce;
-        using EF_VerticalDiscPotential = typename SolverConfigExtForce::VerticalDiscPotential;
-        using EF_VelocityDissipation   = typename SolverConfigExtForce::VelocityDissipation;
-
-        inline PatchScheduler &scheduler() { return shambase::get_check_ref(context.sched); }
-    };
-
-} // namespace shammodels::sph::modules

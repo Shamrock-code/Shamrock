@@ -24,6 +24,10 @@
 #include "shammodels/common/timestep_report.hpp"
 #include "shammodels/ramses/Solver.hpp"
 #include "shammodels/ramses/SolverConfig.hpp"
+#include "shammodels/ramses/modules/AMRCriterion_JeansLength.hpp"
+#include "shammodels/ramses/modules/AMRCriterion_Mass.hpp"
+#include "shammodels/ramses/modules/AMRCriterion_PseudoGradient.hpp"
+#include "shammodels/ramses/modules/AMRCriterion_Shear.hpp"
 #include "shammodels/ramses/modules/AMRGridRefinementHandler.hpp"
 #include "shammodels/ramses/modules/AddExtForceConstantGravity.hpp"
 #include "shammodels/ramses/modules/AddExtForceField.hpp"
@@ -71,6 +75,7 @@
 #include "shamrock/io/LegacyVtkWriter.hpp"
 #include "shamrock/solvergraph/CopyPatchDataField.hpp"
 #include "shamrock/solvergraph/CopyPatchDataLayerFields.hpp"
+#include "shamrock/solvergraph/DistributedBuffers.hpp"
 #include "shamrock/solvergraph/ExchangeGhostLayer.hpp"
 #include "shamrock/solvergraph/ExtractCounts.hpp"
 #include "shamrock/solvergraph/Field.hpp"
@@ -2370,6 +2375,134 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
 
     // TODO: check if we can drop that
     if (dt_input > 0) {
+        // get refine and derefine list
+        auto refine_list = std::make_shared<shamrock::solvergraph::DistributedBuffers<u32>>(
+            "refine_list", "refine_list");
+        auto derefine_list = std::make_shared<shamrock::solvergraph::DistributedBuffers<u32>>(
+            "derefine_list", "derefine_list");
+
+        // refs to the fields of the patch data without ghosts, which hold the state after the
+        // time step
+        shamrock::patch::PatchDataLayerLayout &pdl = scheduler().pdl_old();
+
+        auto refs_block_min = shamrock::solvergraph::FieldRefs<TgridVec>::make_shared(
+            "block_min_source", "\\mathbf{r}_{\\rm block, min}");
+        auto refs_block_max = shamrock::solvergraph::FieldRefs<TgridVec>::make_shared(
+            "block_max_source", "\\mathbf{r}_{\\rm block, max}");
+
+        shamrock::solvergraph::GetFieldRefFromLayer<TgridVec> attach_block_min(0);
+        attach_block_min.set_edges(storage.source_patches, refs_block_min);
+        attach_block_min.evaluate();
+
+        shamrock::solvergraph::GetFieldRefFromLayer<TgridVec> attach_block_max(1);
+        attach_block_max.set_edges(storage.source_patches, refs_block_max);
+        attach_block_max.evaluate();
+
+        auto refs_rho = shamrock::solvergraph::FieldRefs<Tscal>::make_shared("rho_source", "\\rho");
+
+        shamrock::solvergraph::GetFieldRefFromLayer<Tscal> attach_rho(pdl, "rho");
+        attach_rho.set_edges(storage.source_patches, refs_rho);
+        attach_rho.evaluate();
+
+        using AMRmode_DensityBased        = typename AMRMode<Tvec, TgridVec>::DensityBased;
+        using AMRmode_PseudoGradientBased = typename AMRMode<Tvec, TgridVec>::PseudoGradientBased;
+        using AMRmode_ShearBased          = typename AMRMode<Tvec, TgridVec>::ShearBased;
+        using AMRmode_JeansLengthBased    = typename AMRMode<Tvec, TgridVec>::JeansLengthBased;
+        if (AMRmode_DensityBased *cfg
+            = std::get_if<AMRmode_DensityBased>(&solver_config.amr_mode.config)) {
+
+            modules::AMRCriterion_Mass<Tvec, TgridVec> node_crit_mass(
+                solver_config.grid_coord_to_pos_fact, cfg->crit_mass);
+            node_crit_mass.set_edges(
+                storage.block_counts,
+                refs_block_min,
+                refs_block_max,
+                refs_rho,
+                refine_list,
+                derefine_list);
+            node_crit_mass.evaluate();
+        } else if (
+            AMRmode_PseudoGradientBased *cfg
+            = std::get_if<AMRmode_PseudoGradientBased>(&solver_config.amr_mode.config)) {
+
+            modules::AMRCriterion_PseudoGradient<Tvec, TgridVec> node_crit_pseudo_grad(
+                cfg->error_min, cfg->error_max);
+            node_crit_pseudo_grad.set_edges(
+                storage.block_counts,
+                storage.cell_graph_edge,
+                refs_block_min,
+                refs_block_max,
+                storage.press,
+                refine_list,
+                derefine_list);
+            node_crit_pseudo_grad.evaluate();
+        } else if (
+            AMRmode_ShearBased *cfg
+            = std::get_if<AMRmode_ShearBased>(&solver_config.amr_mode.config)) {
+
+            modules::AMRCriterion_Shear<Tvec, TgridVec> node_crit_shear(
+                cfg->threshold,
+                solver_config.get_eos_gamma(),
+                solver_config.grid_coord_to_pos_fact);
+            node_crit_shear.set_edges(
+                storage.block_counts,
+                storage.cell_graph_edge,
+                refs_block_min,
+                refs_block_max,
+                storage.rho_primitive,
+                storage.press,
+                storage.vel,
+                refine_list,
+                derefine_list);
+            node_crit_shear.evaluate();
+        } else if (
+            AMRmode_JeansLengthBased *cfg
+            = std::get_if<AMRmode_JeansLengthBased>(&solver_config.amr_mode.config)) {
+
+            using CoolingInstantBarotropic = typename CoolingConfig<Tvec>::InstantBarotropic;
+            const auto *baro_cfg
+                = std::get_if<CoolingInstantBarotropic>(&solver_config.cooling_config.config);
+
+            // the barotrope is unused (only to fill the node) without the InstantBarotropic
+            // cooling
+            bool use_barotrope = baro_cfg != nullptr;
+            shammath::FluidStateBarotropic<Tvec> barotrope
+                = (use_barotrope) ? baro_cfg->get_barotrope()
+                                  : shammath::FluidStateBarotropic<Tvec>(1, 1, 5. / 3.);
+            shammath::FluidStateAdiabatic<Tvec> adiabatic{.m_gamma = solver_config.get_eos_gamma()};
+
+            auto refs_rhovel = shamrock::solvergraph::FieldRefs<Tvec>::make_shared(
+                "rhovel_source", "(\\rho \\mathbf{v})");
+            auto refs_rhoetot = shamrock::solvergraph::FieldRefs<Tscal>::make_shared(
+                "rhoetot_source", "(\\rho E)");
+
+            shamrock::solvergraph::GetFieldRefFromLayer<Tvec> attach_rhovel(pdl, "rhovel");
+            attach_rhovel.set_edges(storage.source_patches, refs_rhovel);
+            attach_rhovel.evaluate();
+
+            shamrock::solvergraph::GetFieldRefFromLayer<Tscal> attach_rhoetot(pdl, "rhoetot");
+            attach_rhoetot.set_edges(storage.source_patches, refs_rhoetot);
+            attach_rhoetot.evaluate();
+
+            modules::AMRCriterion_JeansLength<Tvec, TgridVec> node_crit_jeans(
+                solver_config.grid_coord_to_pos_fact,
+                Tscal(cfg->N_J),
+                solver_config.get_constant_G(),
+                use_barotrope,
+                barotrope,
+                adiabatic);
+            node_crit_jeans.set_edges(
+                storage.block_counts,
+                refs_block_min,
+                refs_block_max,
+                refs_rho,
+                refs_rhovel,
+                refs_rhoetot,
+                refine_list,
+                derefine_list);
+            node_crit_jeans.evaluate();
+        }
+
         modules::AMRGridRefinementHandler refinement(context, solver_config, storage);
 
         // This was not MPI synchronized as it is a local op in each patch
@@ -2377,7 +2510,8 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
         bool rank_has_block_order_changed = false;
 
         if (solver_config.amr_mode.old_amr) {
-            rank_has_block_order_changed = refinement.update_refinement_old();
+            rank_has_block_order_changed
+                = refinement.update_refinement_old(*refine_list, *derefine_list);
         } else {
             using AMRmode_None = typename AMRMode<Tvec, TgridVec>::None;
             if (std::get_if<AMRmode_None>(&solver_config.amr_mode.config) == nullptr) {
@@ -2393,7 +2527,8 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
             }
 
             // Then refinement pass
-            rank_has_block_order_changed = refinement.update_refinement_new();
+            rank_has_block_order_changed
+                = refinement.update_refinement_new(*refine_list, *derefine_list);
         }
 
         if (rank_has_block_order_changed) {

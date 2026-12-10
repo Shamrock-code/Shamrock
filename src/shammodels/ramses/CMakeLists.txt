@@ -29,6 +29,10 @@ set(Sources
     src/modules/ApplyExtForceDustTrapezoidal.cpp
     src/modules/BarotropicEnergyReset.cpp
     src/modules/AMRGridRefinementHandler.cpp
+    src/modules/AMRCriterion_JeansLength.cpp
+    src/modules/AMRCriterion_Mass.cpp
+    src/modules/AMRCriterion_PseudoGradient.cpp
+    src/modules/AMRCriterion_Shear.cpp
     src/modules/AnalysisSodTube.cpp
     src/modules/AMRSetup.cpp
     src/modules/ReorderAMRBlocks.cpp

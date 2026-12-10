@@ -156,6 +156,9 @@ namespace shammodels::basegodunov {
         /// Sequence sorting the AMR blocks of every patch along the Morton curve
         std::shared_ptr<shamrock::solvergraph::INode> reorder_amr_blocks_sequence;
 
+        /// Sequence computing the refine and derefine flags of the blocks for the AMR mode
+        std::shared_ptr<shamrock::solvergraph::INode> amr_criterion_sequence;
+
         std::shared_ptr<shamrock::solvergraph::OperationSequence> node_cons_to_prim;
         std::shared_ptr<modules::NodeBuildTrees<Tmorton, TgridVec>> build_trees;
 

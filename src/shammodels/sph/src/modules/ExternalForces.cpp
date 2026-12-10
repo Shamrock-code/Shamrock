@@ -362,60 +362,6 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
     const u32 ivxyz     = pdl.get_field_idx<Tvec>("vxyz");
     const u32 iaxyz_ext = pdl.get_field_idx<Tvec>("axyz_ext");
 
-    std::shared_ptr<shamrock::solvergraph::INode> add_axyz_ext_seq;
-    {
-        // temporary solvergraph migration of axyz += axyz_ext
-
-        auto field_axyz
-            = shamrock::solvergraph::FieldRefs<Tvec>::make_shared("axyz", "\\mathbf{a}");
-        auto field_axyz_ext = shamrock::solvergraph::FieldRefs<Tvec>::make_shared(
-            "axyz_ext", "\\mathbf{a}_{\\rm ext}");
-        auto sizes = shamrock::solvergraph::Indexes<u32>::make_shared("", "");
-
-        shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::FieldRefs<Tvec>> set_field_axyz(
-            [&](shamrock::solvergraph::FieldRefs<Tvec> &field_axyz_edge) {
-                shamrock::solvergraph::DDPatchDataFieldRef<Tvec> field_axyz_refs = {};
-                scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
-                    auto &field = pdat.get_field<Tvec>(iaxyz);
-                    field_axyz_refs.add_obj(p.id_patch, std::ref(field));
-                });
-                field_axyz_edge.set_refs(field_axyz_refs);
-            });
-        set_field_axyz.set_edges(field_axyz);
-
-        shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::FieldRefs<Tvec>>
-            set_field_axyz_ext([&](shamrock::solvergraph::FieldRefs<Tvec> &field_axyz_ext_edge) {
-                shamrock::solvergraph::DDPatchDataFieldRef<Tvec> field_axyz_ext_refs = {};
-                scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
-                    auto &field = pdat.get_field<Tvec>(iaxyz_ext);
-                    field_axyz_ext_refs.add_obj(p.id_patch, std::ref(field));
-                });
-                field_axyz_ext_edge.set_refs(field_axyz_ext_refs);
-            });
-        set_field_axyz_ext.set_edges(field_axyz_ext);
-
-        shamrock::solvergraph::NodeSetEdge<shamrock::solvergraph::Indexes<u32>> set_sizes(
-            [&](shamrock::solvergraph::Indexes<u32> &sizes) {
-                sizes.indexes = {};
-                scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
-                    sizes.indexes.add_obj(p.id_patch, pdat.get_obj_cnt());
-                });
-            });
-        set_sizes.set_edges(sizes);
-
-        // axyz <- axyz + axyz_ext
-        shamrock::solvergraph::NodeXPY<Tvec> add_axyz_ext{1};
-        add_axyz_ext.set_edges(sizes, field_axyz_ext, field_axyz);
-
-        add_axyz_ext_seq = std::make_shared<shamrock::solvergraph::OperationSequence>(
-            "Add axyz_ext to axyz",
-            std::vector<std::shared_ptr<shamrock::solvergraph::INode>>{
-                shambase::to_shared(std::move(set_field_axyz)),
-                shambase::to_shared(std::move(set_field_axyz_ext)),
-                shambase::to_shared(std::move(set_sizes)),
-                shambase::to_shared(std::move(add_axyz_ext))});
-    }
-
     using SolverConfigExtForce = typename Config::ExtForceConfig;
     using EF_PointMass         = typename SolverConfigExtForce::PointMass;
     using EF_PN_PW             = typename SolverConfigExtForce::PN_PW;
@@ -423,51 +369,6 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
 
     using namespace shamrock::solvergraph;
     SolverGraph solver_graph{};
-
-    auto set_has_ext_forces = register_constant_set<bool>(solver_graph, "has_ext_forces", [&]() {
-        return !solver_config.ext_force_config.ext_forces.empty();
-    });
-
-    auto set_constant_G = register_constant_set<Tscal>(solver_graph, "constant_G", [&]() {
-        return solver_config.get_constant_G();
-    });
-    auto set_constant_c = register_constant_set<Tscal>(solver_graph, "constant_c", [&]() {
-        return solver_config.get_constant_c();
-    });
-
-    bool is_G_needed = false;
-    bool is_c_needed = false;
-
-    for (auto var_force : solver_config.ext_force_config.ext_forces) {
-        if (EF_PointMass *ext_force = std::get_if<EF_PointMass>(&var_force.val)) {
-
-        } else if (EF_PN_PW *ext_force = std::get_if<EF_PN_PW>(&var_force.val)) {
-            is_G_needed = true;
-            is_c_needed = true;
-        } else if (EF_LenseThirring *ext_force = std::get_if<EF_LenseThirring>(&var_force.val)) {
-            is_G_needed = true;
-            is_c_needed = true;
-        } else if (
-            EF_ShearingBoxForce *ext_force = std::get_if<EF_ShearingBoxForce>(&var_force.val)) {
-        } else if (
-            EF_VerticalDiscPotential *ext_force
-            = std::get_if<EF_VerticalDiscPotential>(&var_force.val)) {
-        } else if (
-            EF_VelocityDissipation *ext_force
-            = std::get_if<EF_VelocityDissipation>(&var_force.val)) {
-        } else {
-            shambase::throw_unimplemented("this force is not handled, yet ...");
-        }
-    }
-
-    std::vector<std::shared_ptr<shamrock::solvergraph::INode>> add_ext_forces_seq{};
-
-    if (is_G_needed) {
-        add_ext_forces_seq.push_back(set_constant_G);
-    }
-    if (is_c_needed) {
-        add_ext_forces_seq.push_back(set_constant_c);
-    }
 
     auto field_xyz   = solver_graph.register_edge("field_xyz", FieldRefs<Tvec>("", ""));
     auto field_vxyz  = solver_graph.register_edge("field_vxyz", FieldRefs<Tvec>("", ""));
@@ -516,6 +417,81 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
         }));
     shambase::get_check_ref(set_field_sizes).set_edges(field_sizes);
 
+    auto field_axyz_ext = solver_graph.register_edge(
+        "field_axyz_ext", FieldRefs<Tvec>("axyz_ext", "\\mathbf{a}_{\\rm ext}"));
+
+    auto set_field_axyz_ext = solver_graph.register_node(
+        "set_field_axyz_ext",
+        NodeSetEdge<FieldRefs<Tvec>>([&](FieldRefs<Tvec> &field_axyz_ext_edge) {
+            DDPatchDataFieldRef<Tvec> field_axyz_ext_refs = {};
+            scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
+                auto &field = pdat.get_field<Tvec>(iaxyz_ext);
+                field_axyz_ext_refs.add_obj(p.id_patch, std::ref(field));
+            });
+            field_axyz_ext_edge.set_refs(field_axyz_ext_refs);
+        }));
+    shambase::get_check_ref(set_field_axyz_ext).set_edges(field_axyz_ext);
+
+    // axyz <- axyz + axyz_ext
+    auto add_axyz_ext = solver_graph.register_node("add_axyz_ext", NodeXPY<Tvec>{1});
+    shambase::get_check_ref(add_axyz_ext).set_edges(field_sizes, field_axyz_ext, field_axyz);
+
+    auto add_axyz_ext_seq = solver_graph.register_node(
+        "add_axyz_ext_seq",
+        OperationSequence(
+            "Add axyz_ext to axyz",
+            {
+                set_field_axyz,
+                set_field_axyz_ext,
+                set_field_sizes,
+                add_axyz_ext,
+            }));
+
+    auto set_has_ext_forces = register_constant_set<bool>(solver_graph, "has_ext_forces", [&]() {
+        return !solver_config.ext_force_config.ext_forces.empty();
+    });
+
+    auto set_constant_G = register_constant_set<Tscal>(solver_graph, "constant_G", [&]() {
+        return solver_config.get_constant_G();
+    });
+    auto set_constant_c = register_constant_set<Tscal>(solver_graph, "constant_c", [&]() {
+        return solver_config.get_constant_c();
+    });
+
+    bool is_G_needed = false;
+    bool is_c_needed = false;
+
+    for (auto var_force : solver_config.ext_force_config.ext_forces) {
+        if (EF_PointMass *ext_force = std::get_if<EF_PointMass>(&var_force.val)) {
+
+        } else if (EF_PN_PW *ext_force = std::get_if<EF_PN_PW>(&var_force.val)) {
+            is_G_needed = true;
+            is_c_needed = true;
+        } else if (EF_LenseThirring *ext_force = std::get_if<EF_LenseThirring>(&var_force.val)) {
+            is_G_needed = true;
+            is_c_needed = true;
+        } else if (
+            EF_ShearingBoxForce *ext_force = std::get_if<EF_ShearingBoxForce>(&var_force.val)) {
+        } else if (
+            EF_VerticalDiscPotential *ext_force
+            = std::get_if<EF_VerticalDiscPotential>(&var_force.val)) {
+        } else if (
+            EF_VelocityDissipation *ext_force
+            = std::get_if<EF_VelocityDissipation>(&var_force.val)) {
+        } else {
+            shambase::throw_unimplemented("this force is not handled, yet ...");
+        }
+    }
+
+    std::vector<std::shared_ptr<shamrock::solvergraph::INode>> add_ext_forces_seq{};
+
+    if (is_G_needed) {
+        add_ext_forces_seq.push_back(set_constant_G);
+    }
+    if (is_c_needed) {
+        add_ext_forces_seq.push_back(set_constant_c);
+    }
+
     add_ext_forces_seq.push_back(set_field_xyz);
     add_ext_forces_seq.push_back(set_field_vxyz);
     add_ext_forces_seq.push_back(set_field_axyz);
@@ -540,27 +516,30 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
             std::string prefix_dir_spin    = prefix + "dir_spin_";
             std::string prefix_lt          = prefix + "lt_";
 
-            auto set_cmass = register_constant_set<Tscal>(solver_graph, prefix_cmass, [&]() {
-                return ext_force->central_mass;
-            });
+            auto set_cmass = register_constant_set<Tscal>(
+                solver_graph, prefix_cmass, [cmass = ext_force->central_mass]() {
+                    return cmass;
+                });
 
-            auto set_central_pos
-                = register_constant_set<Tvec>(solver_graph, prefix_central_pos, [&]() {
-                      return ext_force->central_pos;
-                  });
+            auto set_central_pos = register_constant_set<Tvec>(
+                solver_graph, prefix_central_pos, [cpos = ext_force->central_pos]() {
+                    return cpos;
+                });
 
-            auto set_central_vel
-                = register_constant_set<Tvec>(solver_graph, prefix_central_vel, [&]() {
-                      return ext_force->central_vel;
-                  });
+            auto set_central_vel = register_constant_set<Tvec>(
+                solver_graph, prefix_central_vel, [cvel = ext_force->central_vel]() {
+                    return cvel;
+                });
 
-            auto set_a_spin = register_constant_set<Tscal>(solver_graph, prefix_a_spin, [&]() {
-                return ext_force->a_spin;
-            });
+            auto set_a_spin = register_constant_set<Tscal>(
+                solver_graph, prefix_a_spin, [a_spin = ext_force->a_spin]() {
+                    return a_spin;
+                });
 
-            auto set_dir_spin = register_constant_set<Tvec>(solver_graph, prefix_dir_spin, [&]() {
-                return ext_force->dir_spin;
-            });
+            auto set_dir_spin = register_constant_set<Tvec>(
+                solver_graph, prefix_dir_spin, [dir_spin = ext_force->dir_spin]() {
+                    return dir_spin;
+                });
 
             auto add_force_lense_thirring = solver_graph.register_node(
                 prefix_lt, shammodels::common::modules::AddForceLenseThirring<Tvec>());
@@ -593,12 +572,13 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
             std::string prefix_q            = prefix + "q_";
             std::string prefix_shearing_box = prefix + "shearing_box_";
 
-            auto set_Omega_0 = register_constant_set<Tscal>(solver_graph, prefix_Omega_0, [&]() {
-                return ext_force->Omega_0;
-            });
+            auto set_Omega_0 = register_constant_set<Tscal>(
+                solver_graph, prefix_Omega_0, [Omega_0 = ext_force->Omega_0]() {
+                    return Omega_0;
+                });
 
-            auto set_q = register_constant_set<Tscal>(solver_graph, prefix_q, [&]() {
-                return ext_force->q;
+            auto set_q = register_constant_set<Tscal>(solver_graph, prefix_q, [q = ext_force->q]() {
+                return q;
             });
 
             auto add_force_shearing_box_non_inertial = solver_graph.register_node(
@@ -659,16 +639,18 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
     shambase::get_check_ref(if_has_ext_forces)
         .set_edges(solver_graph.get_edge_ptr<IDataEdge<bool>>("has_ext_forces"));
 
-    OperationSequence seq(
-        "External forces",
-        {
-            // axyz <- axyz + axyz_ext, must come before the velocity dependent forces which are
-            // added directly to axyz
-            add_axyz_ext_seq,
-            set_has_ext_forces,
-            if_has_ext_forces,
-        });
-    seq.evaluate();
+    auto seq = solver_graph.register_node(
+        "external_forces",
+        OperationSequence(
+            "External forces",
+            {
+                // axyz <- axyz + axyz_ext, must come before the velocity dependent forces which are
+                // added directly to axyz
+                add_axyz_ext_seq,
+                set_has_ext_forces,
+                if_has_ext_forces,
+            }));
+    shambase::get_check_ref(seq).evaluate();
 }
 
 using namespace shammath;

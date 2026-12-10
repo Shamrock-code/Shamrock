@@ -415,10 +415,6 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
         seq.evaluate();
     }
 
-    if (solver_config.ext_force_config.ext_forces.empty()) {
-        return; // skip if no external forces
-    }
-
     using SolverConfigExtForce = typename Config::ExtForceConfig;
     using EF_PointMass         = typename SolverConfigExtForce::PointMass;
     using EF_PN_PW             = typename SolverConfigExtForce::PN_PW;
@@ -426,6 +422,10 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
 
     using namespace shamrock::solvergraph;
     SolverGraph solver_graph{};
+
+    auto set_has_ext_forces = register_constant_set<bool>(solver_graph, "has_ext_forces", [&]() {
+        return !solver_config.ext_force_config.ext_forces.empty();
+    });
 
     auto set_constant_G = register_constant_set<Tscal>(solver_graph, "constant_G", [&]() {
         return solver_config.get_constant_G();
@@ -649,10 +649,17 @@ void shammodels::sph::modules::ExternalForces<Tvec, SPHKernel>::add_ext_forces()
         }
     }
 
-    if (add_ext_forces_seq.size() > 0) {
-        OperationSequence seq("Add external forces", std::move(add_ext_forces_seq));
-        seq.evaluate();
-    }
+    // skipped when there are no external forces
+    auto add_ext_forces_body = solver_graph.register_node(
+        "add_ext_forces", OperationSequence("Add external forces", std::move(add_ext_forces_seq)));
+
+    auto if_has_ext_forces = solver_graph.register_node(
+        "if_has_ext_forces", OperationIf("if_has_ext_forces", add_ext_forces_body));
+    shambase::get_check_ref(if_has_ext_forces)
+        .set_edges(solver_graph.get_edge_ptr<IDataEdge<bool>>("has_ext_forces"));
+
+    OperationSequence seq("External forces", {set_has_ext_forces, if_has_ext_forces});
+    seq.evaluate();
 }
 
 using namespace shammath;

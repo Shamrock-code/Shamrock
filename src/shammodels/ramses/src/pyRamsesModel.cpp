@@ -25,6 +25,7 @@
 #include "shamcomm/logs.hpp"
 #include "shamcomm/worldInfo.hpp"
 #include "shammodels/common/shamrock_json_to_py_json.hpp"
+#include "shammodels/common/solver_citations.hpp"
 #include "shammodels/ramses/Model.hpp"
 #include "shammodels/ramses/Solver.hpp"
 #include "shammodels/ramses/modules/AnalysisSodTube.hpp"
@@ -666,6 +667,17 @@ namespace shammodels::basegodunov {
                     return shambase::get_check_ref(self.solver.storage.solver_sequence)
                         .get_dot_graph();
                 })
+            .def(
+                "get_bibliography",
+                [](T &self) {
+                    return shammodels::common::get_solver_citations(
+                        self.solver.storage.solver_graph,
+                        self.solver.storage.solver_sequence.get());
+                },
+                R"==(
+    Papers implemented by the nodes of the solver graph, starting with the Shamrock paper,
+    as a ``CitationUses``. ``print`` shows one line per citation key with the citing nodes.
+)==")
             .def(
                 "render_slice",
                 [](T &self, std::string name, std::string field_type, std::vector<Tvec> positions)

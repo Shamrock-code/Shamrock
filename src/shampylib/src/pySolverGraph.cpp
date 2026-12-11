@@ -21,6 +21,7 @@
 #include "shamcomm/logs.hpp"
 #include "shampylib/PatchDataToPy.hpp"
 #include "shamrock/solvergraph/Field.hpp"
+#include "shamsolvergraph/Citation.hpp"
 #include "shamsolvergraph/edge/IEdge.hpp"
 #include "shamsys/NodeInstance.hpp"
 #include <pybind11/complex.h>
@@ -135,6 +136,46 @@ ON_PYTHON_INIT {
     py::class_<IEdge>(root_module, "IEdge")
         .def("get_label", &IEdge::get_label)
         .def("get_tex_symbol", &IEdge::get_tex_symbol);
+
+    py::class_<CitationUses>(root_module, "CitationUses", R"==(
+    Papers cited by the nodes of a solver graph: citation key -> uses, where a use is the label
+    of the citing node and its note. ``print`` shows one line per key with its uses.
+)==")
+        .def("__str__", &CitationUses::to_string)
+        .def(
+            "__repr__",
+            [](const CitationUses &self) {
+                return self.to_string();
+            })
+        .def(
+            "__len__",
+            [](const CitationUses &self) {
+                return self.size();
+            })
+        .def(
+            "keys",
+            [](const CitationUses &self) {
+                std::vector<std::string> keys;
+                for (const auto &[key, uses] : self) {
+                    keys.push_back(key);
+                }
+                return keys;
+            },
+            "Citation keys, sorted")
+        .def(
+            "to_dict",
+            [](const CitationUses &self) {
+                py::dict ret;
+                for (const auto &[key, uses] : self) {
+                    py::list l;
+                    for (const auto &[label, note] : uses) {
+                        l.append(py::make_tuple(label, note));
+                    }
+                    ret[py::str(key)] = l;
+                }
+                return ret;
+            },
+            "dict: citation key -> list of (node label, note)");
 
     register_field<f64>(root_module, "Field_f64");
     register_field<f64_3>(root_module, "Field_f64_3");

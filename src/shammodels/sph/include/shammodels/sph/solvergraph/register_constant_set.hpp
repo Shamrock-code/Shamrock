@@ -54,4 +54,20 @@ namespace shammodels::sph {
         return solver_graph.get_node_ptr_base("set_" + name);
     }
 
+    /**
+     * @brief Same as register_constant_set, but if the `"set_" + name` node is already
+     * registered, return it instead of registering the constant again
+     * @return the `"set_" + name` node
+     */
+    template<class T>
+    std::shared_ptr<shamrock::solvergraph::INode> get_or_register_constant_set(
+        shamrock::solvergraph::SolverGraph &solver_graph,
+        std::string name,
+        std::function<T()> getter) {
+        if (solver_graph.has_node("set_" + name)) {
+            return solver_graph.get_node_ptr_base("set_" + name);
+        }
+        return register_constant_set<T>(solver_graph, std::move(name), std::move(getter));
+    }
+
 } // namespace shammodels::sph

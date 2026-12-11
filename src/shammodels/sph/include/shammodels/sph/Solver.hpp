@@ -375,6 +375,24 @@ namespace shammodels::sph {
          */
         void init_add_ext_forces_graph();
 
+        /**
+         * @brief Registers a node adding the velocity dependent external forces on the given edges
+         *
+         * Can be called several times with different edges.
+         *
+         * @param name name of the returned node, prefix of the force nodes
+         * @param edge_xyz, edge_vxyz, edge_sizes names of the position, velocity and part count
+         * edges
+         * @param edge_axyz name of the acceleration edge the forces are added to
+         * @return the node, or nullptr if no velocity dependent force is configured
+         */
+        std::shared_ptr<shamrock::solvergraph::INode> make_ext_forces_dep_v_node(
+            const std::string &name,
+            const std::string &edge_xyz,
+            const std::string &edge_vxyz,
+            const std::string &edge_sizes,
+            const std::string &edge_axyz);
+
         /// @brief Writes VTK dump file for visualization
         void vtk_do_dump(std::string filename, bool add_patch_world_id);
 

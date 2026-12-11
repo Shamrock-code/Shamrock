@@ -57,6 +57,13 @@ namespace shammodels::sph::modules {
         inline virtual std::string _impl_get_label() const { return "LoopSmoothingLengthIter"; };
 
         virtual std::string _impl_get_tex() const;
+
+        inline virtual void _impl_for_each_child(
+            const std::function<void(const INode &)> &f) const {
+            if (iterate_smth_length_once_ptr) {
+                f(*iterate_smth_length_once_ptr);
+            }
+        }
     };
 } // namespace shammodels::sph::modules
 

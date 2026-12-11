@@ -91,6 +91,13 @@ namespace shammodels::sph::pybindings {
         config_cls.def(
             "set_smoothing_length_density_based_bisecting_nr",
             &TConfig::set_smoothing_length_density_based_bisecting_nr);
+        config_cls.def(
+            "set_smoothing_length_newton_fallback",
+            &TConfig::set_smoothing_length_newton_fallback,
+            py::arg("enable"),
+            R"==(
+    Fall back to a fixed point update of h when the Newton step of the smoothing length iteration goes away from the root.
+)==");
         config_cls.def("set_enable_particle_reordering", &TConfig::set_enable_particle_reordering);
         config_cls.def(
             "set_particle_reordering_step_freq", &TConfig::set_particle_reordering_step_freq);

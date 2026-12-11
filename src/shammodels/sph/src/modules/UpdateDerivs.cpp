@@ -1354,7 +1354,7 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
         shamlog_debug_sycl_ln("deriv kernel", "etaAD      :", etaAD);
         shamlog_debug_ln("@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@", "");
 
-        // sigma_mhd = 0 disables the divergence cleaning
+        // sigma_mhd = 0 disables the divergence cleaning entirely.
         const Tscal cleaning_fac = (sigma_mhd > 0) ? Tscal(1) : Tscal(0);
 
         // optional buffers: J only with nimhd, the eta fields only with per-particle etas, the
@@ -1482,7 +1482,7 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
                 Tvec B_a         = B_on_rho[id_a] * rho_a;
                 Tscal v_alfven_a = sycl::sqrt(sycl::dot(B_a, B_a) / (mu_0 * rho_a));
                 Tscal v_shock_a  = sycl::sqrt(cs_a * cs_a + v_alfven_a * v_alfven_a);
-                Tscal psi_a      = psi_on_ch[id_a] * v_shock_a;
+                Tscal psi_a      = cleaning_fac * psi_on_ch[id_a] * v_shock_a;
 
                 // prefactor of the tensile instability correction, Bhat_a = factor * B_a
                 // compile time selection
@@ -1531,7 +1531,7 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
                     Tvec B_b         = B_on_rho[id_b] * rho_b;
                     Tscal v_alfven_b = sycl::sqrt(sycl::dot(B_b, B_b) / (mu_0 * rho_b));
                     Tscal v_shock_b  = sycl::sqrt(cs_b * cs_b + v_alfven_b * v_alfven_b);
-                    Tscal psi_b      = psi_on_ch[id_b] * v_shock_b;
+                    Tscal psi_b      = cleaning_fac * psi_on_ch[id_b] * v_shock_b;
 
                     Tscal Fab_a = Kernel::dW_3d(rab, h_a);
                     Tscal Fab_b = Kernel::dW_3d(rab, h_b);
@@ -1597,8 +1597,8 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
                     mag_tension[id_a]  = mag_tension_term;
                     tensile_corr[id_a] = tensile_corr_term;
                     psi_propag[id_a]   = cleaning_fac * psi_propag_term;
-                    psi_diff[id_a]     = cleaning_fac * psi_diff_term;
-                    psi_cons[id_a]     = cleaning_fac * (-sigma_mhd * psi_a / h_a);
+                    psi_diff[id_a]     = psi_diff_term;
+                    psi_cons[id_a]     = -sigma_mhd * psi_a / h_a;
                     u_mhd[id_a]        = tmpdU_mhd;
                 }
 

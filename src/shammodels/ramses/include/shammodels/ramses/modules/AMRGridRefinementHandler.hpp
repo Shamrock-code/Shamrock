@@ -22,6 +22,7 @@
 #include "shammodels/ramses/Solver.hpp"
 #include "shammodels/ramses/modules/SolverStorage.hpp"
 #include "shamrock/amr/AMRCell.hpp"
+#include "shamrock/solvergraph/DistributedBuffers.hpp"
 
 namespace shammodels::basegodunov::modules {
     using namespace shamrock::patch;
@@ -30,9 +31,6 @@ namespace shammodels::basegodunov::modules {
 
     template<class Tvec, class TgridVec>
     class AMRGridRefinementHandler {
-
-        class AMRBlockFinder;
-        class AMRLowering;
 
         public:
         using Tscal                      = shambase::VecComponent<Tvec>;
@@ -59,39 +57,45 @@ namespace shammodels::basegodunov::modules {
         /**
          * @brief Refinement pass of the old AMR
          *
+         * @param refine_list output edge, filled with the blocks to refine in each patch
+         * @param derefine_list output edge, filled with the blocks to derefine in each patch
          * @return rank_has_block_order_changed true if blocks were added or removed in a patch of
-         * this rank, in which case the blocks must be sorted again (see AMRSortBlocks)
+         * this rank, in which case the blocks must be sorted again (see
+         * create_reorder_amr_blocks_sequence)
          */
-        bool update_refinement_old();
+        bool update_refinement_old(
+            shamrock::solvergraph::DistributedBuffers<u32> &refine_list,
+            shamrock::solvergraph::DistributedBuffers<u32> &derefine_list);
 
         /**
          * @brief Refinement pass of the new AMR
          *
+         * @param refine_list output edge, filled with the blocks to refine in each patch
+         * @param derefine_list output edge, filled with the blocks to derefine in each patch
          * @return rank_has_block_order_changed true if blocks were added or removed in a patch of
-         * this rank, in which case the blocks must be sorted again (see AMRSortBlocks)
+         * this rank, in which case the blocks must be sorted again (see
+         * create_reorder_amr_blocks_sequence)
          */
-        bool update_refinement_new();
+        bool update_refinement_new(
+            shamrock::solvergraph::DistributedBuffers<u32> &refine_list,
+            shamrock::solvergraph::DistributedBuffers<u32> &derefine_list);
 
         private:
         /**
-         * @brief Generate the list of blocks that need to be refined or derefined.
+         * @brief Generate the list of blocks that need to be refined or derefined from the refine
+         * and derefine flags.
          *
-         * We then need to apply the refinement, apply the changes to the indexes in the derefine
-         * list, then apply the derefinement.
+         * A block is derefined only if the 8 blocks starting at it want to be derefined and can be
+         * merged. We then need to apply the refinement, apply the changes to the indexes in the
+         * derefine list, then apply the derefinement.
          *
-         * @tparam UserAcc
-         * @tparam Fct
-         * @tparam T
-         * @param refine_list
-         * @param derefine_list
-         * @param flag_refine_derefine_functor
-         * @param args
+         * @param refine_list in: the refine flags of each block, out: the list of blocks to refine
+         * @param derefine_list in: the derefine flags of each block, out: the list of blocks to
+         * derefine
          */
-        template<class UserAcc, class... T>
         void gen_refine_block_changes_old(
             shambase::DistributedData<sham::DeviceBuffer<u32>> &refine_list,
-            shambase::DistributedData<sham::DeviceBuffer<u32>> &derefine_list,
-            T &&...args);
+            shambase::DistributedData<sham::DeviceBuffer<u32>> &derefine_list);
 
         template<class UserAcc>
         bool internal_refine_grid_old(
@@ -100,26 +104,6 @@ namespace shammodels::basegodunov::modules {
         template<class UserAcc>
         bool internal_derefine_grid_old(
             shambase::DistributedData<sham::DeviceBuffer<u32>> &&derefine_list);
-
-        /**
-         * @brief Generate the list of blocks that need to be refined or derefined.
-         *
-         * We then need to apply the refinement, apply the changes to the indexes in the derefine
-         * list, then apply the derefinement.
-         *
-         * @tparam UserAcc
-         * @tparam Fct
-         * @tparam T
-         * @param refine_list
-         * @param derefine_list
-         * @param flag_refine_derefine_functor
-         * @param args
-         */
-        template<class UserAcc, class... T>
-        void gen_refine_block_changes_new(
-            shambase::DistributedData<sham::DeviceBuffer<u32>> &dd_refine_flags,
-            shambase::DistributedData<sham::DeviceBuffer<u32>> &dd_derefine_flags,
-            T &&...args);
 
         /**
          * @brief

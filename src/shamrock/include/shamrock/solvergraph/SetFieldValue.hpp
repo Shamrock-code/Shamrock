@@ -10,10 +10,11 @@
 #pragma once
 
 /**
- * @file ResetExtForceAcc.hpp
- * @author Léodasce Sewanou (leodasce.sewanou@ens-lyon.fr)
+ * @file SetFieldValue.hpp
+ * @author Léodasce Sewanou (leodasce.sewanou@ens-lyon.fr) --no git blame--
  * @author Timothée David--Cléris (tim.shamrock@proton.me)
- * @brief Node resetting the external forces acceleration field to zero
+ * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
+ * @brief Node setting a field to a value.
  */
 
 #include "shambackends/vec.hpp"
@@ -26,31 +27,32 @@
     X_RO(shamrock::solvergraph::Indexes<u32>, sizes)                                               \
                                                                                                    \
     /* ------------------- outputs ------------------- */                                          \
-    X_RW(shamrock::solvergraph::IFieldSpan<Tvec>, spans_a_ext)
+    X_RW(shamrock::solvergraph::IFieldSpan<T>, spans_field)
 
-namespace shammodels::basegodunov::modules {
+namespace shamrock::solvergraph {
 
     /**
-     * @brief Resize the external forces acceleration field to the block counts and set it to zero,
-     * before the accelerations of the external forces are added to it.
+     * @brief Typically used to resize the external forces acceleration field to the block counts
+     * and set it to zero, before the accelerations of the external forces are added to it.
      */
-    template<class Tvec>
-    class ResetExtForceAcc : public shamrock::solvergraph::INode {
+    template<class T>
+    class SetFieldValue : public shamrock::solvergraph::INode {
 
         u32 block_size;
+        T val;
 
         public:
-        ResetExtForceAcc(u32 block_size) : block_size(block_size) {}
+        SetFieldValue(u32 block_size, T val = {}) : block_size(block_size), val(val) {}
 
         EXPAND_NODE_EDGES(NODE_EDGES)
 
         void _impl_evaluate_internal();
 
-        inline virtual std::string _impl_get_label() const { return "ResetExtForceAcc"; }
+        inline virtual std::string _impl_get_label() const { return "SetFieldValue"; }
 
         virtual std::string _impl_get_tex() const;
     };
 
-} // namespace shammodels::basegodunov::modules
+} // namespace shamrock::solvergraph
 
 #undef NODE_EDGES

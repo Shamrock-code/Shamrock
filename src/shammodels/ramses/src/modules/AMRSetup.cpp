@@ -16,7 +16,6 @@
 
 #include "shammodels/ramses/modules/AMRSetup.hpp"
 #include "shamalgs/collective/indexing.hpp"
-#include "shammodels/ramses/modules/AMRSortBlocks.hpp"
 #include "shamrock/scheduler/DataInserterUtility.hpp"
 
 template<class TgridVec>
@@ -205,8 +204,7 @@ void shammodels::basegodunov::modules::AMRSetup<Tvec, TgridVec>::make_base_grid(
     }
 
     // Ensure that the blocks are sorted in each patches
-    AMRSortBlocks block_sorter(context, solver_config, storage);
-    block_sorter.reorder_amr_blocks();
+    shambase::get_check_ref(storage.reorder_amr_blocks_sequence).evaluate();
 }
 
 template class shammodels::basegodunov::modules::AMRSetup<f64_3, i64_3>;

@@ -8,29 +8,31 @@
 // -------------------------------------------------------//
 
 /**
- * @file ResetExtForceAcc.cpp
- * @author Léodasce Sewanou (leodasce.sewanou@ens-lyon.fr)
+ * @file SetFieldValue.cpp
+ * @author Léodasce Sewanou (leodasce.sewanou@ens-lyon.fr) --no git blame--
  * @author Timothée David--Cléris (tim.shamrock@proton.me)
+ * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief
  *
  */
 
 #include "shambase/string.hpp"
 #include "shambackends/kernel_call_distrib.hpp"
-#include "shammodels/ramses/modules/ResetExtForceAcc.hpp"
 #include "shamrock/patch/PatchDataField.hpp"
+#include "shamrock/solvergraph/SetFieldValue.hpp"
 #include "shamsys/NodeInstance.hpp"
 
-namespace shammodels::basegodunov::modules {
+namespace shamrock::solvergraph {
 
-    template<class Tvec>
-    void ResetExtForceAcc<Tvec>::_impl_evaluate_internal() {
+    template<class T>
+    void SetFieldValue<T>::_impl_evaluate_internal() {
         auto edges = get_edges();
 
         // (only reallocated if the block counts have changed)
-        edges.spans_a_ext.ensure_sizes(edges.sizes.indexes);
+        edges.spans_field.ensure_sizes(edges.sizes.indexes);
 
-        shambase::DistributedData<u32> cell_counts
+        // in SPH, the "block size" is juste 1
+        shambase::DistributedData<u32> counts
             = edges.sizes.indexes.template map<u32>([&](u64 id, u32 block_count) {
                   return block_count * block_size;
               });
@@ -38,30 +40,30 @@ namespace shammodels::basegodunov::modules {
         sham::distributed_data_kernel_call(
             shamsys::instance::get_compute_scheduler_ptr(),
             sham::DDMultiRef{},
-            sham::DDMultiRef{edges.spans_a_ext.get_spans()},
-            cell_counts,
-            [](u32 i, Tvec *__restrict a_ext) {
-                a_ext[i] = Tvec{};
+            sham::DDMultiRef{edges.spans_field.get_spans()},
+            counts,
+            [val = val](u32 i, T *__restrict field) {
+                field[i] = val;
             });
     }
 
-    template<class Tvec>
-    std::string ResetExtForceAcc<Tvec>::_impl_get_tex() const {
-        auto a_ext = get_rw_edge_base(0).get_tex_symbol();
+    template<class T>
+    std::string SetFieldValue<T>::_impl_get_tex() const {
+        auto field = get_rw_edge_base(0).get_tex_symbol();
 
         std::string tex = R"tex(
             Reset external forces acceleration
 
             \begin{align}
-            {a_ext}_i &= 0
+            {field}_i &= 0
             \end{align}
         )tex";
 
-        shambase::replace_all(tex, "{a_ext}", a_ext);
+        shambase::replace_all(tex, "{field}", field);
 
         return tex;
     }
 
-} // namespace shammodels::basegodunov::modules
+} // namespace shamrock::solvergraph
 
-template class shammodels::basegodunov::modules::ResetExtForceAcc<f64_3>;
+template class shamrock::solvergraph::SetFieldValue<f64_3>;

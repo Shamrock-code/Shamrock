@@ -12,6 +12,7 @@
  * @author Léodasce Sewanou (leodasce.sewanou@ens-lyon.fr)
  * @author Noé Brucy (noe.brucy@ens-lyon.fr)
  * @author Timothée David--Cléris (tim.shamrock@proton.me)
+ * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief
  *
  */
@@ -25,8 +26,11 @@
 #include "shammodels/common/timestep_report.hpp"
 #include "shammodels/ramses/Solver.hpp"
 #include "shammodels/ramses/SolverConfig.hpp"
+#include "shammodels/ramses/modules/AMRCriterion_JeansLength.hpp"
+#include "shammodels/ramses/modules/AMRCriterion_Mass.hpp"
+#include "shammodels/ramses/modules/AMRCriterion_PseudoGradient.hpp"
+#include "shammodels/ramses/modules/AMRCriterion_Shear.hpp"
 #include "shammodels/ramses/modules/AMRGridRefinementHandler.hpp"
-#include "shammodels/ramses/modules/AMRSortBlocks.hpp"
 #include "shammodels/ramses/modules/AddExtForceConstantGravity.hpp"
 #include "shammodels/ramses/modules/AddExtForceField.hpp"
 #include "shammodels/ramses/modules/AddExtForcePointMassGravity.hpp"
@@ -63,15 +67,16 @@
 #include "shammodels/ramses/modules/NodeCGLoop.hpp"
 #include "shammodels/ramses/modules/NodeComputeFlux.hpp"
 #include "shammodels/ramses/modules/NodeSelfGravityAcceleration.hpp"
-#include "shammodels/ramses/modules/ResetExtForceAcc.hpp"
 #include "shammodels/ramses/modules/SlopeLimitedGradient.hpp"
 #include "shammodels/ramses/modules/SumFluxDust.hpp"
 #include "shammodels/ramses/modules/SumFluxHydro.hpp"
 #include "shammodels/ramses/modules/TransformGhostLayer.hpp"
+#include "shammodels/ramses/modules/reorder_amr_blocks_sequence.hpp"
 #include "shammodels/ramses/solvegraph/OrientedAMRGraphEdge.hpp"
 #include "shamrock/io/LegacyVtkWriter.hpp"
 #include "shamrock/solvergraph/CopyPatchDataField.hpp"
 #include "shamrock/solvergraph/CopyPatchDataLayerFields.hpp"
+#include "shamrock/solvergraph/DistributedBuffers.hpp"
 #include "shamrock/solvergraph/ExchangeGhostLayer.hpp"
 #include "shamrock/solvergraph/ExtractCounts.hpp"
 #include "shamrock/solvergraph/Field.hpp"
@@ -82,6 +87,7 @@
 #include "shamrock/solvergraph/RankGetter.hpp"
 #include "shamrock/solvergraph/ScalarEdge.hpp"
 #include "shamrock/solvergraph/ScalarsEdge.hpp"
+#include "shamrock/solvergraph/SetFieldValue.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
 #include "shamsolvergraph/node/NodeFreeAlloc.hpp"
 #include "shamsolvergraph/node/NodeSetEdge.hpp"
@@ -1690,7 +1696,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
 
         // sum of the accelerations of all the forces, at each level
         for (auto &[a_ext_level, dt_level] : a_ext_levels) {
-            modules::ResetExtForceAcc<Tvec> node{AMRBlock::block_size};
+            SetFieldValue<Tvec> node{AMRBlock::block_size};
             node.set_edges(storage.block_counts, a_ext_level);
             ext_force_sequence.push_back(std::make_shared<decltype(node)>(std::move(node)));
         }
@@ -2307,6 +2313,171 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
     shamrock::solvergraph::OperationSequence seq("Solver", std::move(solver_sequence));
     storage.solver_sequence = std::make_shared<decltype(seq)>(std::move(seq));
 
+    ////////////////////////////////////////////////////////////////////////////////
+    /// AMR blocks reordering
+    ////////////////////////////////////////////////////////////////////////////////
+
+    storage.reorder_amr_blocks_sequence
+        = modules::create_reorder_amr_blocks_sequence<TgridVec>(graph, context);
+
+    ////////////////////////////////////////////////////////////////////////////////
+    /// AMR refinement criterion
+    ////////////////////////////////////////////////////////////////////////////////
+
+    {
+        // refine and derefine flags of each block, filled by the AMRCriterion_* nodes and consumed
+        // by the refinement pass in evolve_once
+        auto refine_list = graph.register_edge(
+            "refine_list", DistributedBuffers<u32>("refine_list", "refine_list"));
+        auto derefine_list = graph.register_edge(
+            "derefine_list", DistributedBuffers<u32>("derefine_list", "derefine_list"));
+
+        // nodes computing the refine and derefine flags of the AMR mode
+        std::vector<std::shared_ptr<shamrock::solvergraph::INode>> amr_criterion_nodes;
+
+        // refs to the fields of the patch data without ghosts, which hold the state after the
+        // time step
+        shamrock::patch::PatchDataLayerLayout &pdl = scheduler().pdl_old();
+
+        auto refs_block_min = graph.register_edge(
+            "block_min_source",
+            FieldRefs<TgridVec>("block_min_source", "\\mathbf{r}_{\\rm block, min}"));
+        auto refs_block_max = graph.register_edge(
+            "block_max_source",
+            FieldRefs<TgridVec>("block_max_source", "\\mathbf{r}_{\\rm block, max}"));
+
+        shamrock::solvergraph::GetFieldRefFromLayer<TgridVec> attach_block_min(0);
+        attach_block_min.set_edges(storage.source_patches, refs_block_min);
+        amr_criterion_nodes.push_back(
+            std::make_shared<decltype(attach_block_min)>(std::move(attach_block_min)));
+
+        shamrock::solvergraph::GetFieldRefFromLayer<TgridVec> attach_block_max(1);
+        attach_block_max.set_edges(storage.source_patches, refs_block_max);
+        amr_criterion_nodes.push_back(
+            std::make_shared<decltype(attach_block_max)>(std::move(attach_block_max)));
+
+        auto refs_rho = graph.register_edge("rho_source", FieldRefs<Tscal>("rho_source", "\\rho"));
+
+        shamrock::solvergraph::GetFieldRefFromLayer<Tscal> attach_rho(pdl, "rho");
+        attach_rho.set_edges(storage.source_patches, refs_rho);
+        amr_criterion_nodes.push_back(
+            std::make_shared<decltype(attach_rho)>(std::move(attach_rho)));
+
+        using AMRmode_None                = typename AMRMode<Tvec, TgridVec>::None;
+        using AMRmode_DensityBased        = typename AMRMode<Tvec, TgridVec>::DensityBased;
+        using AMRmode_PseudoGradientBased = typename AMRMode<Tvec, TgridVec>::PseudoGradientBased;
+        using AMRmode_ShearBased          = typename AMRMode<Tvec, TgridVec>::ShearBased;
+        using AMRmode_JeansLengthBased    = typename AMRMode<Tvec, TgridVec>::JeansLengthBased;
+
+        std::visit(
+            shambase::overloaded{
+                [&](const AMRmode_None &) {
+                    // no refinement, the flags are never used
+                },
+                [&](const AMRmode_DensityBased &cfg) {
+                    modules::AMRCriterion_Mass<Tvec, TgridVec> node_crit_mass(
+                        solver_config.grid_coord_to_pos_fact, cfg.crit_mass);
+                    node_crit_mass.set_edges(
+                        storage.block_counts,
+                        refs_block_min,
+                        refs_block_max,
+                        refs_rho,
+                        refine_list,
+                        derefine_list);
+                    amr_criterion_nodes.push_back(
+                        std::make_shared<decltype(node_crit_mass)>(std::move(node_crit_mass)));
+                },
+                [&](const AMRmode_PseudoGradientBased &cfg) {
+                    modules::AMRCriterion_PseudoGradient<Tvec, TgridVec> node_crit_pseudo_grad(
+                        cfg.error_min, cfg.error_max);
+                    node_crit_pseudo_grad.set_edges(
+                        storage.block_counts,
+                        storage.cell_graph_edge,
+                        refs_block_min,
+                        refs_block_max,
+                        storage.press,
+                        refine_list,
+                        derefine_list);
+                    amr_criterion_nodes.push_back(
+                        std::make_shared<decltype(node_crit_pseudo_grad)>(
+                            std::move(node_crit_pseudo_grad)));
+                },
+                [&](const AMRmode_ShearBased &cfg) {
+                    modules::AMRCriterion_Shear<Tvec, TgridVec> node_crit_shear(
+                        cfg.threshold,
+                        solver_config.get_eos_gamma(),
+                        solver_config.grid_coord_to_pos_fact);
+                    node_crit_shear.set_edges(
+                        storage.block_counts,
+                        storage.cell_graph_edge,
+                        refs_block_min,
+                        refs_block_max,
+                        storage.rho_primitive,
+                        storage.press,
+                        storage.vel,
+                        refine_list,
+                        derefine_list);
+                    amr_criterion_nodes.push_back(
+                        std::make_shared<decltype(node_crit_shear)>(std::move(node_crit_shear)));
+                },
+                [&](const AMRmode_JeansLengthBased &cfg) {
+                    using CoolingInstantBarotropic =
+                        typename CoolingConfig<Tvec>::InstantBarotropic;
+                    const auto *baro_cfg = std::get_if<CoolingInstantBarotropic>(
+                        &solver_config.cooling_config.config);
+
+                    // the barotrope is unused (only to fill the node) without the
+                    // InstantBarotropic cooling
+                    bool use_barotrope = baro_cfg != nullptr;
+                    shammath::FluidStateBarotropic<Tvec> barotrope
+                        = (use_barotrope) ? baro_cfg->get_barotrope()
+                                          : shammath::FluidStateBarotropic<Tvec>(1, 1, 5. / 3.);
+                    shammath::FluidStateAdiabatic<Tvec> adiabatic{
+                        .m_gamma = solver_config.get_eos_gamma()};
+
+                    auto refs_rhovel = graph.register_edge(
+                        "rhovel_source", FieldRefs<Tvec>("rhovel_source", "(\\rho \\mathbf{v})"));
+                    auto refs_rhoetot = graph.register_edge(
+                        "rhoetot_source", FieldRefs<Tscal>("rhoetot_source", "(\\rho E)"));
+
+                    shamrock::solvergraph::GetFieldRefFromLayer<Tvec> attach_rhovel(pdl, "rhovel");
+                    attach_rhovel.set_edges(storage.source_patches, refs_rhovel);
+                    amr_criterion_nodes.push_back(
+                        std::make_shared<decltype(attach_rhovel)>(std::move(attach_rhovel)));
+
+                    shamrock::solvergraph::GetFieldRefFromLayer<Tscal> attach_rhoetot(
+                        pdl, "rhoetot");
+                    attach_rhoetot.set_edges(storage.source_patches, refs_rhoetot);
+                    amr_criterion_nodes.push_back(
+                        std::make_shared<decltype(attach_rhoetot)>(std::move(attach_rhoetot)));
+
+                    modules::AMRCriterion_JeansLength<Tvec, TgridVec> node_crit_jeans(
+                        solver_config.grid_coord_to_pos_fact,
+                        Tscal(cfg.N_J),
+                        solver_config.get_constant_G(),
+                        use_barotrope,
+                        barotrope,
+                        adiabatic);
+                    node_crit_jeans.set_edges(
+                        storage.block_counts,
+                        refs_block_min,
+                        refs_block_max,
+                        refs_rho,
+                        refs_rhovel,
+                        refs_rhoetot,
+                        refine_list,
+                        derefine_list);
+                    amr_criterion_nodes.push_back(
+                        std::make_shared<decltype(node_crit_jeans)>(std::move(node_crit_jeans)));
+                }},
+            solver_config.amr_mode.config);
+
+        shamrock::solvergraph::OperationSequence seq_amr_criterion(
+            "AMR refinement criterion", std::move(amr_criterion_nodes));
+        storage.amr_criterion_sequence
+            = std::make_shared<decltype(seq_amr_criterion)>(std::move(seq_amr_criterion));
+    }
+
     if (false) {
         logger::raw_ln(" -- tex:\n" + shambase::get_check_ref(storage.solver_sequence).get_tex());
         logger::raw_ln(
@@ -2431,6 +2602,19 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
 
     // TODO: check if we can drop that
     if (dt_input > 0) {
+        // get refine and derefine list
+        auto refine_list
+            = storage.solver_graph
+                  .template get_edge_ptr<shamrock::solvergraph::DistributedBuffers<u32>>(
+                      "refine_list");
+        auto derefine_list
+            = storage.solver_graph
+                  .template get_edge_ptr<shamrock::solvergraph::DistributedBuffers<u32>>(
+                      "derefine_list");
+
+        // compute the refine and derefine flags of the AMR mode
+        shambase::get_check_ref(storage.amr_criterion_sequence).evaluate();
+
         modules::AMRGridRefinementHandler refinement(context, solver_config, storage);
 
         // This was not MPI synchronized as it is a local op in each patch
@@ -2438,7 +2622,8 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
         bool rank_has_block_order_changed = false;
 
         if (solver_config.amr_mode.old_amr) {
-            rank_has_block_order_changed = refinement.update_refinement_old();
+            rank_has_block_order_changed
+                = refinement.update_refinement_old(*refine_list, *derefine_list);
         } else {
             using AMRmode_None = typename AMRMode<Tvec, TgridVec>::None;
             if (std::get_if<AMRmode_None>(&solver_config.amr_mode.config) == nullptr) {
@@ -2454,14 +2639,18 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
             }
 
             // Then refinement pass
-            rank_has_block_order_changed = refinement.update_refinement_new();
+            rank_has_block_order_changed
+                = refinement.update_refinement_new(*refine_list, *derefine_list);
         }
 
         if (rank_has_block_order_changed) {
             // Ensure that the blocks are sorted after refinement
-            modules::AMRSortBlocks block_sorter(context, solver_config, storage);
-            block_sorter.reorder_amr_blocks();
+            shambase::get_check_ref(storage.reorder_amr_blocks_sequence).evaluate();
         }
+
+        // the lists are only valid during this refinement pass
+        refine_list->free_alloc();
+        derefine_list->free_alloc();
     }
 
     // InstantBarotropic cooling: project the state onto the barotrope before the CFL. Done outside

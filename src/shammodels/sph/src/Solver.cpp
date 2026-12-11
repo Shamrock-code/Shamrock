@@ -3147,7 +3147,6 @@ std::shared_ptr<shamrock::solvergraph::INode> shammodels::sph::Solver<Tvec, Kern
         using namespace shamrock::solvergraph;
         SolverGraph &solver_graph = storage.solver_graph;
 
-
         auto set_constant_G
             = get_or_register_constant_set<Tscal>(solver_graph, "constant_G", [&]() {
                   return solver_config.get_constant_G();

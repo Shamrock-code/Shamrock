@@ -7,15 +7,22 @@
 //
 // -------------------------------------------------------//
 
+#include "shambase/memory.hpp"
 #include "shambackends/typeAliasVec.hpp"
+#include "shammath/crystalLattice.hpp"
 #include "shammath/sphkernels.hpp"
 #include "shammodels/common/config/enum_MHDDensityWeighting.hpp"
+#include "shammodels/sph/Model.hpp"
 #include "shammodels/sph/config/MHDConfig.hpp"
 #include "shammodels/sph/math/mhd.hpp"
+#include "shamrock/scheduler/ShamrockCtx.hpp"
 #include "shamtest/shamtest.hpp"
+#include "shamunits/UnitSystem.hpp"
 #include <nlohmann/json.hpp>
+#include <memory>
 #include <random>
 #include <stdexcept>
+#include <string>
 #include <vector>
 
 using Tvec   = f64_3;
@@ -237,6 +244,204 @@ namespace {
         REQUIRE_FLOAT_EQUAL((e_mag + e_psi) / e_scale, 0.0, 1e-12);
     }
 
+    /**
+     * @brief Check that the divB diagnostic (sum form of update_div_b, factorised as
+     * -div_b_norm(rho_a, Omega_a) * sum_b m_b div_b_weight(rho_b) B_ab.nabla_a W_ab(h_a)) is the
+     * divergence used by the cleaning equation, whose propagation term is
+     * sum_b m_b ch / div_b_sub_fact(rho_a, rho_b, Omega_a) B_ab.nabla_a W_ab(h_a) = -ch (div B)_a
+     */
+    template<MHDDensityWeighting weighting>
+    void check_div_b_consistency() {
+        using namespace shamrock::sph::mhd;
+
+        Cloud c(24, 0xd1b0);
+        const Tscal pmass = 0.7;
+        const Tscal ch    = 2.1;
+
+        Tscal max_rel = 0;
+        for (u32 a = 0; a < c.n; a++) {
+            Tscal sum_nabla_B = 0;
+            Tscal dpsi_on_ch  = 0;
+            for (u32 b = 0; b < c.n; b++) {
+                if (a == b) {
+                    continue;
+                }
+                Tvec grad_a = c.grad_w(a, b, c.h[a]);
+                Tvec B_ab   = c.B[a] - c.B[b];
+
+                sum_nabla_B += pmass * div_b_weight<weighting>(c.rho[b]) * sycl::dot(B_ab, grad_a);
+
+                dpsi_on_ch += dpsi_on_ch_parabolic_propag<Tvec, Tscal>(
+                    pmass,
+                    c.B[a],
+                    c.B[b],
+                    grad_a,
+                    ch,
+                    div_b_sub_fact<weighting>(c.rho[a], c.rho[b], c.omega[a]));
+            }
+            Tscal div_b_diag  = -div_b_norm<weighting>(c.rho[a], c.omega[a]) * sum_nabla_B;
+            Tscal div_b_clean = -dpsi_on_ch / ch;
+
+            REQUIRE(sycl::fabs(div_b_clean) > 0);
+            max_rel = sycl::fmax(
+                max_rel, sycl::fabs(div_b_diag - div_b_clean) / sycl::fabs(div_b_clean));
+        }
+        REQUIRE_FLOAT_EQUAL(max_rel, 0.0, 1e-12);
+    }
+
+    /// Per-particle fields of the solver after its first (dt = 0) step
+    struct SolverFields {
+        std::vector<Tscal> h, div_b, dpsi_on_ch;
+        std::vector<Tvec> b_on_rho;
+        Tscal pmass, hfact, mu_0, cs;
+    };
+
+    /// Concatenate the values of a field over the gathered patches
+    template<class T>
+    std::vector<T> gather_field(
+        std::vector<std::unique_ptr<shamrock::patch::PatchDataLayer>> &pdats,
+        const std::string &name) {
+        std::vector<T> ret;
+        for (auto &pdat_ptr : pdats) {
+            shamrock::patch::PatchDataLayer &pdat = shambase::get_check_ref(pdat_ptr);
+            std::vector<T> vals = pdat.get_field<T>(name).get_buf().copy_to_stdvec();
+            ret.insert(ret.end(), vals.begin(), vals.begin() + pdat.get_obj_cnt());
+        }
+        return ret;
+    }
+
+    /**
+     * @brief Run the SPH solver for one dt = 0 step with ideal MHD and the given weighting.
+     *
+     * Periodic HCP lattice, stretched along x by x -> x + contrast sin(k x) / k, so that the
+     * density varies by a factor (1 + contrast) / (1 - contrast). B/rho is not divergence free
+     * and psi = 0, so the step evaluates the divB field (DiffOperators::update_div_b) and
+     * d(psi/ch)/dt (UpdateDerivs) on the same state, through the runtime weighting dispatch.
+     */
+    SolverFields run_first_step(MHDDensityWeighting weighting, Tscal contrast) {
+        using Model = shammodels::sph::Model<Tvec, shammath::M4>;
+        using IMHD  = typename shammodels::sph::MHDConfig<Tvec>::IdealMhdConstrainedHyperPara;
+        using HCP   = shammath::LatticeHCP<Tvec>;
+
+        const Tscal cs = 1;
+
+        ShamrockCtx ctx{};
+        ctx.pdata_layout_new();
+        Model model{ctx};
+
+        typename Model::Solver::Config cfg{};
+        // unit of mass chosen so that mu_0 = 1 in code units
+        cfg.set_units(shamunits::UnitSystem<Tscal>(1, 1, 1.2566370621219e-06));
+        cfg.set_eos_isothermal(cs);
+        cfg.set_boundary_periodic();
+        // no artificial viscosity (None is not supported by update_derivs)
+        cfg.set_artif_viscosity_Constant({0, 0, 0});
+        IMHD mhd{};
+        mhd.density_weighting = weighting;
+        cfg.set_ideal_mhd(mhd);
+        cfg.compute_div_b = true; // the divB field is optional
+        model.set_solver_config(cfg);
+
+        model.init_scheduler(u32(1e6), 1);
+
+        // 10 x 10 x 10 lattice, rescaled so that the box length along x is 1
+        const std::array<i32, 3> lmin{-5, -5, -5}, lmax{5, 5, 5};
+        auto box_unit   = HCP::get_periodic_box(1, lmin, lmax);
+        const Tscal dr  = 1 / (box_unit.upper[0] - box_unit.lower[0]);
+        auto box        = HCP::get_periodic_box(dr, lmin, lmax);
+        const Tvec bmin = box.lower, bmax = box.upper;
+        model.resize_simulation_box({bmin, bmax});
+
+        auto setup = model.get_setup();
+        setup->apply_setup_new(setup->make_generator_lattice_hcp(dr, {bmin, bmax}), true);
+
+        const Tvec len = bmax - bmin;
+        model.set_particle_mass(model.total_mass_to_part_mass(len[0] * len[1] * len[2]));
+
+        const Tscal kx = 2 * shambase::constants::pi<Tscal> / len[0];
+        const Tscal ky = 2 * shambase::constants::pi<Tscal> / len[1];
+        const Tscal kz = 2 * shambase::constants::pi<Tscal> / len[2];
+
+        // monotonic for contrast < 1 and fixes the box edges, the particles stay in the box
+        model.remap_positions([&](Tvec r) {
+            r[0] += contrast * sycl::sin(kx * (r[0] - bmin[0])) / kx;
+            return r;
+        });
+
+        // periodic and with div(B/rho) != 0
+        model.template set_field_value_lambda<Tvec>(
+            "B/rho",
+            [&](Tvec r) {
+                Tvec s = r - bmin;
+                return Tvec{
+                    1.5 + sycl::sin(kx * s[0]),
+                    sycl::cos(ky * s[1]) + 0.5 * sycl::sin(kx * s[0]),
+                    0.5 * sycl::sin(kz * s[2])};
+            },
+            0);
+        model.template set_field_value_lambda<Tscal>(
+            "psi/ch",
+            [](Tvec) {
+                return Tscal(0);
+            },
+            0);
+
+        // dt = 0: the predictor and corrector leave psi = 0
+        model.evolve_once_time_expl(0, 0);
+
+        auto pdats = ctx.allgather_data();
+
+        SolverFields f;
+        f.h          = gather_field<Tscal>(pdats, "hpart");
+        f.div_b      = gather_field<Tscal>(pdats, "divB");
+        f.dpsi_on_ch = gather_field<Tscal>(pdats, "dpsi/ch");
+        f.b_on_rho   = gather_field<Tvec>(pdats, "B/rho");
+        f.pmass      = model.get_particle_mass();
+        f.hfact      = model.get_hfact();
+        f.mu_0       = model.solver.solver_config.get_constant_mu_0();
+        f.cs         = cs;
+        return f;
+    }
+
+    /// max_a |x_a - y_a| / max_a |y_a|
+    Tscal max_rel_diff(const std::vector<Tscal> &x, const std::vector<Tscal> &y) {
+        Tscal diff = 0, scale = 0;
+        for (u32 a = 0; a < x.size(); a++) {
+            diff  = sycl::fmax(diff, sycl::fabs(x[a] - y[a]));
+            scale = sycl::fmax(scale, sycl::fabs(y[a]));
+        }
+        return diff / scale;
+    }
+
+    /**
+     * @brief Solver-level check that the divB field is the divergence cleaned by psi: with
+     * psi = 0, d(psi/ch)/dt reduces to the propagation term -ch_a (div B)_a, with
+     * ch_a = sqrt(cs^2 + |B_a|^2 / (mu_0 rho_a)) as in the derivative kernel
+     */
+    void check_solver_div_b_consistency(const SolverFields &f, const std::string &name) {
+        std::vector<Tscal> minus_ch_div_b(f.h.size());
+        for (u32 a = 0; a < f.h.size(); a++) {
+            Tscal rho_a       = shamrock::sph::rho_h(f.pmass, f.h[a], f.hfact);
+            Tvec B_a          = f.b_on_rho[a] * rho_a;
+            Tscal ch_a        = sycl::sqrt(f.cs * f.cs + sycl::dot(B_a, B_a) / (f.mu_0 * rho_a));
+            minus_ch_div_b[a] = -ch_a * f.div_b[a];
+        }
+        Tscal err = max_rel_diff(f.dpsi_on_ch, minus_ch_div_b);
+        logger::raw_ln(name, ": max |dpsi/ch + ch divB| / max |ch divB| =", err);
+        REQUIRE_FLOAT_EQUAL_NAMED(name, err, 0.0, 1e-10);
+    }
+
+    /// Return the message of the std::runtime_error thrown by `f`, or "" if nothing is thrown
+    template<class Func>
+    std::string runtime_error_message(Func &&f) {
+        try {
+            f();
+        } catch (const std::runtime_error &e) {
+            return e.what();
+        }
+        return "";
+    }
+
 } // namespace
 
 NEW_TEST(Unittest, "shammodels/sph/mhd/density_weighting_sub_facts", 1) {
@@ -279,6 +484,41 @@ NEW_TEST(Unittest, "shammodels/sph/mhd/density_weighting_conservation", 1) {
 NEW_TEST(Unittest, "shammodels/sph/mhd/density_weighting_cleaning_energy", 1) {
     check_cleaning_energy<MHDDensityWeighting::Standard>();
     check_cleaning_energy<MHDDensityWeighting::Geometric>();
+}
+
+NEW_TEST(Unittest, "shammodels/sph/mhd/density_weighting_div_b_consistency", 1) {
+    check_div_b_consistency<MHDDensityWeighting::Standard>();
+    check_div_b_consistency<MHDDensityWeighting::Geometric>();
+}
+
+NEW_TEST(Unittest, "shammodels/sph/mhd/density_weighting_solver", 1) {
+    constexpr auto std_w = MHDDensityWeighting::Standard;
+    constexpr auto geo_w = MHDDensityWeighting::Geometric;
+
+    // density contrast of (1 + 0.5) / (1 - 0.5) = 3
+    SolverFields std_c = run_first_step(std_w, 0.5);
+    SolverFields geo_c = run_first_step(geo_w, 0.5);
+
+    REQUIRE(std_c.h.size() > 0);
+    REQUIRE_EQUAL(std_c.h.size(), geo_c.h.size());
+
+    // the divB field and the cleaning equation use the same divergence, in both modes
+    check_solver_div_b_consistency(std_c, "standard, contrast");
+    check_solver_div_b_consistency(geo_c, "geometric, contrast");
+
+    // the runtime weighting reaches both kernels: with a density contrast the divB fields
+    // differ (same setup, so the same particle order)
+    Tscal diff_c = max_rel_diff(geo_c.div_b, std_c.div_b);
+    logger::raw_ln("contrast: max |divB_geo - divB_std| / max |divB_std| =", diff_c);
+    REQUIRE_NAMED("weightings differ with a density contrast", diff_c > 1e-2);
+
+    // without contrast both weightings give the same divB, up to the round-off of h
+    SolverFields std_u = run_first_step(std_w, 0);
+    SolverFields geo_u = run_first_step(geo_w, 0);
+    check_solver_div_b_consistency(geo_u, "geometric, uniform");
+    Tscal diff_u = max_rel_diff(geo_u.div_b, std_u.div_b);
+    logger::raw_ln("uniform: max |divB_geo - divB_std| / max |divB_std| =", diff_u);
+    REQUIRE_FLOAT_EQUAL_NAMED("weightings agree at uniform density", diff_u, 0.0, 1e-8);
 }
 
 NEW_TEST(Unittest, "shammodels/sph/mhd/density_weighting_differs", 1) {
@@ -364,13 +604,18 @@ NEW_TEST(Unittest, "shammodels/sph/mhd/density_weighting_config", 1) {
         REQUIRE(cfg.get_density_weighting() == MHDDensityWeighting::Standard);
     }
 
-    // geometric weighting + non-ideal MHD is unimplemented
+    // geometric weighting + non-ideal MHD is unimplemented. Check the message: with
+    // experimental features off (the unit test default) the non-ideal MHD experimental check
+    // throws a std::runtime_error too, so the type alone does not prove the guard fired.
     {
         Cfg cfg{};
         NI v{};
         v.density_weighting = MHDDensityWeighting::Geometric;
         cfg.set(v);
-        REQUIRE_EXCEPTION_THROW(cfg.check_config(), std::runtime_error);
+        std::string msg = runtime_error_message([&]() {
+            cfg.check_config();
+        });
+        REQUIRE(msg.find("Geometric density weighting") != std::string::npos);
     }
 
     // geometric weighting + ideal MHD is fine

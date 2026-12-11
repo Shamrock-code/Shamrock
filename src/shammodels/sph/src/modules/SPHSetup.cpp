@@ -655,6 +655,14 @@ void shammodels::sph::modules::SPHSetup<Tvec, SPHKernel>::apply_setup_new(
         shambase::Timer time_get_index_per_ranks;
         time_get_index_per_ranks.start();
 
+        // empty-range kernel launch in compute_patch_owner crashes the SSCP host backend with an
+        // integer division by zero
+        if (to_insert.get_obj_cnt() == 0) {
+            time_get_index_per_ranks.stop();
+            timer_result = time_get_index_per_ranks.elapsed_sec();
+            return std::unordered_map<i32, std::vector<u32>>{};
+        }
+
         SerialPatchTree<Tvec> sptree = SerialPatchTree<Tvec>::build(sched);
         sptree.attach_buf();
 

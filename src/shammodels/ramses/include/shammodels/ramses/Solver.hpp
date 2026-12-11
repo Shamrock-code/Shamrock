@@ -85,8 +85,6 @@ namespace shammodels::basegodunov {
 
         Solver(ShamrockCtx &context) : context(context) {}
 
-        void do_debug_vtk_dump(std::string filename);
-
         inline void print_timestep_logs() {
             if (shamcomm::world_rank() == 0) {
                 // logger::info_ln("Godunov", "iteration since start :",

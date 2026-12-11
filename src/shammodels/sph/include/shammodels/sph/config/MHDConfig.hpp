@@ -19,6 +19,7 @@
 
 #include "shambase/exception.hpp"
 #include "shambase/memory.hpp"
+#include "sham/format/format.hpp"
 #include "shambackends/vec.hpp"
 #include "shamcomm/worldInfo.hpp"
 #include "shammodels/common/config/enum_MHDDensityWeighting.hpp"
@@ -45,7 +46,7 @@ struct shammodels::sph::MHDConfig {
     struct None {};
 
     struct IdealMhdConstrainedHyperPara {
-        Tscal sigma_mhd                       = 0.1;
+        Tscal sigma_mhd                       = 1.; // 0.1
         Tscal alpha_B                         = 1.;
         TensileCorrection tensile_corr        = TensileCorrection::Borve;
         MHDDensityWeighting density_weighting = MHDDensityWeighting::Standard;
@@ -89,11 +90,23 @@ struct shammodels::sph::MHDConfig {
         return is_B;
     }
 
-    inline bool has_psi_field() {
+    inline bool has_psi_field() const {
         bool is_psi = bool(std::get_if<IdealMhdConstrainedHyperPara>(&configMHD))
                       || bool(std::get_if<NonIdealMHD>(&configMHD));
         return is_psi;
     }
+
+    inline Tscal get_sigma_mhd() const {
+        if (const IdealMhdConstrainedHyperPara *v
+            = std::get_if<IdealMhdConstrainedHyperPara>(&configMHD)) {
+            return v->sigma_mhd;
+        } else if (const NonIdealMHD *v = std::get_if<NonIdealMHD>(&configMHD)) {
+            return v->sigma_mhd;
+        }
+        return 0;
+    }
+
+    inline bool do_div_b_cleaning() const { return has_psi_field() && get_sigma_mhd() > 0; }
 
     inline bool has_div_b_field() { return has_b_field(); }
 
@@ -175,6 +188,17 @@ struct shammodels::sph::MHDConfig {
     }
 
     inline void check_config() {
+
+        if (has_psi_field()) {
+            //  the stability limit of the leapfrog predictor-corrector for d(psi/ch)/dt = -sigma ch
+            //  (psi/ch) / h
+            Tscal sigma_mhd = get_sigma_mhd();
+            if (!(sigma_mhd >= 0 && sigma_mhd <= 2)) {
+                shambase::throw_with_loc<std::invalid_argument>(sham::format(
+                    "sigma_mhd must be in [0, 2] (0 disables the divergence cleaning), got {}",
+                    sigma_mhd));
+            }
+        }
 
         if (do_nimhd()) {
 

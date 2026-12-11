@@ -100,6 +100,7 @@ namespace shammodels::sph {
         }
 
         inline void set_cfl_cour(Tscal cfl_cour) {
+            solver.solver_config.check_cfl_cour(cfl_cour);
             solver.solver_config.cfl_config.cfl_cour = cfl_cour;
         }
         inline void set_cfl_force(Tscal cfl_force) {

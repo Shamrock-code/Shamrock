@@ -220,6 +220,8 @@ namespace shammodels::sph::pybindings {
     Parameters
     ----------
     sigma_mhd : float
+        Ratio of parabolic to hyperbolic divergence cleaning, in
+        [0, 2]. 0 disables the divergence cleaning entirely. With MHD, cfl_cour must be <= 1.
     alpha_B : float, default 1.0
     tensile_corr : TensileCorrection, default TensileCorrection.Borve
         Tensile instability correction.
@@ -266,6 +268,8 @@ namespace shammodels::sph::pybindings {
     Parameters
     ----------
     sigma_mhd : float
+        Ratio of parabolic to hyperbolic divergence cleaning, in
+        [0, 2]. 0 disables the divergence cleaning entirely. With MHD, cfl_cour must be <= 1.
     etaO, etaH, etaAD : float
         Ohmic, Hall and ambipolar diffusion coefficients (or the C_O, C_H, C_AD
         coefficients when eta_semi_constant is set).

@@ -4835,6 +4835,8 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
                 compute_cfl_NIMHD = node;
             }
 
+            // C_cour h / sqrt(cs^2 + vA^2): the cleaning limit, but also the only timestep limit on
+            // the fast magnetosonic speed @@@
             std::shared_ptr<ComputeCFLDivBCleaning<Tscal>> compute_cfl_divB_cleaning;
             if (has_psi_field) {
                 compute_cfl_divB_cleaning = std::make_shared<ComputeCFLDivBCleaning<Tscal>>();

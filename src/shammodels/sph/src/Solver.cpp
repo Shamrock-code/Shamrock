@@ -3232,6 +3232,20 @@ void shammodels::sph::Solver<Tvec, Kern>::init_add_ext_forces_graph() {
                     add_axyz_ext,
                 }));
 
+        solver_graph.register_edge(
+            "ext_force_axyz_dep_v",
+            Field<Tvec>(1, "axyz_dep_v", "\\mathbf{a}_{\\rm ext}(\\mathbf{v})"));
+
+        auto reset_axyz_dep_v
+            = solver_graph.register_node("ext_force_reset_axyz_dep_v", SetFieldValue<Tvec>{1});
+        shambase::get_check_ref(reset_axyz_dep_v)
+            .set_edges(solver_graph, "field_sizes", "ext_force_axyz_dep_v");
+
+        // axyz <- axyz + axyz_dep_v
+        auto add_axyz_dep_v = solver_graph.register_node("add_axyz_dep_v", NodeXPY<Tvec>{1});
+        shambase::get_check_ref(add_axyz_dep_v)
+            .set_edges(solver_graph, "field_sizes", "ext_force_axyz_dep_v", "field_axyz");
+
         auto set_has_ext_forces
             = register_constant_set<bool>(solver_graph, "ext_force_has_ext_forces", [&]() {
                   return !solver_config.ext_force_config.ext_forces.empty();
@@ -3246,8 +3260,9 @@ void shammodels::sph::Solver<Tvec, Kern>::init_add_ext_forces_graph() {
                   return solver_config.get_constant_c();
               });
 
-        bool is_G_needed = false;
-        bool is_c_needed = false;
+        bool is_G_needed      = false;
+        bool is_c_needed      = false;
+        bool has_dep_v_forces = false;
 
         for (auto var_force : solver_config.ext_force_config.ext_forces) {
             if (EF_PointMass *ext_force = std::get_if<EF_PointMass>(&var_force.val)) {
@@ -3257,16 +3272,19 @@ void shammodels::sph::Solver<Tvec, Kern>::init_add_ext_forces_graph() {
                 is_c_needed = true;
             } else if (
                 EF_LenseThirring *ext_force = std::get_if<EF_LenseThirring>(&var_force.val)) {
-                is_G_needed = true;
-                is_c_needed = true;
+                is_G_needed      = true;
+                is_c_needed      = true;
+                has_dep_v_forces = true;
             } else if (
                 EF_ShearingBoxForce *ext_force = std::get_if<EF_ShearingBoxForce>(&var_force.val)) {
+                has_dep_v_forces = true;
             } else if (
                 EF_VerticalDiscPotential *ext_force
                 = std::get_if<EF_VerticalDiscPotential>(&var_force.val)) {
             } else if (
                 EF_VelocityDissipation *ext_force
                 = std::get_if<EF_VelocityDissipation>(&var_force.val)) {
+                has_dep_v_forces = true;
             } else {
                 shambase::throw_unimplemented("this force is not handled, yet ...");
             }
@@ -3285,6 +3303,9 @@ void shammodels::sph::Solver<Tvec, Kern>::init_add_ext_forces_graph() {
         add_ext_forces_seq.push_back(set_field_vxyz);
         add_ext_forces_seq.push_back(set_field_axyz);
         add_ext_forces_seq.push_back(set_field_sizes);
+        if (has_dep_v_forces) {
+            add_ext_forces_seq.push_back(reset_axyz_dep_v);
+        }
 
         for (u32 i = 0; i < solver_config.ext_force_config.ext_forces.size(); i++) {
 
@@ -3346,7 +3367,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_add_ext_forces_graph() {
                         "ext_force_field_xyz",
                         "field_vxyz",
                         "field_sizes",
-                        "field_axyz");
+                        "ext_force_axyz_dep_v");
 
                 add_ext_forces_seq.push_back(set_cmass);
                 add_ext_forces_seq.push_back(set_central_pos);
@@ -3384,7 +3405,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_add_ext_forces_graph() {
                         "ext_force_field_xyz",
                         "field_vxyz",
                         "field_sizes",
-                        "field_axyz");
+                        "ext_force_axyz_dep_v");
 
                 add_ext_forces_seq.push_back(set_Omega_0);
                 add_ext_forces_seq.push_back(set_q);
@@ -3408,7 +3429,12 @@ void shammodels::sph::Solver<Tvec, Kern>::init_add_ext_forces_graph() {
                     prefix_velocity_dissipation,
                     shammodels::common::modules::AddForceVelocityDissipation<Tvec>());
                 shambase::get_check_ref(add_force_velocity_dissipation)
-                    .set_edges(solver_graph, prefix_eta, "field_vxyz", "field_sizes", "field_axyz");
+                    .set_edges(
+                        solver_graph,
+                        prefix_eta,
+                        "field_vxyz",
+                        "field_sizes",
+                        "ext_force_axyz_dep_v");
 
                 add_ext_forces_seq.push_back(set_eta);
                 add_ext_forces_seq.push_back(
@@ -3417,6 +3443,15 @@ void shammodels::sph::Solver<Tvec, Kern>::init_add_ext_forces_graph() {
             } else {
                 shambase::throw_unimplemented("this force is not handled, yet ...");
             }
+        }
+
+        if (has_dep_v_forces) {
+            // computes axyz_dep_v only, can be evaluated alone (e.g. RESPA implicit kick)
+            auto compute_dep_v = solver_graph.register_node(
+                "ext_force_compute_dep_v",
+                OperationSequence(
+                    "Compute velocity dependent external forces", std::move(add_ext_forces_seq)));
+            add_ext_forces_seq = {compute_dep_v, add_axyz_dep_v};
         }
 
         // skipped when there are no external forces
@@ -3434,8 +3469,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_add_ext_forces_graph() {
             OperationSequence(
                 "External forces",
                 {
-                    // axyz <- axyz + axyz_ext, must come before the velocity dependent forces which
-                    // are added directly to axyz
+                    // axyz <- axyz + axyz_ext, then axyz <- axyz + axyz_dep_v
                     add_axyz_ext_seq,
                     set_has_ext_forces,
                     if_has_ext_forces,

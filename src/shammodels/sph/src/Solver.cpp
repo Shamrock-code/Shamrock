@@ -1398,6 +1398,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             seq.push_back(solver_graph.get_node_ptr_base("part killing step"));
         }
         seq.push_back(solver_graph.get_node_ptr_base("sink ext force"));
+        seq.push_back(solver_graph.get_node_ptr_base("compute_ext_forces_indep_v"));
 
         storage.solver_sequence = solver_graph.register_node(
             "time_step", OperationSequence("time step", std::move(seq)));
@@ -3476,62 +3477,27 @@ void shammodels::sph::Solver<Tvec, Kern>::init_ext_forces_indep_v_graph() {
 
         SolverGraph &solvergraph = storage.solver_graph;
 
-        PatchDataLayerLayout &pdl = scheduler().pdl_old();
-
-        const u32 iaxyz_ext = pdl.get_field_idx<Tvec>("axyz_ext");
-
-        auto field_xyz
-            = solvergraph.register_edge("ext_force_indep_v_field_xyz", FieldRefs<Tvec>("", ""));
-        auto field_axyz_ext = solvergraph.register_edge(
-            "ext_force_indep_v_field_axyz_ext",
-            FieldRefs<Tvec>("axyz_ext", "\\mathbf{a}_{\\rm ext}"));
-        auto sizes = solvergraph.register_edge("sizes", Indexes<u32>("", ""));
-
-        auto set_field_xyz = solvergraph.register_node(
-            "ext_force_indep_v_set_field_xyz",
-            NodeSetEdge<FieldRefs<Tvec>>([&](FieldRefs<Tvec> &field_xyz_edge) {
-                DDPatchDataFieldRef<Tvec> field_xyz_refs = {};
-                scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
-                    auto &field = pdat.get_field<Tvec>(0);
-                    field_xyz_refs.add_obj(p.id_patch, std::ref(field));
-                });
-                field_xyz_edge.set_refs(field_xyz_refs);
-            }));
-        shambase::get_check_ref(set_field_xyz).set_edges(field_xyz);
-
-        auto set_field_axyz_ext = solvergraph.register_node(
-            "ext_force_indep_v_set_field_axyz_ext",
-            NodeSetEdge<FieldRefs<Tvec>>([&, iaxyz_ext](FieldRefs<Tvec> &field_axyz_ext_edge) {
-                DDPatchDataFieldRef<Tvec> field_axyz_ext_refs = {};
-                scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
-                    auto &field = pdat.get_field<Tvec>(iaxyz_ext);
-                    field_axyz_ext_refs.add_obj(p.id_patch, std::ref(field));
-                });
-                field_axyz_ext_edge.set_refs(field_axyz_ext_refs);
-            }));
-        shambase::get_check_ref(set_field_axyz_ext).set_edges(field_axyz_ext);
-
-        auto set_sizes = solvergraph.register_node(
-            "set_sizes", NodeSetEdge<Indexes<u32>>([&](Indexes<u32> &sizes) {
-                sizes.indexes = {};
-                scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
-                    sizes.indexes.add_obj(p.id_patch, pdat.get_obj_cnt());
-                });
-            }));
-        shambase::get_check_ref(set_sizes).set_edges(sizes);
+        auto attach_fields = solvergraph.register_node(
+            "ext_force_attach_fields",
+            OperationSequence(
+                "attach fields (external forces)",
+                {
+                    solvergraph.get_node_ptr_base("set_scheduler_patchdata"),
+                    solvergraph.get_node_ptr_base("attach_part_counts"),
+                    solvergraph.get_node_ptr_base("attach_xyz"),
+                    solvergraph.get_node_ptr_base("attach_axyz_ext"),
+                }));
 
         // one value per particle, set to zero
         auto reset_axyz_ext = solvergraph.register_node("reset_axyz_ext", SetFieldValue<Tvec>{1});
-        shambase::get_check_ref(reset_axyz_ext)
-            .set_edges(solvergraph, "sizes", "ext_force_indep_v_field_axyz_ext");
+        shambase::get_check_ref(reset_axyz_ext).set_edges(solvergraph, "part_counts", "axyz_ext");
 
         auto reset_axyz_ext_seq = solvergraph.register_node(
             "reset_axyz_ext_seq",
             OperationSequence(
                 "Reset axyz_ext",
                 {
-                    set_field_axyz_ext,
-                    set_sizes,
+                    attach_fields,
                     reset_axyz_ext,
                 }));
 
@@ -3549,9 +3515,6 @@ void shammodels::sph::Solver<Tvec, Kern>::init_ext_forces_indep_v_graph() {
               });
 
         std::vector<std::shared_ptr<INode>> add_ext_forces_seq{};
-        add_ext_forces_seq.push_back(set_field_xyz);
-        add_ext_forces_seq.push_back(set_field_axyz_ext);
-        add_ext_forces_seq.push_back(set_sizes);
         add_ext_forces_seq.push_back(set_constant_G);
         add_ext_forces_seq.push_back(set_constant_c);
 
@@ -3580,9 +3543,9 @@ void shammodels::sph::Solver<Tvec, Kern>::init_ext_forces_indep_v_graph() {
                         "ext_force_indep_v_constant_G",
                         prefix + "central_mass",
                         prefix + "central_pos",
-                        "ext_force_indep_v_field_xyz",
-                        "sizes",
-                        "ext_force_indep_v_field_axyz_ext");
+                        "xyz",
+                        "part_counts",
+                        "axyz_ext");
 
                 add_ext_forces_seq.push_back(solvergraph.register_node(
                     prefix + "seq",
@@ -3614,9 +3577,9 @@ void shammodels::sph::Solver<Tvec, Kern>::init_ext_forces_indep_v_graph() {
                         "ext_force_indep_v_constant_c",
                         prefix + "central_mass",
                         prefix + "central_pos",
-                        "ext_force_indep_v_field_xyz",
-                        "sizes",
-                        "ext_force_indep_v_field_axyz_ext");
+                        "xyz",
+                        "part_counts",
+                        "axyz_ext");
 
                 add_ext_forces_seq.push_back(solvergraph.register_node(
                     prefix + "seq",
@@ -3648,9 +3611,9 @@ void shammodels::sph::Solver<Tvec, Kern>::init_ext_forces_indep_v_graph() {
                         "ext_force_indep_v_constant_G",
                         prefix + "central_mass",
                         prefix + "central_pos",
-                        "ext_force_indep_v_field_xyz",
-                        "sizes",
-                        "ext_force_indep_v_field_axyz_ext");
+                        "xyz",
+                        "part_counts",
+                        "axyz_ext");
 
                 add_ext_forces_seq.push_back(solvergraph.register_node(
                     prefix + "seq",
@@ -3673,12 +3636,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_ext_forces_indep_v_graph() {
                 auto add_force_shearing_box_inertial_part = solvergraph.register_node(
                     prefix + "add_force", common::modules::AddForceShearingBoxInertialPart<Tvec>{});
                 shambase::get_check_ref(add_force_shearing_box_inertial_part)
-                    .set_edges(
-                        solvergraph,
-                        prefix + "eta",
-                        "ext_force_indep_v_field_xyz",
-                        "sizes",
-                        "ext_force_indep_v_field_axyz_ext");
+                    .set_edges(solvergraph, prefix + "eta", "xyz", "part_counts", "axyz_ext");
 
                 add_ext_forces_seq.push_back(solvergraph.register_node(
                     prefix + "seq",
@@ -3710,9 +3668,9 @@ void shammodels::sph::Solver<Tvec, Kern>::init_ext_forces_indep_v_graph() {
                         "ext_force_indep_v_constant_G",
                         prefix + "central_mass",
                         prefix + "R0",
-                        "ext_force_indep_v_field_xyz",
-                        "sizes",
-                        "ext_force_indep_v_field_axyz_ext");
+                        "xyz",
+                        "part_counts",
+                        "axyz_ext");
 
                 add_ext_forces_seq.push_back(solvergraph.register_node(
                     prefix + "seq",
@@ -3844,8 +3802,6 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
 
         shambase::get_check_ref(storage.solver_sequence).evaluate();
     }
-
-    storage.solver_graph.get_node_ref_base("compute_ext_forces_indep_v").evaluate();
 
     gen_serial_patch_tree();
 

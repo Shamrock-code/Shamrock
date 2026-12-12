@@ -165,7 +165,7 @@ ax_mass.legend(loc="upper left")
 
 # bottom axis: CFL multiplier (C_cour = C_force = 0.1 for a multiplier of 1),
 # top axis: the corresponding time step in units of t_coag
-ax_mass.set_xlabel(r"CFL multiplier ($C_{\rm cour} = C_{\rm force} = 0.1 \times$)")
+ax_mass.set_xlabel("CFL multiplier")
 ax_mass.xaxis.set_minor_formatter(mpl.ticker.NullFormatter())
 ax_mass.set_xticks(cfl, [f"{f:g}" for f in cfl_factors])
 

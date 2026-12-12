@@ -108,23 +108,28 @@ void shammodels::basegodunov::Model<Tvec, TgridVec>::dump_vtk(std::string filena
 
         u64 num_obj = sched.get_rank_count();
 
-        std::unique_ptr<sycl::buffer<TgridVec>> pos1 = sched.rankgather_field<TgridVec>(0);
-        std::unique_ptr<sycl::buffer<TgridVec>> pos2 = sched.rankgather_field<TgridVec>(1);
+        sham::DeviceBuffer<TgridVec> pos1 = sched.rankgather_field<TgridVec>(0);
+        sham::DeviceBuffer<TgridVec> pos2 = sched.rankgather_field<TgridVec>(1);
 
-        sycl::buffer<Tvec> pos_min_cell(num_obj * block_size);
-        sycl::buffer<Tvec> pos_max_cell(num_obj * block_size);
+        auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
+
+        sham::DeviceBuffer<Tvec> pos_min_cell(num_obj * block_size, dev_sched);
+        sham::DeviceBuffer<Tvec> pos_max_cell(num_obj * block_size, dev_sched);
 
         if (num_obj > 0) {
+            using Block = typename Solver::AMRBlock;
 
-            shamsys::instance::get_compute_queue().submit([&, block_size](sycl::handler &cgh) {
-                sycl::accessor acc_p1{shambase::get_check_ref(pos1), cgh, sycl::read_only};
-                sycl::accessor acc_p2{shambase::get_check_ref(pos2), cgh, sycl::read_only};
-                sycl::accessor cell_min{pos_min_cell, cgh, sycl::write_only, sycl::no_init};
-                sycl::accessor cell_max{pos_max_cell, cgh, sycl::write_only, sycl::no_init};
-
-                using Block = typename Solver::AMRBlock;
-
-                shambase::parallel_for(cgh, num_obj, "rescale cells", [=](u64 id_a) {
+            sham::kernel_call(
+                shambase::get_check_ref(dev_sched).get_queue(),
+                sham::MultiRef{pos1, pos2},
+                sham::MultiRef{pos_min_cell, pos_max_cell},
+                num_obj,
+                [block_size](
+                    u32 id_a,
+                    const TgridVec *__restrict acc_p1,
+                    const TgridVec *__restrict acc_p2,
+                    Tvec *__restrict cell_min,
+                    Tvec *__restrict cell_max) {
                     Tvec block_min = acc_p1[id_a].template convert<Tscal>();
                     Tvec block_max = acc_p2[id_a].template convert<Tscal>();
 
@@ -144,7 +149,6 @@ void shammodels::basegodunov::Model<Tvec, TgridVec>::dump_vtk(std::string filena
                         }
                     }
                 });
-            });
         }
 
         writer.write_voxel_cells(pos_min_cell, pos_max_cell, num_obj * block_size);
@@ -158,13 +162,13 @@ void shammodels::basegodunov::Model<Tvec, TgridVec>::dump_vtk(std::string filena
         }
         writer.add_field_data_section(fieldnum);
 
-        std::unique_ptr<sycl::buffer<Tscal>> fields_rho = sched.rankgather_field<Tscal>(2);
+        sham::DeviceBuffer<Tscal> fields_rho = sched.rankgather_field<Tscal>(2);
         writer.write_field("rho", fields_rho, num_obj * block_size);
 
-        std::unique_ptr<sycl::buffer<Tvec>> fields_vel = sched.rankgather_field<Tvec>(3);
+        sham::DeviceBuffer<Tvec> fields_vel = sched.rankgather_field<Tvec>(3);
         writer.write_field("rhovel", fields_vel, num_obj * block_size);
 
-        std::unique_ptr<sycl::buffer<Tscal>> fields_eint = sched.rankgather_field<Tscal>(4);
+        sham::DeviceBuffer<Tscal> fields_eint = sched.rankgather_field<Tscal>(4);
         writer.write_field("rhoetot", fields_eint, num_obj * block_size);
 
         if (solver.solver_config.is_dust_on()) {
@@ -174,29 +178,28 @@ void shammodels::basegodunov::Model<Tvec, TgridVec>::dump_vtk(std::string filena
             const u32 irho_dust                        = pdl.get_field_idx<Tscal>("rho_dust");
             const u32 irhovel_dust                     = pdl.get_field_idx<Tvec>("rhovel_dust");
 
-            std::unique_ptr<sycl::buffer<Tscal>> fields_rho_dust
-                = sched.rankgather_field<Tscal>(irho_dust);
+            sham::DeviceBuffer<Tscal> fields_rho_dust = sched.rankgather_field<Tscal>(irho_dust);
             // writer.write_field("rho_dust", fields_rho_dust, ndust*num_obj*block_size);
 
-            if (fields_rho_dust) {
-                u32 nobj   = fields_rho_dust->size();
+            {
+                u32 nobj   = fields_rho_dust.get_size();
                 u32 nsplit = ndust;
 
                 for (u32 off = 0; off < nsplit; off++) {
 
-                    sycl::buffer<Tscal> partition(nobj / nsplit);
+                    sham::DeviceBuffer<Tscal> partition(nobj / nsplit, dev_sched);
 
-                    shamsys::instance::get_compute_queue()
-                        .submit([&, off, nsplit](sycl::handler &cgh) {
-                            sycl::accessor out{partition, cgh, sycl::write_only, sycl::no_init};
-                            sycl::accessor in{*fields_rho_dust, cgh, sycl::read_only};
-
-                            shambase::parallel_for(
-                                cgh, nobj / nsplit, "split field for dump", [=](u64 i) {
-                                    out[i] = in[i * nsplit + off];
-                                });
-                        })
-                        .wait();
+                    if (nobj / nsplit > 0) {
+                        sham::kernel_call(
+                            shambase::get_check_ref(dev_sched).get_queue(),
+                            sham::MultiRef{fields_rho_dust},
+                            sham::MultiRef{partition},
+                            nobj / nsplit,
+                            [off,
+                             nsplit](u32 i, const Tscal *__restrict in, Tscal *__restrict out) {
+                                out[i] = in[i * nsplit + off];
+                            });
+                    }
 
                     writer.write_field(
                         std::string("rho_dust") + std::to_string(off),
@@ -205,27 +208,26 @@ void shammodels::basegodunov::Model<Tvec, TgridVec>::dump_vtk(std::string filena
                 }
             }
 
-            std::unique_ptr<sycl::buffer<Tvec>> fields_vel_dust
-                = sched.rankgather_field<Tvec>(irhovel_dust);
-            if (fields_vel_dust) {
-                u32 nobj   = fields_vel_dust->size();
+            sham::DeviceBuffer<Tvec> fields_vel_dust = sched.rankgather_field<Tvec>(irhovel_dust);
+
+            {
+                u32 nobj   = fields_vel_dust.get_size();
                 u32 nsplit = ndust;
 
                 for (u32 off = 0; off < nsplit; off++) {
 
-                    sycl::buffer<Tvec> partition(nobj / nsplit);
+                    sham::DeviceBuffer<Tvec> partition(nobj / nsplit, dev_sched);
 
-                    shamsys::instance::get_compute_queue()
-                        .submit([&, off, nsplit](sycl::handler &cgh) {
-                            sycl::accessor out{partition, cgh, sycl::write_only, sycl::no_init};
-                            sycl::accessor in{*fields_vel_dust, cgh, sycl::read_only};
-
-                            shambase::parallel_for(
-                                cgh, nobj / nsplit, "split field for dump", [=](u64 i) {
-                                    out[i] = in[i * nsplit + off];
-                                });
-                        })
-                        .wait();
+                    if (nobj / nsplit > 0) {
+                        sham::kernel_call(
+                            shambase::get_check_ref(dev_sched).get_queue(),
+                            sham::MultiRef{fields_vel_dust},
+                            sham::MultiRef{partition},
+                            nobj / nsplit,
+                            [off, nsplit](u32 i, const Tvec *__restrict in, Tvec *__restrict out) {
+                                out[i] = in[i * nsplit + off];
+                            });
+                    }
 
                     writer.write_field(
                         std::string("rhovel_dust") + std::to_string(off),

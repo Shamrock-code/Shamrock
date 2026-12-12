@@ -40,6 +40,7 @@
 #include "shamrock/patch/Patch.hpp"
 // #include "shamrock/legacy/patch/patchdata_buffer.hpp"
 #include "scheduler_patch_list.hpp"
+#include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/math.hpp"
 #include "shamrock/patch/PatchDataLayer.hpp"
 #include "shamrock/patch/PatchDataLayerLayout.hpp"
@@ -467,38 +468,34 @@ class PatchScheduler {
         return shamalgs::collective::allreduce_sum(part_cnt);
     }
 
+    /**
+     * @brief Gather a field of every local patch into one buffer, in patch id order
+     *
+     * @tparam T field type
+     * @param field_idx index of the field in the layer layout
+     * @return a buffer of size `get_rank_count() * nvar` (empty if this rank holds no object)
+     */
     template<class T>
-    inline std::unique_ptr<sycl::buffer<T>> rankgather_field(u32 field_idx) {
+    inline sham::DeviceBuffer<T> rankgather_field(u32 field_idx) {
         StackEntry stack_loc{};
-        std::unique_ptr<sycl::buffer<T>> ret;
 
         auto fd  = pdl_old().get_field<T>(field_idx);
         u64 nvar = fd.nvar;
 
         u64 num_obj = get_rank_count();
 
-        if (num_obj > 0) {
-            ret = std::make_unique<sycl::buffer<T>>(num_obj * nvar);
+        sham::DeviceBuffer<T> ret(num_obj * nvar, shamsys::instance::get_compute_scheduler_ptr());
 
-            using namespace shamrock::patch;
+        using namespace shamrock::patch;
 
-            u64 ptr = 0; // TODO accumulate_field() in scheduler ?
-            for_each_patch_data_ordered([&](u64 id_patch, Patch cur_p, PatchDataLayer &pdat) {
-                using namespace shamalgs::memory;
-                using namespace shambase;
-
-                if (pdat.get_obj_cnt() > 0) {
-                    write_with_offset_into(
-                        shamsys::instance::get_compute_scheduler().get_queue(),
-                        get_check_ref(ret),
-                        pdat.get_field<T>(field_idx).get_buf(),
-                        ptr,
-                        pdat.get_obj_cnt() * nvar);
-
-                    ptr += pdat.get_obj_cnt() * nvar;
-                }
-            });
-        }
+        u64 ptr = 0; // TODO accumulate_field() in scheduler ?
+        for_each_patch_data_ordered([&](u64 id_patch, Patch cur_p, PatchDataLayer &pdat) {
+            u64 cnt = pdat.get_obj_cnt() * nvar;
+            if (cnt > 0) {
+                pdat.get_field<T>(field_idx).get_buf().copy_range_offset(0, cnt, ret, ptr);
+                ptr += cnt;
+            }
+        });
 
         return ret;
     }

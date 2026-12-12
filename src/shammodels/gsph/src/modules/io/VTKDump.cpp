@@ -36,7 +36,7 @@ namespace {
         shamlog_debug_mpi_ln("gsph::vtk", "rank count =", num_obj);
 
         const u32 ixyz = sched.pdl_old().get_field_idx<Tvec>(shammodels::gsph::names::common::xyz);
-        std::unique_ptr<sycl::buffer<Tvec>> pos = sched.rankgather_field<Tvec>(ixyz);
+        sham::DeviceBuffer<Tvec> pos = sched.rankgather_field<Tvec>(ixyz);
 
         writer.write_points(pos, num_obj);
 
@@ -115,13 +115,9 @@ namespace {
         using namespace shamrock::patch;
         u64 num_obj = sched.get_rank_count();
 
-        if (num_obj > 0) {
-            std::unique_ptr<sycl::buffer<T>> field_vals = sched.rankgather_field<T>(field_idx);
+        sham::DeviceBuffer<T> field_vals = sched.rankgather_field<T>(field_idx);
 
-            writer.write_field(field_dump_name, field_vals, num_obj);
-        } else {
-            writer.write_field_no_buf<T>(field_dump_name);
-        }
+        writer.write_field(field_dump_name, field_vals, num_obj);
     }
 
 } // anonymous namespace

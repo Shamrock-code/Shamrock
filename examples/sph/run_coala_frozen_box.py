@@ -547,7 +547,6 @@ def plot_particle(itrack, filename):
     fig = plt.figure(figsize=(SINGLE_COLUMN_WIDTH, 4.2), layout="constrained", dpi=dpi)
     ax, ax_err = fig.subplots(2, 1, sharex=True, height_ratios=[3, 1])
 
-    fig.suptitle(r"particle with the largest $\max_j |\Delta v_j|$")
 
     for i in i_plot:
         c = time_cmap(time_norm((t_rec[i] - t_rec[0]) / t_coag))

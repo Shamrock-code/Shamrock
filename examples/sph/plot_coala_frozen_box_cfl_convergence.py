@@ -124,11 +124,12 @@ for name in ["max_eps_err", "max_mass_err_box", "max_mass_err_max_dv_particle"]:
 
 os.makedirs(out_folder, exist_ok=True)
 
-# Equal relative scaling on both axes (one decade in x has the same length as
-# one decade in y), so a convergence order p appears as a slope p.
+# Top panel: equal relative scaling on both axes (one decade in x has the same
+# length as one decade in y), so a convergence order p appears as a slope p.
+# The bottom panel spans too many decades for that, it uses a fixed aspect.
 xlim = (0.16, 1.5)
 ylim_eps = (2.4e-4, 7.5e-4)
-ylim_mass = (2e-5, 1.3e-3)
+ylim_mass = (2e-5, 6e-3)
 
 
 def decades(lim):
@@ -136,7 +137,7 @@ def decades(lim):
 
 
 box_eps = decades(ylim_eps) / decades(xlim)
-box_mass = decades(ylim_mass) / decades(xlim)
+box_mass = 0.6
 
 # axes width ~2.4 in, plus room for labels
 fig_height = 2.4 * (box_eps + box_mass) + 1.0

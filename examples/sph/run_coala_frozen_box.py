@@ -27,8 +27,9 @@ the :math:`\\Delta v_j(t)` of that particle interpolated in time from the
 records. Both should match. The total dust mass conservation is also checked.
 
 Environment variables: NSIDE (particles = NSIDE^3, default 16), NDUST (number
-of dust bins, default 20), T_END_TCOAG (duration in units of the initial
-coagulation time t_coag of the tracked particle, default 4).
+of dust bins, default 20), CFL_FACTOR (multiplies every CFL coefficient,
+default 1), T_END_TCOAG (duration in units of the initial coagulation time
+t_coag of the tracked particle, default 4).
 
 The box has no orbit, so times are given in units of t_coag, the initial
 growth time of the mass-weighted mean grain size of the tracked particle:
@@ -161,8 +162,11 @@ K0_multiplier = 1
 
 # Time
 t_end_tcoag = float(os.environ.get("T_END_TCOAG", "4.0"))  # duration in units of t_coag
-cfl_cour = 0.1
-cfl_force = 0.1
+cfl_factor = float(
+    os.environ.get("CFL_FACTOR", "1.0")
+)  # multiplies every CFL coefficient
+cfl_cour = 0.1 * cfl_factor
+cfl_force = 0.1 * cfl_factor
 
 # Tracked particles: quantiles of max_j |delta_v_j| over the particles
 # Tracked particle: the one with the largest max_j |delta_v_j|
@@ -182,7 +186,7 @@ dpi = 250
 SINGLE_COLUMN_WIDTH = 88 / 25.4  # in, A&A single column
 
 # Paths
-sim_folder = f"_to_trash/coala_frozen_box_{nside}_{ndust}/"
+sim_folder = f"_to_trash/coala_frozen_box_{nside}_{ndust}_cfl{cfl_factor:g}/"
 history_file = sim_folder + "tracked_history.npz"
 
 # %%
@@ -219,8 +223,8 @@ cfg.set_artif_viscosity_VaryingCD10(
 cfg.set_dust_mode_monofluid_tva(
     nvar=ndust,
     pure_diffusion_mode=True,  # dv/dt = 0 and du/dt = 0
-    C_1_fluid=0.1,
-    C_drift=1.0,
+    C_1_fluid=0.1 * cfl_factor,
+    C_drift=1.0 * cfl_factor,
     cfl_density_threshold=1e-50,
     disable_dust_fluid_derivatives=True,  # ds_j/dt = 0 except the coagulation source term
 )

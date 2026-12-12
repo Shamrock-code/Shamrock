@@ -520,13 +520,14 @@ def plot_particle(itrack, filename):
     cbar.set_label(r"$t / t_{\rm coag}$")
 
     fig.align_ylabels()
-    plt.savefig(filename)
+    for ext in ["png", "pdf"]:
+        plt.savefig(f"{filename}.{ext}")
     return fig
 
 
 if shamrock.sys.world_rank() == 0:
     for itrack in range(ntrack):
-        plot_particle(itrack, sim_folder + "eps_vs_s_max_dv_particle.png")
+        plot_particle(itrack, sim_folder + "eps_vs_s_max_dv_particle")
 
     plt.show()
 
@@ -596,7 +597,8 @@ if shamrock.sys.world_rank() == 0:
     ax_m.set_xlabel(r"$t / t_{\rm coag}$")
     ax_m.ticklabel_format(axis="y", style="sci", scilimits=(0, 0))
     ax_m.legend(loc="lower left")
-    plt.savefig(sim_folder + "dust_mass_conservation.png")
+    for ext in ["png", "pdf"]:
+        plt.savefig(sim_folder + f"dust_mass_conservation.{ext}")
     plt.show()
 
 # %%

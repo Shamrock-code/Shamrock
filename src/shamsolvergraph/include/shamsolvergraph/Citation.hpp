@@ -41,7 +41,43 @@ namespace shamrock::solvergraph {
     /// One use of a paper: the label of the citing node, and the note it gave
     using CitationUse = std::pair<std::string, std::string>;
 
-    /// Citation key -> its uses, ordered by key then by (node label, note)
-    using CitationUses = std::map<std::string, std::set<CitationUse>>;
+    /**
+     * @brief Citation key -> its uses, ordered by key then by (node label, note)
+     *
+     * A distinct type (not an alias of the map) so that it can have its own Python binding.
+     */
+    struct CitationUses : public std::map<std::string, std::set<CitationUse>> {
+        using std::map<std::string, std::set<CitationUse>>::map;
+
+        /**
+         * @brief One line per key with its uses, e.g.
+         * @code
+         * * Phantom_2018 (NodeA: forces, NodeB: forces)
+         * * Zeus2d_main (NodeA: transport step)
+         * @endcode
+         */
+        inline std::string to_string() const {
+            std::string ret;
+            for (const auto &[key, key_uses] : *this) {
+                if (!ret.empty()) {
+                    ret += "\n";
+                }
+                ret += "* " + key + " (";
+                bool first = true;
+                for (const auto &[label, note] : key_uses) {
+                    if (!first) {
+                        ret += ", ";
+                    }
+                    ret += label + ": " + note;
+                    first = false;
+                }
+                ret += ")";
+            }
+            return ret;
+        }
+    };
+
+    /// Key of the Shamrock code paper, always cited by the models' `get_bibliography()`
+    inline constexpr const char *shamrock_paper_key = "DavidCleris.et.al2025";
 
 } // namespace shamrock::solvergraph

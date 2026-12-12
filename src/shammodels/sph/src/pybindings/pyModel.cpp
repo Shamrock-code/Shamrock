@@ -21,6 +21,7 @@
 #include "shamcomm/logs.hpp"
 #include "shamcomm/worldInfo.hpp"
 #include "shammodels/common/modules/ComputeGravWave.hpp"
+#include "shammodels/common/solver_citations.hpp"
 #include "shammodels/sph/Model.hpp"
 #include "shammodels/sph/io/PhantomDump.hpp"
 #include "shammodels/sph/modules/AnalysisDisc.hpp"
@@ -88,6 +89,17 @@ namespace shammodels::sph::pybindings {
         cls.def("get_solver_dot_graph", [](T &self) {
             return shambase::get_check_ref(self.solver.storage.solver_sequence).get_dot_graph();
         });
+        cls.def(
+            "get_bibliography",
+            [](T &self) {
+                return shammodels::common::get_solver_citations(self.solver.storage.solver_graph);
+            },
+            R"==(
+    Papers implemented by the nodes of the solver graph, starting with the Shamrock paper,
+    as a ``CitationUses``. ``print`` shows one line per citation key with the citing nodes.
+
+    The solver graph is built by ``init_scheduler`` (or when loading a dump), so call this after.
+)==");
         cls.def("get_box_dim_fcc_3d", [](T &self, f64 dr, u32 xcnt, u32 ycnt, u32 zcnt) {
             return self.get_box_dim_fcc_3d(dr, xcnt, ycnt, zcnt);
         });

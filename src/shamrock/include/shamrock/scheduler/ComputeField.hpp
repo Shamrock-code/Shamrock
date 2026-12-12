@@ -146,37 +146,26 @@ namespace shamrock {
             return *nvar;
         }
 
-        inline std::unique_ptr<sycl::buffer<T>> rankgather_computefield(PatchScheduler &sched) {
+        /// Concatenate the local patches in patch id order (empty on a rank with no object)
+        inline sham::DeviceBuffer<T> rankgather_computefield(PatchScheduler &sched) {
             StackEntry stack_loc{};
-
-            std::unique_ptr<sycl::buffer<T>> ret;
 
             u64 num_obj = sched.get_rank_count();
             u64 nvar    = get_nvar();
 
-            if (num_obj > 0) {
-                ret = std::make_unique<sycl::buffer<T>>(num_obj * nvar);
+            sham::DeviceBuffer<T> ret(
+                num_obj * nvar, shamsys::instance::get_compute_scheduler_ptr());
 
-                using namespace shamrock::patch;
+            using namespace shamrock::patch;
 
-                u64 ptr = 0; // TODO accumulate_field() in scheduler ?
-                sched.for_each_patch_data_ordered(
-                    [&](u64 id_patch, Patch cur_p, PatchDataLayer &pdat) {
-                        using namespace shamalgs::memory;
-                        using namespace shambase;
-
-                        if (pdat.get_obj_cnt() > 0) {
-                            write_with_offset_into(
-                                shamsys::instance::get_compute_scheduler().get_queue(),
-                                get_check_ref(ret),
-                                get_buf(id_patch),
-                                ptr,
-                                pdat.get_obj_cnt() * nvar);
-
-                            ptr += pdat.get_obj_cnt() * nvar;
-                        }
-                    });
-            }
+            u64 ptr = 0; // TODO accumulate_field() in scheduler ?
+            sched.for_each_patch_data_ordered([&](u64 id_patch, Patch cur_p, PatchDataLayer &pdat) {
+                u64 cnt = pdat.get_obj_cnt() * nvar;
+                if (cnt > 0) {
+                    get_buf(id_patch).copy_range_offset(0, cnt, ret, ptr);
+                    ptr += cnt;
+                }
+            });
 
             return ret;
         }

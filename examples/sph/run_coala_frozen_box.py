@@ -19,15 +19,30 @@ gradient, hence a non-zero :math:`\\Delta v_j = t_j \\nabla P / \\rho_g`, which
 stays at its initial value as long as the dust mass of the particle is
 conserved.
 
-A few particles are tracked, and their :math:`s_j`, :math:`\\rho` and
-:math:`\\Delta v_j` are recorded every step. The initial
-:math:`\\rho_{{\\rm d},j}` of each tracked particle is then evolved by the
+The particle with the largest :math:`\\max_j |\\Delta v_j|` is tracked, and
+its :math:`s_j`, :math:`\\rho` and :math:`\\Delta v_j` are recorded every step.
+Its initial :math:`\\rho_{{\\rm d},j}` is then evolved by the
 standalone Coala solver (``compute_coag_k0_kdv``, as in ``run_coala.py``) with
 the :math:`\\Delta v_j(t)` of that particle interpolated in time from the
 records. Both should match. The total dust mass conservation is also checked.
 
 Environment variables: NSIDE (particles = NSIDE^3, default 16), NDUST (number
-of dust bins, default 20), T_END_ORB (duration in orbits at R0, default 3).
+of dust bins, default 20), T_END_TCOAG (duration in units of the initial
+coagulation time t_coag of the tracked particle, default 4).
+
+The box has no orbit, so times are given in units of t_coag, the initial
+growth time of the mass-weighted mean grain size of the tracked particle:
+
+.. math::
+    t_{\\rm coag} = \\left.\\frac{\\langle s \\rangle}{{\\rm d}\\langle s \\rangle / {\\rm d}t}\\right|_{t=0},
+    \\qquad \\langle s \\rangle = \\frac{\\sum_j \\rho_{{\\rm d},j}\\, s_j}{\\sum_j \\rho_{{\\rm d},j}},
+    \\qquad \\frac{{\\rm d}\\langle s \\rangle}{{\\rm d}t}
+    = \\frac{\\sum_j S_j\\, (s_j - \\langle s \\rangle)}{\\sum_j \\rho_{{\\rm d},j}},
+
+with :math:`S_j` the COALA coagulation source term of the particle at t = 0.
+(The collision time 1/(n sigma Delta v) is not used: it is dominated by the
+very numerous smallest grains and is orders of magnitude shorter than the
+time over which the size distribution evolves.)
 
 Example (from build directory):
 ```bash
@@ -145,13 +160,12 @@ tau_frac = 10.0  # the source term step moves at least tau_frac * rhodust_eps
 K0_multiplier = 1
 
 # Time
-t_end = float(os.environ.get("T_END_ORB", "3.0")) * t_orb
+t_end_tcoag = float(os.environ.get("T_END_TCOAG", "4.0"))  # duration in units of t_coag
 cfl_cour = 0.1
 cfl_force = 0.1
 
 # Tracked particles: quantiles of max_j |delta_v_j| over the particles
-track_quantiles = [0.5, 0.9, 0.99, 1.0]
-i_main_track = 2  # particle shown in the main figure
+# Tracked particle: the one with the largest max_j |delta_v_j|
 record_every_iter = 1  # record the tracked particles every n iterations
 
 # Standalone Coala integration
@@ -290,11 +304,36 @@ def collect_tracked(dic, idx):
 
 dic = ctx.collect_data()
 dv_part = np.max(np.linalg.norm(dic["delta_v"].reshape(-1, ndust, 3), axis=-1), axis=1)
-order = np.argsort(dv_part)
-idx_sorted = [int(order[min(int(q * len(order)), len(order) - 1)]) for q in track_quantiles]
-tracked_ids = [int(dic["part_id"][i]) for i in idx_sorted]
-for q, i in zip(track_quantiles, idx_sorted):
-    print(f"tracked particle id = {dic['part_id'][i]}, quantile {q}, max|dv| = {dv_part[i]}")
+i_max = int(np.argmax(dv_part))
+tracked_ids = [int(dic["part_id"][i_max])]
+print(f"tracked particle id = {tracked_ids[0]}, max_j |dv_j| = {dv_part[i_max]}")
+
+
+def dv_matrix(dv_j):
+    """Pair speed |delta_v_j - delta_v_i| with the vfrag_threshold cut of the Shamrock kernel"""
+    dv = np.linalg.norm(dv_j[None, :, :] - dv_j[:, None, :], axis=-1)
+    return np.where(dv > dv_max, 0.0, dv)
+
+
+def compute_t_coag(rho_d_j, delta_v_j):
+    """Growth time of the mass-weighted mean grain size from the COALA source term"""
+    s_bin = mrn_distribution.grain_size_si
+    S_coag = coala.coala_coag_source_term_k0(
+        ndust, massgrid_edges, rho_d_j, rhodust_eps, tabflux_coag, delta_v_j
+    )
+    s_mean = np.sum(rho_d_j * s_bin) / np.sum(rho_d_j)
+    ds_mean_dt = np.sum(S_coag * (s_bin - s_mean)) / np.sum(rho_d_j)
+    return s_mean / ds_mean_dt
+
+
+s_j_track = dic["s_j"].reshape(-1, ndust)[i_max]
+dv_track = dic["delta_v"].reshape(-1, ndust, 3)[i_max]
+t_coag = compute_t_coag(s_j_track**2, dv_track)
+t_end = t_start + t_end_tcoag * t_coag
+print("##### t_coag #####")
+print(f"t_coag = {t_coag} [code units] = {t_coag * codeu.to('s')} [s]")
+print(f"t_coag = {t_coag / t_orb} orbits at R0 = {R0} au (for reference only)")
+print(f"t_end = {t_end_tcoag} t_coag")
 
 history = {k: [] for k in ["t", "xyz", "rho", "s_j", "delta_v", "dust_mass_j"]}
 
@@ -336,7 +375,7 @@ s_j_rec = data["s_j"]  # (nrec, ntrack, ndust)
 delta_v_rec = data["delta_v"]  # (nrec, ntrack, ndust, 3)
 xyz_rec = data["xyz"]  # (nrec, ntrack, 3)
 dust_mass_j_rec = data["dust_mass_j"]  # (nrec, ndust), whole box
-ntrack = len(track_quantiles)
+ntrack = len(tracked_ids)
 
 # keep the last record of identical times
 keep = np.append(np.diff(t_rec) > 0, True)
@@ -362,11 +401,6 @@ def delta_v_at(itrack, t):
     w = (t - t_rec[k]) / (t_rec[k + 1] - t_rec[k])
     w = np.clip(w, 0.0, 1.0)
     return (1 - w) * delta_v_rec[k, itrack] + w * delta_v_rec[k + 1, itrack]
-
-
-def dv_matrix(dv_j):
-    dv = np.linalg.norm(dv_j[None, :, :] - dv_j[:, None, :], axis=-1)
-    return np.where(dv > dv_max, 0.0, dv)
 
 
 def evolve_coala(itrack):
@@ -425,23 +459,22 @@ t_plot = np.linspace(t_rec[0], t_rec[-1], n_plot_times)
 i_plot = [int(np.argmin(np.abs(t_rec - t))) for t in t_plot]
 
 time_cmap = plt.colormaps[cmap]
-time_norm = mcolors.Normalize(vmin=0, vmax=(t_rec[-1] - t_rec[0]) / t_orb)
+time_norm = mcolors.Normalize(vmin=0, vmax=(t_rec[-1] - t_rec[0]) / t_coag)
 
 
 def plot_particle(itrack, filename):
     fig = plt.figure(figsize=(SINGLE_COLUMN_WIDTH, 4.2), layout="constrained", dpi=dpi)
     ax, ax_err = fig.subplots(2, 1, sharex=True, height_ratios=[3, 1])
 
-    fig.suptitle(f"tracked particle, max$_j |\\Delta v_j|$ quantile {track_quantiles[itrack]}")
+    fig.suptitle(r"particle with the largest $\max_j |\Delta v_j|$")
 
     for i in i_plot:
-        c = time_cmap(time_norm((t_rec[i] - t_rec[0]) / t_orb))
+        c = time_cmap(time_norm((t_rec[i] - t_rec[0]) / t_coag))
         ax.plot(grain_size_si, eps_shamrock[i, itrack], color=c, linestyle="-", marker=".")
         ax.plot(grain_size_si, eps_coala[i, itrack], color=c, linestyle="--")
 
-        with np.errstate(invalid="ignore", divide="ignore"):
-            rel = eps_shamrock[i, itrack] / eps_coala[i, itrack] - 1
-        ax_err.plot(grain_size_si, np.abs(rel), color=c)
+        err = (eps_shamrock[i, itrack] - eps_coala[i, itrack]) / np.sum(eps_coala[i, itrack])
+        ax_err.plot(grain_size_si, np.abs(err), color=c)
 
     ax.set_xscale("log")
     ax.set_yscale("log")
@@ -459,14 +492,14 @@ def plot_particle(itrack, filename):
 
     ax_err.set_xscale("log")
     ax_err.set_yscale("log")
-    ax_err.set_ylim(1e-8, 1e1)
+    ax_err.set_ylim(1e-12, 1e-2)
     ax_err.set_xlabel(r"grain size $s$ [m]")
-    ax_err.set_ylabel(r"$|\epsilon_{\rm Sham} / \epsilon_{\rm Coala} - 1|$")
+    ax_err.set_ylabel(r"$|\epsilon_{j}^{\rm Sham} - \epsilon_{j}^{\rm Coala}| / \sum_k \epsilon_k$")
 
     sm = cm.ScalarMappable(cmap=time_cmap, norm=time_norm)
     sm.set_array([])
     cbar = fig.colorbar(sm, ax=[ax, ax_err])
-    cbar.set_label(r"$t / t_{\rm orb}$")
+    cbar.set_label(r"$t / t_{\rm coag}$")
 
     fig.align_ylabels()
     plt.savefig(filename)
@@ -475,9 +508,7 @@ def plot_particle(itrack, filename):
 
 if shamrock.sys.world_rank() == 0:
     for itrack in range(ntrack):
-        plot_particle(itrack, sim_folder + f"eps_vs_s_particle_{itrack}.png")
-        if itrack != i_main_track:
-            plt.close()
+        plot_particle(itrack, sim_folder + "eps_vs_s_max_dv_particle.png")
 
     plt.show()
 
@@ -493,7 +524,7 @@ if shamrock.sys.world_rank() == 0:
 # mass of each tracked particle (sum_j rho_d,j, Shamrock solid, Coala dashed).
 # Bottom: fraction of the dust mass in the last bin, where the mass piles up.
 
-t_axis = (t_rec - t_rec[0]) / t_orb
+t_axis = (t_rec - t_rec[0]) / t_coag
 
 dust_mass_tot = np.sum(dust_mass_j_rec, axis=1)
 rel_err_box = dust_mass_tot / dust_mass_tot[0] - 1
@@ -526,7 +557,7 @@ if shamrock.sys.world_rank() == 0:
     ax_m.plot(t_axis, np.abs(rel_err_box), color="0.0", label="whole box")
     for itrack in range(ntrack):
         c = track_colors[itrack]
-        lab = f"q = {track_quantiles[itrack]}"
+        lab = r"max $|\Delta v|$ particle"
         ax_m.plot(t_axis, np.abs(rel_err_part_sham[:, itrack]), color=c, label=lab)
         ax_m.plot(t_axis, np.abs(rel_err_part_coala[:, itrack]), color=c, linestyle="--")
         ax_last.plot(t_axis, last_bin_frac_sham[:, itrack], color=c)
@@ -538,7 +569,7 @@ if shamrock.sys.world_rank() == 0:
     ax_m.legend(loc="lower right", ncol=2)
     ax_last.set_yscale("log")
     ax_last.set_ylabel(r"$M_{{\rm d}, N} / M_{\rm d}$ (last bin)")
-    ax_last.set_xlabel(r"$t / t_{\rm orb}$")
+    ax_last.set_xlabel(r"$t / t_{\rm coag}$")
     ax_last.legend(
         handles=[
             Line2D([0], [0], color="0.5", linestyle="-"),
@@ -554,17 +585,17 @@ if shamrock.sys.world_rank() == 0:
 # %%
 # Summary
 
-itrack_plot = i_main_track
-mask = (eps_coala[-1, itrack_plot] > 0) & (eps_shamrock[-1, itrack_plot] > 0)
-mask &= eps_coala[-1, itrack_plot] > 1e-6 * np.max(eps_coala[-1, itrack_plot])
-max_rel = np.max(np.abs(eps_shamrock[-1, itrack_plot][mask] / eps_coala[-1, itrack_plot][mask] - 1))
+# max over the bins and the records of |eps_sham - eps_coala| / sum(eps)
+max_err = np.max(np.abs(eps_shamrock - eps_coala) / np.sum(eps_coala, axis=-1, keepdims=True))
 
 result = {
     "nside": nside,
     "ndust": ndust,
     "n_records": len(t_rec),
-    "t_span_orb": float((t_rec[-1] - t_rec[0]) / t_orb),
-    "max_rel_diff_end_main_particle (bins above 1e-6 max)": float(max_rel),
+    "t_coag_code": float(t_coag),
+    "t_coag_s": float(t_coag * codeu.to("s")),
+    "t_span_tcoag": float((t_rec[-1] - t_rec[0]) / t_coag),
+    "max_abs_diff_over_eps_tot": float(max_err),
     "eps_tot_shamrock_end": eps_shamrock[-1].sum(axis=-1).tolist(),
     "eps_tot_coala_end": eps_coala[-1].sum(axis=-1).tolist(),
     "eps_tot_start": eps_shamrock[0].sum(axis=-1).tolist(),

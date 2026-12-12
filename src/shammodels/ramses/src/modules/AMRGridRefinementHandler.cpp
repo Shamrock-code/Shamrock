@@ -523,16 +523,14 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
         }
     };
 
-    using AMRmode_None         = typename AMRMode<Tvec, TgridVec>::None;
-    using AMRmode_DensityBased = typename AMRMode<Tvec, TgridVec>::DensityBased;
-
     bool rank_has_block_order_changed = false;
 
-    if (AMRmode_None *cfg = std::get_if<AMRmode_None>(&solver_config.amr_mode.config)) {
+    const auto &amr_criteria = solver_config.amr_mode.config;
+
+    if (amr_criteria.empty()) {
         // no refinment here turn around there is nothing to see
     } else if (
-        AMRmode_DensityBased *cfg
-        = std::get_if<AMRmode_DensityBased>(&solver_config.amr_mode.config)) {
+        amr_criteria.size() == 1 && std::holds_alternative<AMRCrit_Density>(amr_criteria[0])) {
         // refine_list and derefine_list hold the flags computed by AMRCriterion_Mass
         gen_refine_block_changes_old(refine_list.buffers, derefine_list.buffers);
 
@@ -1631,9 +1629,7 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
         }
     };
 
-    using AMRmode_None = typename AMRMode<Tvec, TgridVec>::None;
-
-    if (AMRmode_None *cfg = std::get_if<AMRmode_None>(&solver_config.amr_mode.config)) {
+    if (!solver_config.amr_mode.is_refinement_on()) {
         // no refinment here turn around there is nothing to see
     } else {
         // refine_list and derefine_list hold the flags computed by the AMRCriterion_* node of the

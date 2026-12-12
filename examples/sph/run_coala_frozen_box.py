@@ -544,7 +544,7 @@ time_norm = mcolors.Normalize(vmin=0, vmax=(t_rec[-1] - t_rec[0]) / t_coag)
 
 
 def plot_particle(itrack, filename):
-    fig = plt.figure(figsize=(SINGLE_COLUMN_WIDTH, 4.2), layout="constrained", dpi=dpi)
+    fig = plt.figure(figsize=(SINGLE_COLUMN_WIDTH, 3.15), layout="constrained", dpi=dpi)
     ax, ax_err = fig.subplots(2, 1, sharex=True, height_ratios=[3, 1])
 
 

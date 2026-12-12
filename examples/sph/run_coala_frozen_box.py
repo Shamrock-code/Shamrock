@@ -538,6 +538,14 @@ if shamrock.sys.world_rank() == 0:
 # conserved. Shamrock evolves s_j with the leapfrog, the implicit Delta t_eff
 # step clipped at 0 and the rhodust_eps cut-off, which can all break it.
 #
+# The error converges with the CFL factor (CFL_FACTOR), and it is amplified
+# here by the very low resolution of the box. The dust mass could be conserved
+# to machine precision by applying the coagulation source term with an
+# operator split (in rho_d space, outside of the leapfrog), as the standalone
+# Coala does. This is not done since the coupling is meant to be used later
+# with hierarchical timestepping, which is leapfrog based, and where an
+# operator split would be much more complex.
+#
 # Signed relative error on the total dust mass of the whole box (Shamrock) and
 # on the dust mass sum_j rho_d,j of the tracked particle (Shamrock solid, Coala
 # dashed). Linear axis, since the error changes sign.

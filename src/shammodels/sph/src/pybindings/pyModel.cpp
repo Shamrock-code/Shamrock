@@ -92,8 +92,7 @@ namespace shammodels::sph::pybindings {
         cls.def(
             "get_bibliography",
             [](T &self) {
-                return shammodels::common::get_solver_citations(
-                    self.solver.storage.solver_graph, self.solver.storage.solver_sequence.get());
+                return shammodels::common::get_solver_citations(self.solver.storage.solver_graph);
             },
             R"==(
     Papers implemented by the nodes of the solver graph, starting with the Shamrock paper,

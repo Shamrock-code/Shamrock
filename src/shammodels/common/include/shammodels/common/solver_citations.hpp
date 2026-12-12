@@ -16,29 +16,15 @@
  */
 
 #include "shamsolvergraph/Citation.hpp"
-#include "shamsolvergraph/CitationCollector.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
-#include "shamsolvergraph/node/INode.hpp"
 
 namespace shammodels::common {
 
-    /**
-     * @brief Citations of every node in `graph` and nested in `root` (if not null), plus the
-     * Shamrock paper
-     *
-     * A solver may evaluate a root node (e.g. its `solver_sequence`) that is not registered in
-     * its graph, hence both.
-     */
+    /// Citations of every node registered in `graph` (and nested in them), plus the Shamrock paper
     inline shamrock::solvergraph::CitationUses get_solver_citations(
-        const shamrock::solvergraph::SolverGraph &graph, const shamrock::solvergraph::INode *root) {
+        const shamrock::solvergraph::SolverGraph &graph) {
 
-        shamrock::solvergraph::CitationCollector collector;
-        collector.add_graph(graph);
-        if (root != nullptr) {
-            collector.add_node(*root);
-        }
-
-        shamrock::solvergraph::CitationUses uses = collector.get_uses();
+        shamrock::solvergraph::CitationUses uses = graph.get_citations();
         uses[shamrock::solvergraph::shamrock_paper_key].insert({"Shamrock", "Shamrock code"});
         return uses;
     }

@@ -124,8 +124,26 @@ for name in ["max_eps_err", "max_mass_err_box", "max_mass_err_max_dv_particle"]:
 
 os.makedirs(out_folder, exist_ok=True)
 
-fig = plt.figure(figsize=(3.4, 3.4), layout="constrained", dpi=250)
-ax_eps, ax_mass = fig.subplots(2, 1, sharex=True)
+# Equal relative scaling on both axes (one decade in x has the same length as
+# one decade in y), so a convergence order p appears as a slope p.
+xlim = (0.16, 1.5)
+ylim_eps = (2.4e-4, 7.5e-4)
+ylim_mass = (2e-5, 1.3e-3)
+
+
+def decades(lim):
+    return np.log10(lim[1] / lim[0])
+
+
+box_eps = decades(ylim_eps) / decades(xlim)
+box_mass = decades(ylim_mass) / decades(xlim)
+
+# axes width ~2.4 in, plus room for labels
+fig_height = 2.4 * (box_eps + box_mass) + 1.0
+fig = plt.figure(figsize=(3.4, fig_height), layout="constrained", dpi=250)
+ax_eps, ax_mass = fig.subplots(
+    2, 1, sharex=True, gridspec_kw={"height_ratios": [box_eps, box_mass]}
+)
 
 ax_eps.plot(
     cfl,
@@ -158,9 +176,12 @@ ax_mass.set_ylabel(r"$\max_t |M_d(t)/M_d(t=0) - 1|$")
 for ax in [ax_eps, ax_mass]:
     ax.set_xscale("log")
     ax.set_yscale("log")
+ax_mass.set_xlim(*xlim)
+ax_eps.set_ylim(*ylim_eps)
+ax_mass.set_ylim(*ylim_mass)
+ax_eps.set_box_aspect(box_eps)
+ax_mass.set_box_aspect(box_mass)
 ax_eps.legend(loc="lower right")
-# room above the curves for the legend
-ax_mass.set_ylim(0.5 * min(err_mass_box), 8 * max(err_mass_track))
 ax_mass.legend(loc="upper left")
 
 # bottom axis: CFL multiplier (C_cour = C_force = 0.1 for a multiplier of 1),

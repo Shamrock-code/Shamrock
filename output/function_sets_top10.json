@@ -209,7 +209,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             74.899,
@@ -235,6 +236,7 @@
             34.102,
             26.231,
             48.738,
+            null,
             null,
             null,
             null,
@@ -1437,6 +1439,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -1650,7 +1657,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             46.863,
@@ -1856,7 +1864,8 @@
             26.898,
             14.939,
             26.594,
-            22.81
+            22.81,
+            18.318
          ],
          "customdata": [
             [
@@ -2878,6 +2887,11 @@
                "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, hipsycl::sycl::vec&lt;$&gt;)",
                526,
                43
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, hipsycl::sycl::vec&lt;$&gt;)",
+               526,
+               34
             ]
          ],
          "connectgaps": false,
@@ -3091,7 +3105,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             34.783,
@@ -3117,6 +3132,7 @@
             16.457,
             13.086,
             23.414,
+            null,
             null,
             null,
             null,
@@ -4319,6 +4335,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -4532,7 +4553,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             26.429,
@@ -4738,7 +4760,8 @@
             14.742,
             7.894,
             15.357,
-            13.503
+            13.503,
+            10.475
          ],
          "customdata": [
             [
@@ -5760,6 +5783,11 @@
                "void validate_kernel_3d&lt;$&gt;(shammath::SPHKernelGen&lt;$&gt;::Tscal, shammath::SPHKernelGen&lt;$&gt;::Tscal, shammath::SPHKernelGen&lt;$&gt;::Tscal)",
                40,
                337
+            ],
+            [
+               "void validate_kernel_3d&lt;$&gt;(shammath::SPHKernelGen&lt;$&gt;::Tscal, shammath::SPHKernelGen&lt;$&gt;::Tscal, shammath::SPHKernelGen&lt;$&gt;::Tscal)",
+               40,
+               261
             ]
          ],
          "connectgaps": false,
@@ -5973,7 +6001,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             25.75,
@@ -5999,6 +6028,7 @@
             12.257,
             9.67,
             17.41,
+            null,
             null,
             null,
             null,
@@ -7201,6 +7231,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -7414,7 +7449,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             17.951,
@@ -7440,6 +7476,7 @@
             8.311,
             6.518,
             11.778,
+            null,
             null,
             null,
             null,
@@ -8642,6 +8679,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -8855,7 +8897,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             17.067,
@@ -9061,7 +9104,8 @@
             9.899,
             5.444,
             9.917,
-            8.577
+            8.577,
+            6.81
          ],
          "customdata": [
             [
@@ -10083,6 +10127,11 @@
                "hipsycl::sycl::accessor&lt;$&gt;::init_host_buffer(hipsycl::rt::runtime*, bool)",
                225,
                38
+            ],
+            [
+               "hipsycl::sycl::accessor&lt;$&gt;::init_host_buffer(hipsycl::rt::runtime*, bool)",
+               225,
+               30
             ]
          ],
          "connectgaps": false,
@@ -10296,7 +10345,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             16.012,
@@ -10326,6 +10376,7 @@
             7.3,
             7.094,
             7.456,
+            null,
             null,
             null,
             null,
@@ -11524,6 +11575,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -11737,7 +11793,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             null,
@@ -11943,7 +12000,8 @@
             15.406,
             10.774,
             15.151,
-            14.678
+            14.678,
+            11.431
          ],
          "customdata": [
             [
@@ -12965,6 +13023,11 @@
                "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
                6,
                2446
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1905
             ]
          ],
          "connectgaps": false,
@@ -13178,7 +13241,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             16.251,
@@ -13204,6 +13268,7 @@
             7.601,
             6.061,
             10.922,
+            null,
             null,
             null,
             null,
@@ -14406,6 +14471,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -14619,7 +14689,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             16.172,
@@ -14825,7 +14896,8 @@
             8.769,
             5.43,
             8.503,
-            7.746
+            7.746,
+            6.69
          ],
          "customdata": [
             [
@@ -15847,6 +15919,11 @@
                "void test_karras_alg&lt;$&gt;()",
                2,
                3873
+            ],
+            [
+               "void test_karras_alg&lt;$&gt;()",
+               2,
+               3345
             ]
          ],
          "connectgaps": false,
@@ -16060,7 +16137,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             null,
@@ -16266,7 +16344,8 @@
             12.225,
             6.936,
             12.147,
-            11.074
+            11.074,
+            8.906
          ],
          "customdata": [
             [
@@ -17288,6 +17367,11 @@
                "decltype(fp0.out()) fmt::v11::range_formatter&lt;$&gt;::format&lt;$&gt;(std::vector&lt;$&gt; const&amp;, fmt::v11::context&amp;) const",
                335,
                33
+            ],
+            [
+               "decltype(fp0.out()) fmt::v11::range_formatter&lt;$&gt;::format&lt;$&gt;(std::vector&lt;$&gt; const&amp;, fmt::v11::context&amp;) const",
+               337,
+               26
             ]
          ],
          "connectgaps": false,
@@ -17501,7 +17585,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             null,
@@ -17707,7 +17792,8 @@
             12.226,
             7.441,
             12.068,
-            11.882
+            11.882,
+            8.939
          ],
          "customdata": [
             [
@@ -18729,6 +18815,11 @@
                "shammodels::sph::Solver&lt;$&gt;::evolve_once()",
                6,
                1980
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::evolve_once()",
+               6,
+               1489
             ]
          ],
          "connectgaps": false,
@@ -18942,7 +19033,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             null,
@@ -19148,7 +19240,8 @@
             10.105,
             5.546,
             10.088,
-            9.422
+            9.422,
+            7.511
          ],
          "customdata": [
             [
@@ -20170,6 +20263,11 @@
                "void validate_f3d_integ_z_symmetric&lt;$&gt;()",
                160,
                58
+            ],
+            [
+               "void validate_f3d_integ_z_symmetric&lt;$&gt;()",
+               160,
+               46
             ]
          ],
          "connectgaps": false,
@@ -20383,13 +20481,15 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             null,
             null,
             null,
             10.013,
+            null,
             null,
             null,
             null,
@@ -21611,6 +21711,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -21824,7 +21929,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             null,
@@ -22030,7 +22136,8 @@
             9.35,
             5.319,
             9.177,
-            8.322
+            8.322,
+            6.635
          ],
          "customdata": [
             [
@@ -23052,6 +23159,11 @@
                "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, unsigned int)",
                189,
                44
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, unsigned int)",
+               189,
+               35
             ]
          ],
          "connectgaps": false,
@@ -23265,7 +23377,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             null,
@@ -23285,6 +23398,7 @@
             null,
             null,
             9.176,
+            null,
             null,
             null,
             null,
@@ -24493,6 +24607,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -24706,7 +24825,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             null,
@@ -24912,7 +25032,8 @@
             8.675,
             4.816,
             8.407,
-            7.577
+            7.577,
+            6.004
          ],
          "customdata": [
             [
@@ -25934,6 +26055,11 @@
                "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
                169,
                44
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               169,
+               35
             ]
          ],
          "connectgaps": false,
@@ -26147,7 +26273,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             null,
@@ -26328,6 +26455,7 @@
             null,
             null,
             7.672,
+            null,
             null,
             null,
             null,
@@ -27375,6 +27503,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -27588,7 +27721,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             null,
@@ -27642,6 +27776,7 @@
             null,
             null,
             6.154,
+            null,
             null,
             null,
             null,
@@ -28816,6 +28951,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -29029,7 +29169,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             null,
@@ -29225,6 +29366,7 @@
             null,
             null,
             5.551,
+            null,
             null,
             null,
             null,
@@ -30257,6 +30399,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -30470,7 +30617,8 @@
             "2026-12-09T20:59:23Z",
             "2026-12-09T23:18:30Z",
             "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z"
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z"
          ],
          "y": [
             null,
@@ -30507,6 +30655,7 @@
             null,
             null,
             4.865,
+            null,
             null,
             null,
             null,
@@ -30848,6 +30997,11 @@
                "pybind11::cpp_function::initialize_generic(std::unique_ptr&lt;$&gt;&amp;&amp;, char const*, std::type_info const* const*, unsigned long)",
                39,
                124
+            ],
+            [
+               null,
+               null,
+               null
             ],
             [
                null,

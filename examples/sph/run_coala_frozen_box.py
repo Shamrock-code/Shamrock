@@ -171,7 +171,9 @@ record_every_iter = 1  # record the tracked particles every n iterations
 # Standalone Coala integration
 coeff_CFL = 0.3  # CFL coefficient of the Coala SSPRK3 sub-cycling
 n_sub_coala = 1  # sub-intervals per record interval (dv taken at the middle of each)
-coala_eps_factor = float(os.environ.get("COALA_EPS_FACTOR", "1e-20"))  # Coala g floor / Shamrock
+coala_eps_factor = float(
+    os.environ.get("COALA_EPS_FACTOR", "1e-20")
+)  # Coala g floor / Shamrock
 
 # Plot
 n_plot_times = 6
@@ -222,8 +224,12 @@ cfg.set_dust_mode_monofluid_tva(
     cfl_density_threshold=1e-50,
     disable_dust_fluid_derivatives=True,  # ds_j/dt = 0 except the coagulation source term
 )
-cfg.set_dust_drag_epstein(gamma, mrn_distribution.grain_size, mrn_distribution.rho_grains)
-cfg.set_dust_evol_coala_coag(rhodust_eps, dv_max, massgrid_edges, tabflux_coag, tau_frac=tau_frac)
+cfg.set_dust_drag_epstein(
+    gamma, mrn_distribution.grain_size, mrn_distribution.rho_grains
+)
+cfg.set_dust_evol_coala_coag(
+    rhodust_eps, dv_max, massgrid_edges, tabflux_coag, tau_frac=tau_frac
+)
 cfg.set_neigh_cache_strategy(NeighCacheStrategy.SingleStage)
 cfg.set_particle_tracking(True)
 cfg.set_boundary_periodic()
@@ -273,7 +279,9 @@ def compute_sj_new_j(patchdata, j):
 
 
 for k in range(ndust):
-    model.overwrite_field_value_f64("s_j", lambda pdat, k=k: compute_sj_new_j(pdat, k), k)
+    model.overwrite_field_value_f64(
+        "s_j", lambda pdat, k=k: compute_sj_new_j(pdat, k), k
+    )
 
 # step with dt = 0 to compute delta_v with the injected dust
 model.set_dt(0.0)
@@ -470,10 +478,14 @@ def plot_particle(itrack, filename):
 
     for i in i_plot:
         c = time_cmap(time_norm((t_rec[i] - t_rec[0]) / t_coag))
-        ax.plot(grain_size_si, eps_shamrock[i, itrack], color=c, linestyle="-", marker=".")
+        ax.plot(
+            grain_size_si, eps_shamrock[i, itrack], color=c, linestyle="-", marker="."
+        )
         ax.plot(grain_size_si, eps_coala[i, itrack], color=c, linestyle="--")
 
-        err = (eps_shamrock[i, itrack] - eps_coala[i, itrack]) / np.sum(eps_coala[i, itrack])
+        err = (eps_shamrock[i, itrack] - eps_coala[i, itrack]) / np.sum(
+            eps_coala[i, itrack]
+        )
         ax_err.plot(grain_size_si, np.abs(err), color=c)
 
     ax.set_xscale("log")
@@ -494,7 +506,9 @@ def plot_particle(itrack, filename):
     ax_err.set_yscale("log")
     ax_err.set_ylim(1e-12, 1e-2)
     ax_err.set_xlabel(r"grain size $s$ [m]")
-    ax_err.set_ylabel(r"$|\epsilon_{j}^{\rm Sham} - \epsilon_{j}^{\rm Coala}| / \sum_k \epsilon_k$")
+    ax_err.set_ylabel(
+        r"$|\epsilon_{j}^{\rm Sham} - \epsilon_{j}^{\rm Coala}| / \sum_k \epsilon_k$"
+    )
 
     sm = cm.ScalarMappable(cmap=time_cmap, norm=time_norm)
     sm.set_array([])
@@ -520,9 +534,9 @@ if shamrock.sys.world_rank() == 0:
 # conserved. Shamrock evolves s_j with the leapfrog, the implicit Delta t_eff
 # step clipped at 0 and the rhodust_eps cut-off, which can all break it.
 #
-# Top: relative error on the total dust mass of the whole box, and on the dust
-# mass of each tracked particle (sum_j rho_d,j, Shamrock solid, Coala dashed).
-# Bottom: fraction of the dust mass in the last bin, where the mass piles up.
+# Signed relative error on the total dust mass of the whole box (Shamrock) and
+# on the dust mass sum_j rho_d,j of the tracked particle (Shamrock solid, Coala
+# dashed). Linear axis, since the error changes sign.
 
 t_axis = (t_rec - t_rec[0]) / t_coag
 
@@ -534,51 +548,42 @@ rho_d_coala = eps_coala * rho_rec[:, :, None]
 rel_err_part_sham = rho_d_sham.sum(-1) / rho_d_sham[0].sum(-1) - 1
 rel_err_part_coala = rho_d_coala.sum(-1) / rho_d_coala[0].sum(-1) - 1
 
-last_bin_frac_box = dust_mass_j_rec[:, -1] / dust_mass_tot
-last_bin_frac_sham = rho_d_sham[:, :, -1] / rho_d_sham.sum(-1)
-last_bin_frac_coala = rho_d_coala[:, :, -1] / rho_d_coala.sum(-1)
-
 if shamrock.sys.world_rank() == 0:
     np.savez(
         sim_folder + "mass_conservation.npz",
         t=t_rec,
+        t_coag=t_coag,
         rel_err_box=rel_err_box,
         rel_err_part_sham=rel_err_part_sham,
         rel_err_part_coala=rel_err_part_coala,
-        last_bin_frac_box=last_bin_frac_box,
-        last_bin_frac_sham=last_bin_frac_sham,
-        last_bin_frac_coala=last_bin_frac_coala,
     )
 
-    fig = plt.figure(figsize=(SINGLE_COLUMN_WIDTH, 4.2), layout="constrained", dpi=dpi)
-    ax_m, ax_last = fig.subplots(2, 1, sharex=True)
-    track_colors = [plt.colormaps["viridis"](x) for x in np.linspace(0, 0.85, ntrack)]
+    fig = plt.figure(figsize=(SINGLE_COLUMN_WIDTH, 2.6), layout="constrained", dpi=dpi)
+    ax_m = fig.subplots()
 
-    ax_m.plot(t_axis, np.abs(rel_err_box), color="0.0", label="whole box")
+    ax_m.plot(t_axis, rel_err_box, color="0.0", label="whole box (Shamrock)")
+    track_colors = [plt.colormaps["viridis"](x) for x in np.linspace(0, 0.85, ntrack)]
     for itrack in range(ntrack):
         c = track_colors[itrack]
-        lab = r"max $|\Delta v|$ particle"
-        ax_m.plot(t_axis, np.abs(rel_err_part_sham[:, itrack]), color=c, label=lab)
-        ax_m.plot(t_axis, np.abs(rel_err_part_coala[:, itrack]), color=c, linestyle="--")
-        ax_last.plot(t_axis, last_bin_frac_sham[:, itrack], color=c)
-        ax_last.plot(t_axis, last_bin_frac_coala[:, itrack], color=c, linestyle="--")
-    ax_last.plot(t_axis, last_bin_frac_box, color="0.0")
+        ax_m.plot(
+            t_axis,
+            rel_err_part_sham[:, itrack],
+            color=c,
+            label=r"max $|\Delta v|$ particle (Shamrock)",
+        )
+        ax_m.plot(
+            t_axis,
+            rel_err_part_coala[:, itrack],
+            color=c,
+            linestyle="--",
+            label=r"max $|\Delta v|$ particle (Coala)",
+        )
+    ax_m.axhline(0, color="0.5", linewidth=0.5)
 
-    ax_m.set_yscale("log")
-    ax_m.set_ylabel(r"$|M_{\rm d}(t) / M_{\rm d}(0) - 1|$")
-    ax_m.legend(loc="lower right", ncol=2)
-    ax_last.set_yscale("log")
-    ax_last.set_ylabel(r"$M_{{\rm d}, N} / M_{\rm d}$ (last bin)")
-    ax_last.set_xlabel(r"$t / t_{\rm coag}$")
-    ax_last.legend(
-        handles=[
-            Line2D([0], [0], color="0.5", linestyle="-"),
-            Line2D([0], [0], color="0.5", linestyle="--"),
-        ],
-        labels=["Shamrock", "Coala"],
-        loc="lower right",
-    )
-    fig.align_ylabels()
+    ax_m.set_ylabel(r"$M_{\rm d}(t) / M_{\rm d}(0) - 1$")
+    ax_m.set_xlabel(r"$t / t_{\rm coag}$")
+    ax_m.ticklabel_format(axis="y", style="sci", scilimits=(0, 0))
+    ax_m.legend(loc="lower left")
     plt.savefig(sim_folder + "dust_mass_conservation.png")
     plt.show()
 
@@ -586,7 +591,9 @@ if shamrock.sys.world_rank() == 0:
 # Summary
 
 # max over the bins and the records of |eps_sham - eps_coala| / sum(eps)
-max_err = np.max(np.abs(eps_shamrock - eps_coala) / np.sum(eps_coala, axis=-1, keepdims=True))
+max_err = np.max(
+    np.abs(eps_shamrock - eps_coala) / np.sum(eps_coala, axis=-1, keepdims=True)
+)
 
 result = {
     "nside": nside,

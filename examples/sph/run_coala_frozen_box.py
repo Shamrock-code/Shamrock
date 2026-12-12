@@ -162,9 +162,7 @@ K0_multiplier = 1
 
 # Time
 t_end_tcoag = float(os.environ.get("T_END_TCOAG", "4.0"))  # duration in units of t_coag
-cfl_factor = float(
-    os.environ.get("CFL_FACTOR", "1.0")
-)  # multiplies every CFL coefficient
+cfl_factor = float(os.environ.get("CFL_FACTOR", "1.0"))  # multiplies every CFL coefficient
 cfl_cour = 0.1 * cfl_factor
 cfl_force = 0.1 * cfl_factor
 
@@ -175,9 +173,7 @@ record_every_iter = 1  # record the tracked particles every n iterations
 # Standalone Coala integration
 coeff_CFL = 0.3  # CFL coefficient of the Coala SSPRK3 sub-cycling
 n_sub_coala = 1  # sub-intervals per record interval (dv taken at the middle of each)
-coala_eps_factor = float(
-    os.environ.get("COALA_EPS_FACTOR", "1e-20")
-)  # Coala g floor / Shamrock
+coala_eps_factor = float(os.environ.get("COALA_EPS_FACTOR", "1e-20"))  # Coala g floor / Shamrock
 
 # Plot
 n_plot_times = 6
@@ -205,120 +201,54 @@ K0 *= K0_multiplier
 tabflux_coag = coala.coala_precalc_tabflux_coag(K0, ndust, Q, massgrid_edges)
 
 # %%
-# Setup: random particles at rest in a periodic box, frozen
+# Cache of the simulation results
 # ------------------------------------------
+#
+# The records of the tracked particle and the Coala integration are saved in
+# ``sim_folder``. If they exist with the same parameters, the simulation (and
+# the Coala integration) are skipped, so that the figures can be edited and the
+# script rerun quickly. Set FORCE_RUN=1 to rerun anyway.
 
 if shamrock.sys.world_rank() == 0:
     os.makedirs(sim_folder, exist_ok=True)
 
-ctx = shamrock.Context()
-ctx.pdata_layout_new()
+run_meta_file = sim_folder + "run_meta.json"
+coala_meta_file = sim_folder + "coala_meta.json"
+coala_file = sim_folder + "eps_comparison.npz"
+force_run = os.environ.get("FORCE_RUN", "0") == "1"
 
-model = shamrock.get_Model_SPH(context=ctx, vector_type="f64_3", sph_kernel="M6")
-
-cfg = model.gen_default_config()
-cfg.set_artif_viscosity_VaryingCD10(
-    alpha_min=0.0, alpha_max=1, sigma_decay=0.1, alpha_u=1, beta_AV=2
-)
-cfg.set_dust_mode_monofluid_tva(
-    nvar=ndust,
-    pure_diffusion_mode=True,  # dv/dt = 0 and du/dt = 0
-    C_1_fluid=0.1 * cfl_factor,
-    C_drift=1.0 * cfl_factor,
-    cfl_density_threshold=1e-50,
-    disable_dust_fluid_derivatives=True,  # ds_j/dt = 0 except the coagulation source term
-)
-cfg.set_dust_drag_epstein(
-    gamma, mrn_distribution.grain_size, mrn_distribution.rho_grains
-)
-cfg.set_dust_evol_coala_coag(
-    rhodust_eps, dv_max, massgrid_edges, tabflux_coag, tau_frac=tau_frac
-)
-cfg.set_neigh_cache_strategy(NeighCacheStrategy.SingleStage)
-cfg.set_particle_tracking(True)
-cfg.set_boundary_periodic()
-cfg.set_units(codeu)
-cfg.set_eos_isothermal(cs)
-cfg.print_status()
-model.set_solver_config(cfg)
-
-model.init_scheduler(int(1e8), 1)
-
-# cubic lattice with nside^3 particles, remapped to random positions in the box
-bmin = (-box_size / 2, -box_size / 2, -box_size / 2)
-bmax = (box_size / 2, box_size / 2, box_size / 2)
-model.resize_simulation_box(bmin, bmax)
-
-setup = model.get_setup()
-gen = setup.make_generator_lattice_cubic(box_size / nside, bmin, bmax)
-setup.apply_setup(gen)
-
-rng = np.random.default_rng(seed)
+run_params = {
+    "nside": nside,
+    "ndust": ndust,
+    "seed": seed,
+    "cfl_factor": cfl_factor,
+    "t_end_tcoag": t_end_tcoag,
+    "epsilon_base": epsilon_base,
+    "rhodust_eps": rhodust_eps,
+    "tau_frac": tau_frac,
+    "dv_max": dv_max,
+    "Q": Q,
+    "K0_multiplier": K0_multiplier,
+    "record_every_iter": record_every_iter,
+}
+coala_params = {
+    "run": run_params,
+    "coeff_CFL": coeff_CFL,
+    "n_sub_coala": n_sub_coala,
+    "coala_eps_factor": coala_eps_factor,
+}
 
 
-def random_position(r):
-    return tuple(rng.uniform(-box_size / 2, box_size / 2, size=3))
-
-
-model.remap_positions(random_position)
-
-npart = model.get_total_part_count()
-totmass = rho_0 * box_size**3
-model.set_particle_mass(totmass / npart)
-print(f"npart = {npart}, pmass = {model.get_particle_mass()}")
-
-model.set_cfl_cour(cfl_cour)
-model.set_cfl_force(cfl_force)
-
-# first step with dt = 0 to get h and rho for the random positions
-model.set_dt(0.0)
-model.timestep()
-
-
-# dust injection: uniform epsilon_j = epsilon_base * mrn_weight_j
-def compute_sj_new_j(patchdata, j):
-    pmass = model.get_particle_mass()
-    rho = pmass * (model.get_hfact() / np.array(patchdata["hpart"])) ** 3
-    return np.sqrt(rho * epsilon_base * mrn_distribution.mrn_weight[j])
-
-
-for k in range(ndust):
-    model.overwrite_field_value_f64(
-        "s_j", lambda pdat, k=k: compute_sj_new_j(pdat, k), k
-    )
-
-# step with dt = 0 to compute delta_v with the injected dust
-model.set_dt(0.0)
-model.timestep()
-t_start = model.get_time()
-
-# %%
-# Tracked particles
-# ------------------------------------------
-
-
-def collect_tracked(dic, idx):
-    pmass = model.get_particle_mass()
-    hfact = model.get_hfact()
-    s_j = dic["s_j"].reshape(-1, ndust)
-    delta_v = dic["delta_v"].reshape(-1, ndust, 3)
-    rho = pmass * (hfact / np.array(dic["hpart"])) ** 3
-    return {
-        "t": model.get_time(),
-        "xyz": dic["xyz"][idx],
-        "rho": rho[idx],
-        "s_j": s_j[idx],
-        "delta_v": delta_v[idx],
-        # total dust mass per bin over all the particles: sum_a m_a eps_j,a
-        "dust_mass_j": np.sum(pmass * s_j**2 / rho[:, None], axis=0),
-    }
-
-
-dic = ctx.collect_data()
-dv_part = np.max(np.linalg.norm(dic["delta_v"].reshape(-1, ndust, 3), axis=-1), axis=1)
-i_max = int(np.argmax(dv_part))
-tracked_ids = [int(dic["part_id"][i_max])]
-print(f"tracked particle id = {tracked_ids[0]}, max_j |dv_j| = {dv_part[i_max]}")
+def load_cache_meta(meta_file, params):
+    """Return the cached metadata if it exists and matches params, else None"""
+    if force_run or not os.path.exists(meta_file):
+        return None
+    with open(meta_file, "r") as fp:
+        meta = json.load(fp)
+    if meta.get("params") != json.loads(json.dumps(params)):
+        print(f"cache {meta_file} has other parameters, ignoring it")
+        return None
+    return meta
 
 
 def dv_matrix(dv_j):
@@ -338,37 +268,155 @@ def compute_t_coag(rho_d_j, delta_v_j):
     return s_mean / ds_mean_dt
 
 
-s_j_track = dic["s_j"].reshape(-1, ndust)[i_max]
-dv_track = dic["delta_v"].reshape(-1, ndust, 3)[i_max]
-t_coag = compute_t_coag(s_j_track**2, dv_track)
-t_end = t_start + t_end_tcoag * t_coag
+run_meta = load_cache_meta(run_meta_file, run_params)
+if run_meta is not None and os.path.exists(history_file):
+    print(f"Using the cached simulation results in {sim_folder}")
+    t_coag = run_meta["t_coag"]
+else:
+    run_meta = None
+
+if run_meta is None:
+    # %%
+    # Setup: random particles at rest in a periodic box, frozen
+    # ------------------------------------------
+
+    ctx = shamrock.Context()
+    ctx.pdata_layout_new()
+
+    model = shamrock.get_Model_SPH(context=ctx, vector_type="f64_3", sph_kernel="M6")
+
+    cfg = model.gen_default_config()
+    cfg.set_artif_viscosity_VaryingCD10(
+        alpha_min=0.0, alpha_max=1, sigma_decay=0.1, alpha_u=1, beta_AV=2
+    )
+    cfg.set_dust_mode_monofluid_tva(
+        nvar=ndust,
+        pure_diffusion_mode=True,  # dv/dt = 0 and du/dt = 0
+        C_1_fluid=0.1 * cfl_factor,
+        C_drift=1.0 * cfl_factor,
+        cfl_density_threshold=1e-50,
+        disable_dust_fluid_derivatives=True,  # ds_j/dt = 0 except the coagulation source term
+    )
+    cfg.set_dust_drag_epstein(gamma, mrn_distribution.grain_size, mrn_distribution.rho_grains)
+    cfg.set_dust_evol_coala_coag(
+        rhodust_eps, dv_max, massgrid_edges, tabflux_coag, tau_frac=tau_frac
+    )
+    cfg.set_neigh_cache_strategy(NeighCacheStrategy.SingleStage)
+    cfg.set_particle_tracking(True)
+    cfg.set_boundary_periodic()
+    cfg.set_units(codeu)
+    cfg.set_eos_isothermal(cs)
+    cfg.print_status()
+    model.set_solver_config(cfg)
+
+    model.init_scheduler(int(1e8), 1)
+
+    # cubic lattice with nside^3 particles, remapped to random positions in the box
+    bmin = (-box_size / 2, -box_size / 2, -box_size / 2)
+    bmax = (box_size / 2, box_size / 2, box_size / 2)
+    model.resize_simulation_box(bmin, bmax)
+
+    setup = model.get_setup()
+    gen = setup.make_generator_lattice_cubic(box_size / nside, bmin, bmax)
+    setup.apply_setup(gen)
+
+    rng = np.random.default_rng(seed)
+
+    def random_position(r):
+        return tuple(rng.uniform(-box_size / 2, box_size / 2, size=3))
+
+    model.remap_positions(random_position)
+
+    npart = model.get_total_part_count()
+    totmass = rho_0 * box_size**3
+    model.set_particle_mass(totmass / npart)
+    print(f"npart = {npart}, pmass = {model.get_particle_mass()}")
+
+    model.set_cfl_cour(cfl_cour)
+    model.set_cfl_force(cfl_force)
+
+    # first step with dt = 0 to get h and rho for the random positions
+    model.set_dt(0.0)
+    model.timestep()
+
+    # dust injection: uniform epsilon_j = epsilon_base * mrn_weight_j
+    def compute_sj_new_j(patchdata, j):
+        pmass = model.get_particle_mass()
+        rho = pmass * (model.get_hfact() / np.array(patchdata["hpart"])) ** 3
+        return np.sqrt(rho * epsilon_base * mrn_distribution.mrn_weight[j])
+
+    for k in range(ndust):
+        model.overwrite_field_value_f64("s_j", lambda pdat, k=k: compute_sj_new_j(pdat, k), k)
+
+    # step with dt = 0 to compute delta_v with the injected dust
+    model.set_dt(0.0)
+    model.timestep()
+    t_start = model.get_time()
+
+    # %%
+    # Tracked particles
+    # ------------------------------------------
+
+    def collect_tracked(dic, idx):
+        pmass = model.get_particle_mass()
+        hfact = model.get_hfact()
+        s_j = dic["s_j"].reshape(-1, ndust)
+        delta_v = dic["delta_v"].reshape(-1, ndust, 3)
+        rho = pmass * (hfact / np.array(dic["hpart"])) ** 3
+        return {
+            "t": model.get_time(),
+            "xyz": dic["xyz"][idx],
+            "rho": rho[idx],
+            "s_j": s_j[idx],
+            "delta_v": delta_v[idx],
+            # total dust mass per bin over all the particles: sum_a m_a eps_j,a
+            "dust_mass_j": np.sum(pmass * s_j**2 / rho[:, None], axis=0),
+        }
+
+    dic = ctx.collect_data()
+    dv_part = np.max(np.linalg.norm(dic["delta_v"].reshape(-1, ndust, 3), axis=-1), axis=1)
+    i_max = int(np.argmax(dv_part))
+    tracked_ids = [int(dic["part_id"][i_max])]
+    print(f"tracked particle id = {tracked_ids[0]}, max_j |dv_j| = {dv_part[i_max]}")
+
+    s_j_track = dic["s_j"].reshape(-1, ndust)[i_max]
+    dv_track = dic["delta_v"].reshape(-1, ndust, 3)[i_max]
+    t_coag = compute_t_coag(s_j_track**2, dv_track)
+    t_end = t_start + t_end_tcoag * t_coag
+    print("##### t_coag #####")
+    print(f"t_coag = {t_coag} [code units] = {t_coag * codeu.to('s')} [s]")
+    print(f"t_coag = {t_coag / t_orb} orbits at R0 = {R0} au (for reference only)")
+    print(f"t_end = {t_end_tcoag} t_coag")
+
+    history = {k: [] for k in ["t", "xyz", "rho", "s_j", "delta_v", "dust_mass_j"]}
+
+    def record():
+        dic = ctx.collect_data()
+        part_id = np.array(dic["part_id"])
+        idx = [int(np.flatnonzero(part_id == pid)[0]) for pid in tracked_ids]
+        for k, v in collect_tracked(dic, idx).items():
+            history[k].append(v)
+
+    # %%
+    # Run
+    # ------------------------------------------
+
+    record()
+    while model.get_time() < t_end:
+        model.evolve_until(t_end, niter_max=record_every_iter)
+        record()
+
+    if shamrock.sys.world_rank() == 0:
+        np.savez(history_file, **{k: np.array(v) for k, v in history.items()})
+        with open(run_meta_file, "w") as fp:
+            json.dump(
+                {"params": run_params, "t_coag": t_coag, "t_start": t_start},
+                fp,
+                indent=4,
+            )
+
 print("##### t_coag #####")
 print(f"t_coag = {t_coag} [code units] = {t_coag * codeu.to('s')} [s]")
-print(f"t_coag = {t_coag / t_orb} orbits at R0 = {R0} au (for reference only)")
-print(f"t_end = {t_end_tcoag} t_coag")
-
-history = {k: [] for k in ["t", "xyz", "rho", "s_j", "delta_v", "dust_mass_j"]}
-
-
-def record():
-    dic = ctx.collect_data()
-    part_id = np.array(dic["part_id"])
-    idx = [int(np.flatnonzero(part_id == pid)[0]) for pid in tracked_ids]
-    for k, v in collect_tracked(dic, idx).items():
-        history[k].append(v)
-
-
-# %%
-# Run
-# ------------------------------------------
-
-record()
-while model.get_time() < t_end:
-    model.evolve_until(t_end, niter_max=record_every_iter)
-    record()
-
-if shamrock.sys.world_rank() == 0:
-    np.savez(history_file, **{k: np.array(v) for k, v in history.items()})
 
 # %%
 # Standalone Coala integration of the tracked particles
@@ -387,7 +435,7 @@ s_j_rec = data["s_j"]  # (nrec, ntrack, ndust)
 delta_v_rec = data["delta_v"]  # (nrec, ntrack, ndust, 3)
 xyz_rec = data["xyz"]  # (nrec, ntrack, 3)
 dust_mass_j_rec = data["dust_mass_j"]  # (nrec, ndust), whole box
-ntrack = len(tracked_ids)
+ntrack = rho_rec.shape[1]
 
 # keep the last record of identical times
 keep = np.append(np.diff(t_rec) > 0, True)
@@ -446,21 +494,42 @@ def evolve_coala(itrack):
 
 
 eps_shamrock = s_j_rec**2 / rho_rec[:, :, None]  # (nrec, ntrack, ndust)
-eps_coala = np.zeros_like(eps_shamrock)
-for itrack in range(ntrack):
-    print(f"Coala integration of tracked particle {itrack} ({len(t_rec)} records)")
-    eps_coala[:, itrack, :] = evolve_coala(itrack) / rho_rec[:, itrack, None]
 
-if shamrock.sys.world_rank() == 0:
-    np.savez(
-        sim_folder + "eps_comparison.npz",
-        t=t_rec,
-        xyz=xyz_rec,
-        eps_shamrock=eps_shamrock,
-        eps_coala=eps_coala,
-        grain_size_si=mrn_distribution.grain_size_si,
-        dust_mass_j=dust_mass_j_rec,
-    )
+# the Coala cache is only valid for the current simulation results
+coala_meta = load_cache_meta(coala_meta_file, coala_params)
+if (
+    coala_meta is not None
+    and run_meta is not None
+    and os.path.exists(coala_file)
+    and coala_meta.get("history_mtime") == os.path.getmtime(history_file)
+):
+    print(f"Using the cached Coala integration in {coala_file}")
+    eps_coala = np.load(coala_file)["eps_coala"]
+else:
+    eps_coala = np.zeros_like(eps_shamrock)
+    for itrack in range(ntrack):
+        print(f"Coala integration of tracked particle {itrack} ({len(t_rec)} records)")
+        eps_coala[:, itrack, :] = evolve_coala(itrack) / rho_rec[:, itrack, None]
+
+    if shamrock.sys.world_rank() == 0:
+        np.savez(
+            coala_file,
+            t=t_rec,
+            xyz=xyz_rec,
+            eps_shamrock=eps_shamrock,
+            eps_coala=eps_coala,
+            grain_size_si=mrn_distribution.grain_size_si,
+            dust_mass_j=dust_mass_j_rec,
+        )
+        with open(coala_meta_file, "w") as fp:
+            json.dump(
+                {
+                    "params": coala_params,
+                    "history_mtime": os.path.getmtime(history_file),
+                },
+                fp,
+                indent=4,
+            )
 
 # %%
 # epsilon(s) at several times: Shamrock (solid) vs Coala (dashed)
@@ -482,14 +551,10 @@ def plot_particle(itrack, filename):
 
     for i in i_plot:
         c = time_cmap(time_norm((t_rec[i] - t_rec[0]) / t_coag))
-        ax.plot(
-            grain_size_si, eps_shamrock[i, itrack], color=c, linestyle="-", marker="."
-        )
+        ax.plot(grain_size_si, eps_shamrock[i, itrack], color=c, linestyle="-", marker=".")
         ax.plot(grain_size_si, eps_coala[i, itrack], color=c, linestyle="--")
 
-        err = (eps_shamrock[i, itrack] - eps_coala[i, itrack]) / np.sum(
-            eps_coala[i, itrack]
-        )
+        err = (eps_shamrock[i, itrack] - eps_coala[i, itrack]) / np.sum(eps_coala[i, itrack])
         ax_err.plot(grain_size_si, np.abs(err), color=c)
 
     ax.set_xscale("log")
@@ -510,9 +575,7 @@ def plot_particle(itrack, filename):
     ax_err.set_yscale("log")
     ax_err.set_ylim(1e-12, 1e-2)
     ax_err.set_xlabel(r"grain size $s$ [m]")
-    ax_err.set_ylabel(
-        r"$|\epsilon_{j}^{\rm Sham} - \epsilon_{j}^{\rm Coala}| / \sum_k \epsilon_k$"
-    )
+    ax_err.set_ylabel(r"$|\epsilon_{j}^{\rm Sham} - \epsilon_{j}^{\rm Coala}| / \sum_k \epsilon_k$")
 
     sm = cm.ScalarMappable(cmap=time_cmap, norm=time_norm)
     sm.set_array([])
@@ -605,9 +668,7 @@ if shamrock.sys.world_rank() == 0:
 # Summary
 
 # max over the bins and the records of |eps_sham - eps_coala| / sum(eps)
-max_err = np.max(
-    np.abs(eps_shamrock - eps_coala) / np.sum(eps_coala, axis=-1, keepdims=True)
-)
+max_err = np.max(np.abs(eps_shamrock - eps_coala) / np.sum(eps_coala, axis=-1, keepdims=True))
 
 result = {
     "nside": nside,

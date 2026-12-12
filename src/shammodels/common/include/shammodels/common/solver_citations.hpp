@@ -15,8 +15,11 @@
  * @brief Citations of a model's solver, as returned by the models' `get_bibliography()`
  */
 
+#include "shamcomm/logs.hpp"
+#include "shamcomm/worldInfo.hpp"
 #include "shamsolvergraph/Citation.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
+#include <optional>
 
 namespace shammodels::common {
 
@@ -29,4 +32,15 @@ namespace shammodels::common {
         return uses;
     }
 
+    inline void log_solver_citations(
+        const shamrock::solvergraph::SolverGraph &graph,
+        std::optional<std::string> log_message = "Bibliography in use in current solvergraph:") {
+
+        if (shamcomm::world_rank() == 0) {
+            if (log_message) {
+                shamcomm::logs::raw_ln(*log_message);
+            }
+            shamcomm::logs::raw_ln(get_solver_citations(graph).to_string());
+        }
+    }
 } // namespace shammodels::common

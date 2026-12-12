@@ -45,6 +45,7 @@
 #include "shammodels/common/modules/ComputeGravWave.hpp"
 #include "shammodels/common/modules/ForwardEuler.hpp"
 #include "shammodels/common/modules/ForwardEulerPositive.hpp"
+#include "shammodels/common/solver_citations.hpp"
 #include "shammodels/common/timestep_report.hpp"
 #include "shammodels/sph/BasicSPHGhosts.hpp"
 #include "shammodels/sph/Solver.hpp"
@@ -131,6 +132,7 @@
 #include "shamrock/solvergraph/ScalarsEdge.hpp"
 #include "shamrock/solvergraph/SerialPatchTreeEdge.hpp"
 #include "shamrock/solvergraph/SetFieldValue.hpp"
+#include "shamsolvergraph/CitationCollector.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
 #include "shamsolvergraph/edge/IDataEdgeSerializable.hpp"
@@ -1492,6 +1494,12 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     sg_inode,
                 }));
     }
+
+    ////////////////////////////////////////////////////////////////////////////////////////
+    // show current bibliography used in the current graph
+    ////////////////////////////////////////////////////////////////////////////////////////
+
+    common::log_solver_citations(storage.solver_graph);
 }
 
 template<class Tvec, template<class> class Kern>

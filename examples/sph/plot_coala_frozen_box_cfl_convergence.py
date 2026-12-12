@@ -185,20 +185,16 @@ ax_mass.set_box_aspect(box_mass)
 ax_eps.legend(loc="lower right")
 ax_mass.legend(loc="upper left")
 
-# bottom axis: CFL multiplier (C_cour = C_force = 0.1 for a multiplier of 1),
-# top axis: the corresponding time step in units of t_coag
-ax_mass.set_xlabel("CFL multiplier")
+# x axis: time step relative to the reference CFL step (multiplier 1),
+# Delta t_cfl / t_coag being proportional to the multiplier
+dt_cfl_ref = dt_cfl[0] / cfl[0]
+mant, expo = f"{dt_cfl_ref:.1e}".split("e")
+ax_mass.set_xlabel(
+    r"$\Delta t / \Delta t_{\rm CFL}$"
+    + rf" ($\Delta t_{{\rm CFL}} = {mant}\times 10^{{{int(expo)}}}\, t_{{\rm coag}}$)"
+)
 ax_mass.xaxis.set_minor_formatter(mpl.ticker.NullFormatter())
 ax_mass.set_xticks(cfl, [f"{f:g}" for f in cfl_factors])
-
-# Delta t_cfl / t_coag is proportional to the multiplier
-dt_per_cfl = dt_cfl[0] / cfl[0]
-ax_top = ax_eps.secondary_xaxis(
-    "top", functions=(lambda f: f * dt_per_cfl, lambda d: d / dt_per_cfl)
-)
-ax_top.set_xlabel(r"$\Delta t_{\rm cfl} / t_{\rm coag}$")
-ax_top.xaxis.set_minor_formatter(mpl.ticker.NullFormatter())
-ax_top.set_xticks(dt_cfl, [f"{d:.1e}" for d in dt_cfl])
 fig.align_ylabels()
 
 for ext in ["png", "pdf"]:

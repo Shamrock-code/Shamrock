@@ -152,7 +152,7 @@ ax_eps.plot(
     color=color_track,
     marker="o",
     markersize=4,
-    label=rf"max $|\Delta v|$ particle (order {order(err_eps):.1f})",
+    label=r"max $|\Delta v|$ particle",
 )
 ax_eps.set_ylabel(r"$\max_{t,j} |\Delta\epsilon_j|/\Sigma_j\epsilon_j$")
 
@@ -162,7 +162,7 @@ ax_mass.plot(
     color=color_box,
     marker="s",
     markersize=4,
-    label=f"whole box (order {order(err_mass_box):.1f})",
+    label="whole box",
 )
 ax_mass.plot(
     cfl,
@@ -170,7 +170,7 @@ ax_mass.plot(
     color=color_track,
     marker="o",
     markersize=4,
-    label=rf"max $|\Delta v|$ particle (order {order(err_mass_track):.1f})",
+    label=r"max $|\Delta v|$ particle",
 )
 ax_mass.set_ylabel(r"$\max_t |M_d(t)/M_d(t=0) - 1|$")
 

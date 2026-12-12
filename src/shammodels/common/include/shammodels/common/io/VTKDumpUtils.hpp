@@ -147,16 +147,11 @@ namespace shammodels::common::io {
         const std::string &field_dump_name) {
         StackEntry stack_loc{};
 
-        using namespace shamrock::patch;
         u64 num_obj = sched.get_rank_count();
 
-        if (num_obj > 0) {
-            std::unique_ptr<sycl::buffer<T>> field_vals = field.rankgather_computefield(sched);
+        sham::DeviceBuffer<T> field_vals = field.rankgather_computefield(sched);
 
-            writer.write_field(field_dump_name, field_vals, num_obj);
-        } else {
-            writer.write_field_no_buf<T>(field_dump_name);
-        }
+        writer.write_field(field_dump_name, field_vals, num_obj);
     }
 
     /**

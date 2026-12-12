@@ -80,6 +80,216 @@ namespace {
         }
     };
 
+    /**
+     * @brief Kernel adding the pure MHD terms to the derivatives of particle id_a, for one
+     * compile time combination of MHD flavour, tensile correction & density weighting
+     *
+     * J, the eta fields and the debug fields are null pointers when their runtime switch is off.
+     */
+    template<
+        class Tvec,
+        template<class> class SPHKernel,
+        shamrock::sph::mhd::MHDType mhd_mode,
+        shammodels::TensileCorrection tensile_corr_mode,
+        shammodels::MHDDensityWeighting density_weighting>
+    struct KernelUpdateDerivsMHD {
+        using Tscal             = shambase::VecComponent<Tvec>;
+        using Kernel            = SPHKernel<Tscal>;
+        using TensileCorrection = shammodels::TensileCorrection;
+
+        Tscal pmass;
+        Tscal sigma_mhd;
+        Tscal cleaning_fac;
+        Tscal alpha_B;
+        Tscal mu_0;
+        Tscal etaO;
+        Tscal etaH;
+        Tscal etaAD;
+        bool eta_fields;
+        bool do_nimhd;
+        bool do_MHD_debug;
+
+        inline void operator()(
+            unsigned int id_a,
+            shamrock::tree::ObjectCache::ptrs_read ploop_ptrs,
+            const Tvec *__restrict xyz,
+            const Tvec *__restrict vxyz,
+            const Tscal *__restrict hpart,
+            const Tscal *__restrict omega,
+            const Tscal *__restrict cs,
+            const Tscal *__restrict pressure,
+            const Tvec *__restrict B_on_rho,
+            const Tscal *__restrict psi_on_ch,
+            const Tvec *__restrict J_field,       // nullptr if !do_nimhd
+            const Tscal *__restrict eta_o_field,  // nullptr if !eta_fields
+            const Tscal *__restrict eta_h_field,  // nullptr if !eta_fields
+            const Tscal *__restrict eta_ad_field, // nullptr if !eta_fields
+            Tvec *__restrict axyz,
+            Tscal *__restrict du,
+            Tvec *__restrict dB_on_rho,
+            Tscal *__restrict dpsi_on_ch,
+            Tscal *__restrict drho_dt,
+            Tvec *__restrict mag_pressure,   // nullptr if !do_MHD_debug
+            Tvec *__restrict mag_tension,    // nullptr if !do_MHD_debug
+            Tvec *__restrict gas_pressure,   // nullptr if !do_MHD_debug
+            Tvec *__restrict tensile_corr,   // nullptr if !do_MHD_debug
+            Tscal *__restrict psi_propag,    // nullptr if !do_MHD_debug
+            Tscal *__restrict psi_diff,      // nullptr if !do_MHD_debug
+            Tscal *__restrict psi_cons,      // nullptr if !do_MHD_debug
+            Tscal *__restrict u_mhd) const { // nullptr if !do_MHD_debug
+            using namespace shamrock::sph;
+
+            shamrock::tree::ObjectCacheIterator particle_looper(ploop_ptrs);
+
+            constexpr Tscal Rker2 = Kernel::Rkern * Kernel::Rkern;
+
+            Tscal h_a     = hpart[id_a];
+            Tvec xyz_a    = xyz[id_a];
+            Tvec vxyz_a   = vxyz[id_a];
+            Tscal cs_a    = cs[id_a];
+            Tscal omega_a = omega[id_a];
+
+            Tvec J_a = (do_nimhd) ? J_field[id_a] : Tvec{0, 0, 0};
+
+            Tscal etaO_a  = (eta_fields) ? eta_o_field[id_a] : etaO;
+            Tscal etaH_a  = (eta_fields) ? eta_h_field[id_a] : etaH;
+            Tscal etaAD_a = (eta_fields) ? eta_ad_field[id_a] : etaAD;
+
+            Tscal rho_a    = rho_h(pmass, h_a, Kernel::hfactd);
+            Tscal rho_a_sq = rho_a * rho_a;
+
+            Tvec B_a         = B_on_rho[id_a] * rho_a;
+            Tscal v_alfven_a = sycl::sqrt(sycl::dot(B_a, B_a) / (mu_0 * rho_a));
+            Tscal v_shock_a  = sycl::sqrt(cs_a * cs_a + v_alfven_a * v_alfven_a);
+            Tscal psi_a      = cleaning_fac * psi_on_ch[id_a] * v_shock_a;
+
+            // prefactor of the tensile instability correction, Bhat_a = factor * B_a
+            // compile time selection
+            Tscal tensile_corr_factor_a;
+            if constexpr (tensile_corr_mode == TensileCorrection::PhantomBetaSwitch) {
+                tensile_corr_factor_a = shamrock::sph::mhd::tensile_corr_factor_beta_switch(
+                    pressure[id_a], B_a, mu_0);
+            } else {
+                tensile_corr_factor_a = shamrock::sph::mhd::tensile_corr_factor_borve<Tscal>();
+            }
+
+            Tvec force_mhd{0, 0, 0};
+            Tscal tmpdU_mhd = 0;
+            Tvec magnetic_eq{0, 0, 0};
+            Tscal psi_eq  = 0;
+            Tscal drho_eq = 0;
+
+            Tvec mag_pressure_term{0, 0, 0};
+            Tvec mag_tension_term{0, 0, 0};
+            Tvec tensile_corr_term{0, 0, 0};
+            Tscal psi_propag_term = 0;
+            Tscal psi_diff_term   = 0;
+            Tscal psi_cons_term   = 0;
+
+            particle_looper.for_each_object(id_a, [&](u32 id_b) {
+                Tvec dr    = xyz_a - xyz[id_b];
+                Tscal rab2 = sycl::dot(dr, dr);
+                Tscal h_b  = hpart[id_b];
+
+                if (rab2 > h_a * h_a * Rker2 && rab2 > h_b * h_b * Rker2) {
+                    return;
+                }
+
+                Tvec vxyz_b   = vxyz[id_b];
+                Tscal omega_b = omega[id_b];
+                Tscal cs_b    = cs[id_b];
+                Tscal rab     = sycl::sqrt(rab2);
+
+                Tvec J_b = (do_nimhd) ? J_field[id_b] : Tvec{0, 0, 0};
+
+                Tscal etaO_b  = (eta_fields) ? eta_o_field[id_b] : etaO;
+                Tscal etaH_b  = (eta_fields) ? eta_h_field[id_b] : etaH;
+                Tscal etaAD_b = (eta_fields) ? eta_ad_field[id_b] : etaAD;
+
+                Tscal rho_b      = rho_h(pmass, h_b, Kernel::hfactd);
+                Tvec B_b         = B_on_rho[id_b] * rho_b;
+                Tscal v_alfven_b = sycl::sqrt(sycl::dot(B_b, B_b) / (mu_0 * rho_b));
+                Tscal v_shock_b  = sycl::sqrt(cs_b * cs_b + v_alfven_b * v_alfven_b);
+                Tscal psi_b      = cleaning_fac * psi_on_ch[id_b] * v_shock_b;
+
+                Tscal Fab_a = Kernel::dW_3d(rab, h_a);
+                Tscal Fab_b = Kernel::dW_3d(rab, h_b);
+
+                shamrock::sph::mhd::
+                    add_to_derivs_spmhd<Kernel, Tvec, Tscal, mhd_mode, density_weighting>(
+                        pmass,
+                        dr,
+                        rab,
+                        rho_a,
+                        rho_a_sq,
+                        rho_b,
+                        omega_a,
+                        omega_b,
+                        Fab_a,
+                        Fab_b,
+                        vxyz_a,
+                        vxyz_b,
+                        cs_a,
+                        cs_b,
+                        h_a,
+                        h_b,
+                        alpha_B,
+                        B_a,
+                        B_b,
+                        J_a,
+                        J_b,
+                        psi_a,
+                        psi_b,
+                        mu_0,
+                        sigma_mhd,
+                        tensile_corr_factor_a,
+                        etaO_a,
+                        etaH_a,
+                        etaAD_a,
+                        etaO_b,
+                        etaH_b,
+                        etaAD_b,
+                        force_mhd,
+                        tmpdU_mhd,
+                        magnetic_eq,
+                        psi_eq,
+                        drho_eq,
+                        mag_pressure_term,
+                        mag_tension_term,
+                        tensile_corr_term,
+                        psi_propag_term,
+                        psi_diff_term,
+                        psi_cons_term);
+            });
+
+            if (do_nimhd) {
+                // only add once per particle
+                Tscal u_NI = shamrock::sph::mhd::u_ni_heating<Tvec, Tscal, mhd_mode>(
+                    B_a, J_a, rho_a, etaO_a, etaH_a, etaAD_a, mu_0);
+                tmpdU_mhd += u_NI;
+            }
+
+            if (do_MHD_debug) {
+                // at this point axyz only contains the hydro terms (gas pressure + AV)
+                gas_pressure[id_a] = axyz[id_a];
+                mag_pressure[id_a] = mag_pressure_term;
+                mag_tension[id_a]  = mag_tension_term;
+                tensile_corr[id_a] = tensile_corr_term;
+                psi_propag[id_a]   = cleaning_fac * psi_propag_term;
+                psi_diff[id_a]     = psi_diff_term;
+                psi_cons[id_a]     = -sigma_mhd * psi_a / h_a;
+                u_mhd[id_a]        = tmpdU_mhd;
+            }
+
+            axyz[id_a] += force_mhd;
+            du[id_a] += tmpdU_mhd;
+            dB_on_rho[id_a] = magnetic_eq;
+            // damping -psi/(ch tau), tau = h/(sigma ch) (Tricco & Price 2012)
+            dpsi_on_ch[id_a] = cleaning_fac * (psi_eq - sigma_mhd * psi_a / h_a);
+            drho_dt[id_a]    = drho_eq;
+        }
+    };
+
 } // namespace
 
 template<class Tvec, template<class> class SPHKernel>
@@ -1041,195 +1251,18 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mhd_
                 opt_debug_scal(ipsi_cons),
                 opt_debug_scal(iu_mhd)},
             pdat.get_obj_cnt(),
-            [pmass,
-             sigma_mhd,
-             cleaning_fac,
-             alpha_B,
-             mu_0,
-             etaO,
-             etaH,
-             etaAD,
-             eta_fields,
-             do_nimhd,
-             do_MHD_debug](
-                u32 id_a,
-                auto ploop_ptrs,
-                const Tvec *__restrict xyz,
-                const Tvec *__restrict vxyz,
-                const Tscal *__restrict hpart,
-                const Tscal *__restrict omega,
-                const Tscal *__restrict cs,
-                const Tscal *__restrict pressure,
-                const Tvec *__restrict B_on_rho,
-                const Tscal *__restrict psi_on_ch,
-                const Tvec *__restrict J_field,       // nullptr if !do_nimhd
-                const Tscal *__restrict eta_o_field,  // nullptr if !eta_fields
-                const Tscal *__restrict eta_h_field,  // nullptr if !eta_fields
-                const Tscal *__restrict eta_ad_field, // nullptr if !eta_fields
-                Tvec *__restrict axyz,
-                Tscal *__restrict du,
-                Tvec *__restrict dB_on_rho,
-                Tscal *__restrict dpsi_on_ch,
-                Tscal *__restrict drho_dt,
-                Tvec *__restrict mag_pressure, // nullptr if !do_MHD_debug
-                Tvec *__restrict mag_tension,  // nullptr if !do_MHD_debug
-                Tvec *__restrict gas_pressure, // nullptr if !do_MHD_debug
-                Tvec *__restrict tensile_corr, // nullptr if !do_MHD_debug
-                Tscal *__restrict psi_propag,  // nullptr if !do_MHD_debug
-                Tscal *__restrict psi_diff,    // nullptr if !do_MHD_debug
-                Tscal *__restrict psi_cons,    // nullptr if !do_MHD_debug
-                Tscal *__restrict u_mhd) {     // nullptr if !do_MHD_debug
-                using namespace shamrock::sph;
-
-                tree::ObjectCacheIterator particle_looper(ploop_ptrs);
-
-                constexpr Tscal Rker2 = Kernel::Rkern * Kernel::Rkern;
-
-                Tscal h_a     = hpart[id_a];
-                Tvec xyz_a    = xyz[id_a];
-                Tvec vxyz_a   = vxyz[id_a];
-                Tscal cs_a    = cs[id_a];
-                Tscal omega_a = omega[id_a];
-
-                Tvec J_a = (do_nimhd) ? J_field[id_a] : Tvec{0, 0, 0};
-
-                Tscal etaO_a  = (eta_fields) ? eta_o_field[id_a] : etaO;
-                Tscal etaH_a  = (eta_fields) ? eta_h_field[id_a] : etaH;
-                Tscal etaAD_a = (eta_fields) ? eta_ad_field[id_a] : etaAD;
-
-                Tscal rho_a    = rho_h(pmass, h_a, Kernel::hfactd);
-                Tscal rho_a_sq = rho_a * rho_a;
-
-                Tvec B_a         = B_on_rho[id_a] * rho_a;
-                Tscal v_alfven_a = sycl::sqrt(sycl::dot(B_a, B_a) / (mu_0 * rho_a));
-                Tscal v_shock_a  = sycl::sqrt(cs_a * cs_a + v_alfven_a * v_alfven_a);
-                Tscal psi_a      = cleaning_fac * psi_on_ch[id_a] * v_shock_a;
-
-                // prefactor of the tensile instability correction, Bhat_a = factor * B_a
-                // compile time selection
-                Tscal tensile_corr_factor_a;
-                if constexpr (tensile_corr_mode == TensileCorrection::PhantomBetaSwitch) {
-                    tensile_corr_factor_a = shamrock::sph::mhd::tensile_corr_factor_beta_switch(
-                        pressure[id_a], B_a, mu_0);
-                } else {
-                    tensile_corr_factor_a = shamrock::sph::mhd::tensile_corr_factor_borve<Tscal>();
-                }
-
-                Tvec force_mhd{0, 0, 0};
-                Tscal tmpdU_mhd = 0;
-                Tvec magnetic_eq{0, 0, 0};
-                Tscal psi_eq  = 0;
-                Tscal drho_eq = 0;
-
-                Tvec mag_pressure_term{0, 0, 0};
-                Tvec mag_tension_term{0, 0, 0};
-                Tvec tensile_corr_term{0, 0, 0};
-                Tscal psi_propag_term = 0;
-                Tscal psi_diff_term   = 0;
-                Tscal psi_cons_term   = 0;
-
-                particle_looper.for_each_object(id_a, [&](u32 id_b) {
-                    Tvec dr    = xyz_a - xyz[id_b];
-                    Tscal rab2 = sycl::dot(dr, dr);
-                    Tscal h_b  = hpart[id_b];
-
-                    if (rab2 > h_a * h_a * Rker2 && rab2 > h_b * h_b * Rker2) {
-                        return;
-                    }
-
-                    Tvec vxyz_b   = vxyz[id_b];
-                    Tscal omega_b = omega[id_b];
-                    Tscal cs_b    = cs[id_b];
-                    Tscal rab     = sycl::sqrt(rab2);
-
-                    Tvec J_b = (do_nimhd) ? J_field[id_b] : Tvec{0, 0, 0};
-
-                    Tscal etaO_b  = (eta_fields) ? eta_o_field[id_b] : etaO;
-                    Tscal etaH_b  = (eta_fields) ? eta_h_field[id_b] : etaH;
-                    Tscal etaAD_b = (eta_fields) ? eta_ad_field[id_b] : etaAD;
-
-                    Tscal rho_b      = rho_h(pmass, h_b, Kernel::hfactd);
-                    Tvec B_b         = B_on_rho[id_b] * rho_b;
-                    Tscal v_alfven_b = sycl::sqrt(sycl::dot(B_b, B_b) / (mu_0 * rho_b));
-                    Tscal v_shock_b  = sycl::sqrt(cs_b * cs_b + v_alfven_b * v_alfven_b);
-                    Tscal psi_b      = cleaning_fac * psi_on_ch[id_b] * v_shock_b;
-
-                    Tscal Fab_a = Kernel::dW_3d(rab, h_a);
-                    Tscal Fab_b = Kernel::dW_3d(rab, h_b);
-
-                    shamrock::sph::mhd::
-                        add_to_derivs_spmhd<Kernel, Tvec, Tscal, mhd_mode, density_weighting>(
-                            pmass,
-                            dr,
-                            rab,
-                            rho_a,
-                            rho_a_sq,
-                            rho_b,
-                            omega_a,
-                            omega_b,
-                            Fab_a,
-                            Fab_b,
-                            vxyz_a,
-                            vxyz_b,
-                            cs_a,
-                            cs_b,
-                            h_a,
-                            h_b,
-                            alpha_B,
-                            B_a,
-                            B_b,
-                            J_a,
-                            J_b,
-                            psi_a,
-                            psi_b,
-                            mu_0,
-                            sigma_mhd,
-                            tensile_corr_factor_a,
-                            etaO_a,
-                            etaH_a,
-                            etaAD_a,
-                            etaO_b,
-                            etaH_b,
-                            etaAD_b,
-                            force_mhd,
-                            tmpdU_mhd,
-                            magnetic_eq,
-                            psi_eq,
-                            drho_eq,
-                            mag_pressure_term,
-                            mag_tension_term,
-                            tensile_corr_term,
-                            psi_propag_term,
-                            psi_diff_term,
-                            psi_cons_term);
-                });
-
-                if (do_nimhd) {
-                    // only add once per particle
-                    Tscal u_NI = shamrock::sph::mhd::u_ni_heating<Tvec, Tscal, mhd_mode>(
-                        B_a, J_a, rho_a, etaO_a, etaH_a, etaAD_a, mu_0);
-                    tmpdU_mhd += u_NI;
-                }
-
-                if (do_MHD_debug) {
-                    // at this point axyz only contains the hydro terms (gas pressure + AV)
-                    gas_pressure[id_a] = axyz[id_a];
-                    mag_pressure[id_a] = mag_pressure_term;
-                    mag_tension[id_a]  = mag_tension_term;
-                    tensile_corr[id_a] = tensile_corr_term;
-                    psi_propag[id_a]   = cleaning_fac * psi_propag_term;
-                    psi_diff[id_a]     = psi_diff_term;
-                    psi_cons[id_a]     = -sigma_mhd * psi_a / h_a;
-                    u_mhd[id_a]        = tmpdU_mhd;
-                }
-
-                axyz[id_a] += force_mhd;
-                du[id_a] += tmpdU_mhd;
-                dB_on_rho[id_a] = magnetic_eq;
-                // damping -psi/(ch tau), tau = h/(sigma ch) (Tricco & Price 2012)
-                dpsi_on_ch[id_a] = cleaning_fac * (psi_eq - sigma_mhd * psi_a / h_a);
-                drho_dt[id_a]    = drho_eq;
-            });
+            KernelUpdateDerivsMHD<Tvec, SPHKernel, mhd_mode, tensile_corr_mode, density_weighting>{
+                pmass,
+                sigma_mhd,
+                cleaning_fac,
+                alpha_B,
+                mu_0,
+                etaO,
+                etaH,
+                etaAD,
+                eta_fields,
+                do_nimhd,
+                do_MHD_debug});
     });
 
     // storage.MagCurrentJ.reset();

@@ -22,8 +22,9 @@ which is the Gaussian profile of a thin disc (:math:`z \\ll R_0`). The gas uses 
 equation of state, with the internal energy set to give :math:`P = c_s^2 \\rho` initially. The
 profile is then also convectively stable.
 
-Only the upper half of the disc (:math:`0 \\leq z \\leq 4 H`) is simulated: the problem is
-symmetric with respect to the midplane, so a reflective boundary there is exact.
+The box spans :math:`-4 H \\leq z \\leq 4 H` around the midplane: the Ramses base grid starts at
+the origin of the integer coordinates, so the physical coordinates are shifted with
+``cfg.set_grid_coord_offset``.
 
 After one orbit, the density must stay close to the initial Gaussian profile and the velocity
 must stay small compared to the sound speed.
@@ -69,13 +70,13 @@ central_mass = 1.0  # central mass
 R0 = 1.0  # cylindrical radius of the box
 H_r_0 = 0.05  # disc aspect ratio
 gamma = 1.4  # adiabatic index
-box_H_count = 4  # vertical box size in number of H (upper half of the disc)
+box_H_count = 8  # vertical box size in number of H (from -4 H to 4 H)
 
 # resolution, in blocks of AMRBlock::Nside = 2 cells per side
 sz = 2
 nblock_x = 2
 nblock_y = 1
-nblock_z = 16  # 32 cells in 4 H: 8 cells per H
+nblock_z = 32  # 64 cells in 8 H: 8 cells per H
 
 t_orb_count = 1.0  # duration of the run, in orbits at R0 (~6 dynamical times 1 / Omega_K)
 
@@ -84,8 +85,8 @@ t_orb_count = 1.0  # duration of the run, in orbits at R0 (~6 dynamical times 1 
 # one at the truncation error level, and the gas slowly settles towards it (about 0.7 % of density
 # deviation and |v_z| ~ 0.05 cs after one orbit at this resolution). A wrong force (sign, factor of
 # 2, wrong G) gives |v_z| ~ cs after one dynamical time.
-tol_rho = 2e-2  # max relative density deviation in z < 2 H
-tol_mach = 1e-1  # max |v_z| / cs in z < 2 H
+tol_rho = 2e-2  # max relative density deviation in |z| < 2 H
+tol_mach = 1e-1  # max |v_z| / cs in |z| < 2 H
 
 sim_folder = "_to_trash/ramses_vertical_disc_hydrostatic/"
 
@@ -128,6 +129,7 @@ model = shamrock.get_Model_Ramses(context=ctx, vector_type="f64_3", grid_repr="i
 cfg = model.gen_default_config()
 cfg.set_units(codeu)
 cfg.set_scale_factor(dz)
+cfg.set_grid_coord_offset((0.0, 0.0, -Lz / 2))  # z in [-Lz/2, Lz/2]
 cfg.set_eos_gamma(gamma)
 cfg.set_slope_lim_vanleer_sym()
 cfg.set_face_time_interpolation(True)
@@ -167,9 +169,9 @@ model.set_field_value_lambda_f64("rhoetot", rhoetot_map)
 # ^^^^^^^^^^^^^^^^^^^^^^^^^
 # x-z slice through the middle of the box in y
 
-n_render_x, n_render_z = 32, 256
+n_render_x, n_render_z = 32, 512
 x_vals = np.linspace(0, Lx, n_render_x, endpoint=False) + 0.5 * Lx / n_render_x
-z_vals = np.linspace(0, Lz, n_render_z, endpoint=False) + 0.5 * Lz / n_render_z
+z_vals = np.linspace(-Lz / 2, Lz / 2, n_render_z, endpoint=False) + 0.5 * Lz / n_render_z
 x_grid, z_grid = np.meshgrid(x_vals, z_vals, indexing="ij")
 positions = [(x, Ly / 2, z) for x, z in zip(x_grid.ravel(), z_grid.ravel())]
 
@@ -227,7 +229,7 @@ def plot_slice(ax, arr, title, label, cmap, norm=None):
         arr.T,
         cmap=matplotlib.colormaps[cmap],
         origin="lower",
-        extent=[0, Lx / H, 0, Lz / H],
+        extent=[0, Lx / H, -Lz / (2 * H), Lz / (2 * H)],
         aspect="auto",
         norm=norm,
     )
@@ -241,7 +243,7 @@ def plot_slice(ax, arr, title, label, cmap, norm=None):
 if shamrock.sys.world_rank() == 0:
     vz_lim = max(float(np.max(np.abs(vz_end / cs))), 1e-12)
 
-    fig, axs = plt.subplots(1, 2, figsize=(6, 7))
+    fig, axs = plt.subplots(1, 2, figsize=(6, 9))
     plot_slice(
         axs[0],
         rho_end,
@@ -279,19 +281,19 @@ if shamrock.sys.world_rank() == 0:
 # %%
 # Checks
 # ^^^^^^
-# The equilibrium must hold in the bulk of the disc (the reflective boundary at
-# :math:`z = 4 H` is not exactly in equilibrium): the density of each cell must stay close to its
+# The equilibrium must hold in the bulk of the disc (the reflective boundaries at
+# :math:`z = \pm 4 H` are not exactly in equilibrium): the density of each cell must stay close to its
 # initial value (the equilibrium at the cell center), and the gas must stay at rest.
 
 if shamrock.sys.world_rank() == 0:
     rho_cell_init = rho_eq(z_cell)
-    in_bulk = z_cell < 2 * H
+    in_bulk = np.abs(z_cell) < 2 * H
 
     err_rho = float(np.max(np.abs(rho_cell_end - rho_cell_init)[in_bulk] / rho_cell_init[in_bulk]))
     mach = float(np.max(np.abs(vz_cell_end[in_bulk]))) / cs
 
-    print(f"max relative density deviation in z < 2H : {err_rho:.3e} (tol {tol_rho:.1e})")
-    print(f"max |v_z| / cs in z < 2H : {mach:.3e} (tol {tol_mach:.1e})")
+    print(f"max relative density deviation in |z| < 2H : {err_rho:.3e} (tol {tol_rho:.1e})")
+    print(f"max |v_z| / cs in |z| < 2H : {mach:.3e} (tol {tol_mach:.1e})")
 
     assert err_rho < tol_rho, f"the density profile is not stable ({err_rho:.3e})"
     assert mach < tol_mach, f"the gas does not stay at rest ({mach:.3e})"

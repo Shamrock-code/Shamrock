@@ -129,7 +129,7 @@ os.makedirs(out_folder, exist_ok=True)
 # The bottom panel spans too many decades for that, it uses a fixed aspect.
 xlim = (0.16, 1.5)
 ylim_eps = (2.4e-4, 7.5e-4)
-ylim_mass = (2e-5, 6e-3)
+ylim_mass = (2e-5, 3e-3)
 
 
 def decades(lim):
@@ -137,7 +137,7 @@ def decades(lim):
 
 
 box_eps = decades(ylim_eps) / decades(xlim)
-box_mass = 0.6
+box_mass = 0.6 * decades(ylim_mass) / decades((2e-5, 6e-3))
 
 # axes width ~2.4 in, plus room for labels
 fig_height = 2.4 * (box_eps + box_mass) + 1.0

@@ -550,7 +550,7 @@ t_plot = np.linspace(t_rec[0], t_rec[-1], n_plot_times)
 i_plot = [int(np.argmin(np.abs(t_rec - t))) for t in t_plot]
 
 # truncated so that the last times end at orange rather than yellow (readability)
-time_cmap = mcolors.ListedColormap(plt.colormaps[cmap](np.linspace(0.0, 0.87, 256)))
+time_cmap = mcolors.ListedColormap(plt.colormaps[cmap](np.linspace(0.0, 0.92, 256)))
 time_norm = mcolors.Normalize(vmin=0, vmax=(t_rec[-1] - t_rec[0]) / t_coag)
 
 

@@ -164,6 +164,12 @@ namespace shammodels::sph {
             // With smooth_s_positivity_limiter it replaces the per-particle xi switch (which breaks
             // dust mass conservation when s_j < 0), only the restoring term phi being kept.
             bool pair_gate_s_positivity_limiter = false;
+
+            // Set every dust fluid derivative (TVA drift/diffusion and compression terms of
+            // ds_j/dt, smooth positivity limiter) to zero, such that s_j only evolves through the
+            // dust evolution source terms (e.g. COALA coagulation), which are still applied.
+            // Meant for validation tests where the dust must not be transported.
+            bool disable_dust_fluid_derivatives = false;
         };
 
         struct MonofluidComplete {
@@ -186,7 +192,8 @@ namespace shammodels::sph {
             bool smooth_s_positivity_limiter     = false,
             bool dust_corrected_av               = false,
             std::optional<Tscal> clamp_dust_frac = std::nullopt,
-            bool pair_gate_s_positivity_limiter  = false) {
+            bool pair_gate_s_positivity_limiter  = false,
+            bool disable_dust_fluid_derivatives  = false) {
             current_mode = MonofluidTVA{
                 nvar,
                 pure_diffusion_mode,
@@ -197,7 +204,8 @@ namespace shammodels::sph {
                 smooth_s_positivity_limiter,
                 dust_corrected_av,
                 clamp_dust_frac,
-                pair_gate_s_positivity_limiter};
+                pair_gate_s_positivity_limiter,
+                disable_dust_fluid_derivatives};
         }
         inline void set_monofluid_complete(u32 nvar) { current_mode = MonofluidComplete{nvar}; }
 
@@ -226,7 +234,8 @@ namespace shammodels::sph {
                        {"smooth_s_positivity_limiter", cfg->smooth_s_positivity_limiter},
                        {"dust_corrected_av", cfg->dust_corrected_av},
                        {"clamp_dust_frac", cfg->clamp_dust_frac},
-                       {"pair_gate_s_positivity_limiter", cfg->pair_gate_s_positivity_limiter}};
+                       {"pair_gate_s_positivity_limiter", cfg->pair_gate_s_positivity_limiter},
+                       {"disable_dust_fluid_derivatives", cfg->disable_dust_fluid_derivatives}};
             } else if (
                 const MonofluidComplete *cfg = std::get_if<MonofluidComplete>(&current_mode)) {
                 j = {{"type", "monofluid_complete"}, {"ndust", cfg->ndust}};
@@ -250,7 +259,8 @@ namespace shammodels::sph {
                     j.value("smooth_s_positivity_limiter", false),
                     j.value("dust_corrected_av", false),
                     j.value("clamp_dust_frac", std::optional<Tscal>{}),
-                    j.value("pair_gate_s_positivity_limiter", false));
+                    j.value("pair_gate_s_positivity_limiter", false),
+                    j.value("disable_dust_fluid_derivatives", false));
             } else if (type == "monofluid_complete") {
                 set_monofluid_complete(j.at("ndust").get<u32>());
             } else {

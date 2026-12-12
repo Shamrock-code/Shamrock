@@ -1517,14 +1517,6 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_dust
     auto ds_j_dt_refs
         = solver_graph.get_edge_ptr<shamrock::solvergraph::FieldRefs<Tscal>>("ds_j_dt");
 
-    std::shared_ptr<ComputeDustTtilde<Tvec, SPHKernel>> node_tj
-        = std::make_shared<ComputeDustTtilde<Tvec, SPHKernel>>(ndust);
-    {
-        node_tj->set_edges(
-            gpart_mass, part_counts_with_ghost, hpart_refs, s_j_refs, t_j_field, Ttilde_sj_field);
-    }
-    node_tj->evaluate();
-
     MonofluidTVA &cfg_monofluid_tva
         = shambase::get_check_ref((std::get_if<MonofluidTVA>(&cfg.current_mode)));
 
@@ -1532,24 +1524,47 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_dust
     // it replaces its per-particle xi switch
     const bool use_pair_gate = cfg_monofluid_tva.pair_gate_s_positivity_limiter;
 
-    std::shared_ptr<NodeUpdateDerivsMonofluidTVA<Tvec, SPHKernel>> node
-        = std::make_shared<NodeUpdateDerivsMonofluidTVA<Tvec, SPHKernel>>(ndust, use_pair_gate);
-    {
-        node->set_edges(
-            gpart_mass,
-            part_counts,
-            part_counts_with_ghost,
-            xyz_refs,
-            hpart_refs,
-            vxyz_refs,
-            omega_refs,
-            pressure_field,
-            s_j_refs,
-            Ttilde_sj_field,
-            storage.neigh_cache,
-            ds_j_dt_refs);
+    // with the dust fluid derivatives disabled, ds_j/dt is zero before the dust evolution source
+    // terms (e.g. COALA) are added, so that s_j only evolves through them
+    const bool disable_fluid_derivs = cfg_monofluid_tva.disable_dust_fluid_derivatives;
+
+    if (disable_fluid_derivs) {
+        scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
+            pdat.get_field_buf_ref<Tscal>(ids_j_dt).fill(0);
+        });
+    } else {
+        std::shared_ptr<ComputeDustTtilde<Tvec, SPHKernel>> node_tj
+            = std::make_shared<ComputeDustTtilde<Tvec, SPHKernel>>(ndust);
+        {
+            node_tj->set_edges(
+                gpart_mass,
+                part_counts_with_ghost,
+                hpart_refs,
+                s_j_refs,
+                t_j_field,
+                Ttilde_sj_field);
+        }
+        node_tj->evaluate();
+
+        std::shared_ptr<NodeUpdateDerivsMonofluidTVA<Tvec, SPHKernel>> node
+            = std::make_shared<NodeUpdateDerivsMonofluidTVA<Tvec, SPHKernel>>(ndust, use_pair_gate);
+        {
+            node->set_edges(
+                gpart_mass,
+                part_counts,
+                part_counts_with_ghost,
+                xyz_refs,
+                hpart_refs,
+                vxyz_refs,
+                omega_refs,
+                pressure_field,
+                s_j_refs,
+                Ttilde_sj_field,
+                storage.neigh_cache,
+                ds_j_dt_refs);
+        }
+        node->evaluate();
     }
-    node->evaluate();
 
     if (DustEvolCoalaCoag<Tscal> *cfg_evol
         = std::get_if<DustEvolCoalaCoag<Tscal>>(&cfg.dust_evol_config)) {
@@ -1624,7 +1639,7 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_dust
         node_add_source_term->evaluate();
     }
 
-    if (cfg_monofluid_tva.smooth_s_positivity_limiter) {
+    if (cfg_monofluid_tva.smooth_s_positivity_limiter && !disable_fluid_derivs) {
         // with the pair gate the xi switch was already applied pairwise in the TVA derivative,
         // only the restoring term (phi) remains
         std::shared_ptr<NodeMonofluidTVASmoothSPositivityLimiter<Tvec>> node_limiter

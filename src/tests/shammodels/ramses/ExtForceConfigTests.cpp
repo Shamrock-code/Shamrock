@@ -22,9 +22,10 @@
 
 namespace {
 
-    using Config           = shammodels::basegodunov::SolverConfig<f64_3, i64_3>;
-    using ExtForceCoupling = shammodels::basegodunov::ExtForceCoupling;
-    using ConstantGravity  = Config::ExtForceConfig::ConstantGravity;
+    using Config                = shammodels::basegodunov::SolverConfig<f64_3, i64_3>;
+    using ExtForceCoupling      = shammodels::basegodunov::ExtForceCoupling;
+    using ConstantGravity       = Config::ExtForceConfig::ConstantGravity;
+    using VerticalDiscPotential = Config::ExtForceConfig::VerticalDiscPotential;
 
     /// REQUIRE_EQUAL needs a formattable type, so modes are compared through their json name
     std::string coupling_name(ExtForceCoupling mode) {
@@ -87,5 +88,31 @@ NEW_TEST(Unittest, "shammodels/ramses/SolverConfig::ext_force_config", 1) {
             coupling_name(out.ext_force_config.coupling),
             coupling_name(ExtForceCoupling::Midpoint));
         REQUIRE_EQUAL(out.ext_force_config.ext_forces.size(), 1_u64);
+    }
+
+    { // vertical disc potential json roundtrip
+        Config in{};
+        in.ext_force_config.add_vertical_disc_potential(2.5, 0.75);
+        REQUIRE(in.is_coordinate_field_required());
+
+        Config out = json_roundtrip(in);
+        REQUIRE(out.is_coordinate_field_required());
+        REQUIRE_EQUAL(out.ext_force_config.ext_forces.size(), 1_u64);
+
+        const VerticalDiscPotential *f
+            = std::get_if<VerticalDiscPotential>(&out.ext_force_config.ext_forces[0]);
+        REQUIRE(f != nullptr);
+        if (f != nullptr) {
+            REQUIRE_EQUAL(f->central_mass, 2.5);
+            REQUIRE_EQUAL(f->R0, 0.75);
+        }
+    }
+
+    { // the vertical disc potential requires R0 > 0
+        Config cfg{};
+        REQUIRE_EXCEPTION_THROW(
+            cfg.ext_force_config.add_vertical_disc_potential(1., 0.), std::invalid_argument);
+        REQUIRE_EXCEPTION_THROW(
+            cfg.ext_force_config.add_vertical_disc_potential(1., -1.), std::invalid_argument);
     }
 }

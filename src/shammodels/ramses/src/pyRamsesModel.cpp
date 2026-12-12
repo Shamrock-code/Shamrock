@@ -529,6 +529,19 @@ namespace shammodels::basegodunov {
                 epsilon_soft must be > 0.
                 )==")
             .def(
+                "add_ext_force_vertical_disc_potential",
+                [](TConfig &self, Tscal central_mass, Tscal R0) {
+                    self.ext_force_config.add_vertical_disc_potential(central_mass, R0);
+                },
+                py::arg("central_mass"),
+                py::arg("R0"),
+                R"==(
+                Add the thin disc vertical gravity of a central mass at cylindrical radius R0
+                (same force as the SPH solver's add_ext_force_vertical_disc_potential):
+                a_z = -G M z / (R0^2 sqrt(R0^2 + z^2)) ~ -Omega_K^2 z for z << R0,
+                with G from the unit system. R0 must be > 0.
+                )==")
+            .def(
                 "set_ext_force_coupling",
                 [](TConfig &self, ExtForceCoupling mode) {
                     self.ext_force_config.set_coupling(mode);

@@ -35,7 +35,8 @@
     X_RO(shamrock::solvergraph::Indexes<u32>, part_counts)                                         \
     X_RO(shamrock::solvergraph::IFieldSpan<Tvec>, positions)                                       \
     X_RO(shamrock::solvergraph::IFieldSpan<Tvec>, velocities)                                      \
-    X_RO(shamrock::solvergraph::IFieldSpan<Tvec>, accelerations)                                   \
+    /* without accelerations (with sink_accelerations), the sink accelerations are not updated */  \
+    X_RO_OPTIONAL(shamrock::solvergraph::IFieldSpan<Tvec>, accelerations)                          \
                                                                                                    \
     /* ------------------- (field) dust inputs (monofluid TVA) ------------------- */              \
     /* S_j = sqrt(rho epsilon_j), needs h to get rho */                                            \
@@ -48,7 +49,7 @@
     /* ------------------- (sink) in/out ------------------- */                                    \
     X_RW(shamrock::solvergraph::IDataEdge<std::vector<Tvec>>, sink_positions)                      \
     X_RW(shamrock::solvergraph::IDataEdge<std::vector<Tvec>>, sink_velocities)                     \
-    X_RW(shamrock::solvergraph::IDataEdge<std::vector<Tvec>>, sink_accelerations)                  \
+    X_RW_OPTIONAL(shamrock::solvergraph::IDataEdge<std::vector<Tvec>>, sink_accelerations)         \
     X_RW(shamrock::solvergraph::IDataEdge<std::vector<Tvec>>, sink_angmom)                         \
     X_RW(shamrock::solvergraph::IDataEdge<std::vector<Tscal>>, sink_mass)                          \
     X_RW_OPTIONAL(shamrock::solvergraph::IDataEdge<std::vector<Tscal>>, sink_accreted_dust_mass)

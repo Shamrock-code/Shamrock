@@ -50,13 +50,19 @@ namespace shammodels::sph::modules {
         bool had_accretion = false;
         std::string log    = "sink accretion :";
 
-        auto &sink_positions     = edges.sink_positions.data;
-        auto &sink_velocities    = edges.sink_velocities.data;
-        auto &sink_accelerations = edges.sink_accelerations.data;
-        auto &sink_angmom        = edges.sink_angmom.data;
-        auto &sink_mass          = edges.sink_mass.data;
+        auto &sink_positions  = edges.sink_positions.data;
+        auto &sink_velocities = edges.sink_velocities.data;
+        auto &sink_angmom     = edges.sink_angmom.data;
+        auto &sink_mass       = edges.sink_mass.data;
 
         u32 sink_count = shambase::narrow_or_throw<u32>(sink_positions.size());
+
+        // the accelerations of the accreted particles are merged into the sink accelerations
+        bool merge_acc = edges.accelerations.has_value();
+        if (merge_acc != edges.sink_accelerations.has_value()) {
+            shambase::throw_with_loc<std::invalid_argument>(
+                "accelerations and sink_accelerations must be both set or both unset");
+        }
 
         // per species dust accretion tracking (monofluid TVA), the dust mass of a particle is
         // m * epsilon_j with epsilon_j = S_j^2 / rho
@@ -102,8 +108,6 @@ namespace shammodels::sph::modules {
 
                 auto &pos_data = edges.positions.get_spans().get(id_patch);
                 auto &vel_data = edges.velocities.get_spans().get(id_patch);
-                auto &acc_data = edges.accelerations.get_spans().get(id_patch);
-
                 // sum accreted values onto sink
                 if (id_list_accrete.get_size() > 0) {
                     u32 Naccrete = shambase::narrow_or_throw<u32>(id_list_accrete.get_size());
@@ -111,49 +115,78 @@ namespace shammodels::sph::modules {
                     Tscal acc_mass = gpart_mass * Naccrete;
 
                     sham::DeviceBuffer<Tvec> pxyz_acc(Naccrete, dev_sched);
-                    sham::DeviceBuffer<Tvec> maxyz_acc(Naccrete, dev_sched);
+                    sham::DeviceBuffer<Tvec> maxyz_acc(merge_acc ? Naccrete : 0, dev_sched);
                     sham::DeviceBuffer<Tvec> mxyz_acc(Naccrete, dev_sched);
                     sham::DeviceBuffer<Tvec> lxyz_acc(Naccrete, dev_sched);
 
-                    sham::kernel_call(
-                        q,
-                        sham::MultiRef{pos_data, vel_data, acc_data, id_list_accrete},
-                        sham::MultiRef{pxyz_acc, mxyz_acc, maxyz_acc, lxyz_acc},
-                        Naccrete,
-                        [r_sink, v_sink, gpart_mass, dt](
-                            u32 id_a,
-                            const Tvec *__restrict xyz,
-                            const Tvec *__restrict vxyz,
-                            const Tvec *__restrict axyz,
-                            const u32 *__restrict id_acc,
-                            Tvec *__restrict accretion_p,
-                            Tvec *__restrict accretion_mr,
-                            Tvec *__restrict accretion_ma,
-                            Tvec *__restrict accretion_l) {
-                            u32 i_a            = id_acc[id_a];
-                            Tvec r             = xyz[i_a];
-                            Tvec v             = vxyz[i_a];
-                            Tvec a             = axyz[i_a];
-                            accretion_p[id_a]  = gpart_mass * v;
-                            accretion_mr[id_a] = gpart_mass * r;
-                            accretion_ma[id_a] = gpart_mass * a;
+                    if (merge_acc) {
+                        auto &acc_data
+                            = edges.accelerations.value().get().get_spans().get(id_patch);
 
-                            // dirty trick to account for the residual acceleration in the spin.
-                            // This allows us to maitain a much better angular momentum
-                            // conservation.
-                            v += a * dt / 2;
-                            accretion_l[id_a] = gpart_mass * sycl::cross(r - r_sink, v - v_sink);
-                        });
+                        sham::kernel_call(
+                            q,
+                            sham::MultiRef{pos_data, vel_data, acc_data, id_list_accrete},
+                            sham::MultiRef{pxyz_acc, mxyz_acc, maxyz_acc, lxyz_acc},
+                            Naccrete,
+                            [r_sink, v_sink, gpart_mass, dt](
+                                u32 id_a,
+                                const Tvec *__restrict xyz,
+                                const Tvec *__restrict vxyz,
+                                const Tvec *__restrict axyz,
+                                const u32 *__restrict id_acc,
+                                Tvec *__restrict accretion_p,
+                                Tvec *__restrict accretion_mr,
+                                Tvec *__restrict accretion_ma,
+                                Tvec *__restrict accretion_l) {
+                                u32 i_a            = id_acc[id_a];
+                                Tvec r             = xyz[i_a];
+                                Tvec v             = vxyz[i_a];
+                                Tvec a             = axyz[i_a];
+                                accretion_p[id_a]  = gpart_mass * v;
+                                accretion_mr[id_a] = gpart_mass * r;
+                                accretion_ma[id_a] = gpart_mass * a;
 
-                    Tvec acc_pxyz  = shamalgs::primitives::sum(dev_sched, pxyz_acc, 0, Naccrete);
-                    Tvec acc_mxyz  = shamalgs::primitives::sum(dev_sched, mxyz_acc, 0, Naccrete);
-                    Tvec acc_maxyz = shamalgs::primitives::sum(dev_sched, maxyz_acc, 0, Naccrete);
-                    Tvec acc_lxyz  = shamalgs::primitives::sum(dev_sched, lxyz_acc, 0, Naccrete);
+                                // dirty trick to account for the residual acceleration in the spin.
+                                // This allows us to maitain a much better angular momentum
+                                // conservation.
+                                v += a * dt / 2;
+                                accretion_l[id_a]
+                                    = gpart_mass * sycl::cross(r - r_sink, v - v_sink);
+                            });
+                    } else {
+                        sham::kernel_call(
+                            q,
+                            sham::MultiRef{pos_data, vel_data, id_list_accrete},
+                            sham::MultiRef{pxyz_acc, mxyz_acc, lxyz_acc},
+                            Naccrete,
+                            [r_sink, v_sink, gpart_mass](
+                                u32 id_a,
+                                const Tvec *__restrict xyz,
+                                const Tvec *__restrict vxyz,
+                                const u32 *__restrict id_acc,
+                                Tvec *__restrict accretion_p,
+                                Tvec *__restrict accretion_mr,
+                                Tvec *__restrict accretion_l) {
+                                u32 i_a            = id_acc[id_a];
+                                Tvec r             = xyz[i_a];
+                                Tvec v             = vxyz[i_a];
+                                accretion_p[id_a]  = gpart_mass * v;
+                                accretion_mr[id_a] = gpart_mass * r;
+                                accretion_l[id_a]
+                                    = gpart_mass * sycl::cross(r - r_sink, v - v_sink);
+                            });
+                    }
+
+                    Tvec acc_pxyz = shamalgs::primitives::sum(dev_sched, pxyz_acc, 0, Naccrete);
+                    Tvec acc_mxyz = shamalgs::primitives::sum(dev_sched, mxyz_acc, 0, Naccrete);
+                    Tvec acc_lxyz = shamalgs::primitives::sum(dev_sched, lxyz_acc, 0, Naccrete);
 
                     s_acc_mass += acc_mass;
                     s_acc_pxyz += acc_pxyz;
                     s_acc_mxyz += acc_mxyz;
-                    s_acc_maxyz += acc_maxyz;
+                    if (merge_acc) {
+                        s_acc_maxyz += shamalgs::primitives::sum(dev_sched, maxyz_acc, 0, Naccrete);
+                    }
                     s_acc_lxyz += acc_lxyz;
 
                     if (track_dust) {
@@ -198,10 +231,11 @@ namespace shammodels::sph::modules {
                 continue;
             }
 
-            Tvec sum_acc_pxyz  = shamalgs::collective::allreduce_sum(s_acc_pxyz);
-            Tvec sum_acc_mxyz  = shamalgs::collective::allreduce_sum(s_acc_mxyz);
-            Tvec sum_acc_maxyz = shamalgs::collective::allreduce_sum(s_acc_maxyz);
-            Tvec sum_acc_lxyz  = shamalgs::collective::allreduce_sum(s_acc_lxyz);
+            Tvec sum_acc_pxyz = shamalgs::collective::allreduce_sum(s_acc_pxyz);
+            Tvec sum_acc_mxyz = shamalgs::collective::allreduce_sum(s_acc_mxyz);
+            Tvec sum_acc_maxyz
+                = merge_acc ? shamalgs::collective::allreduce_sum(s_acc_maxyz) : Tvec{0, 0, 0};
+            Tvec sum_acc_lxyz = shamalgs::collective::allreduce_sum(s_acc_lxyz);
 
             std::vector<Tscal> sum_acc_dust_mass(s_acc_dust_mass.size());
             for (u32 j = 0; j < s_acc_dust_mass.size(); j++) {
@@ -211,23 +245,26 @@ namespace shammodels::sph::modules {
             Tscal old_mass = sink_mass[i_sink];
             Tvec old_pos   = sink_positions[i_sink];
             Tvec old_vel   = sink_velocities[i_sink];
-            Tvec old_acc   = sink_accelerations[i_sink];
             Tvec old_ang   = sink_angmom[i_sink];
 
             // compute the new sink values
             Tscal new_mass   = old_mass + sum_acc_mass;
             Tvec new_pos     = (sum_acc_mxyz + old_pos * old_mass) / (old_mass + sum_acc_mass);
             Tvec new_vel     = (sum_acc_pxyz + old_vel * old_mass) / (old_mass + sum_acc_mass);
-            Tvec new_acc     = (sum_acc_maxyz + old_acc * old_mass) / (old_mass + sum_acc_mass);
             Tvec new_ang_mom = old_ang + sum_acc_lxyz
                                - new_mass * sycl::cross(new_pos - old_pos, new_vel - old_vel);
 
             // write back the update sink state
-            sink_mass[i_sink]          = new_mass;
-            sink_positions[i_sink]     = new_pos;
-            sink_velocities[i_sink]    = new_vel;
-            sink_angmom[i_sink]        = new_ang_mom;
-            sink_accelerations[i_sink] = new_acc;
+            sink_mass[i_sink]       = new_mass;
+            sink_positions[i_sink]  = new_pos;
+            sink_velocities[i_sink] = new_vel;
+            sink_angmom[i_sink]     = new_ang_mom;
+            if (merge_acc) {
+                auto &sink_accelerations = edges.sink_accelerations.value().get().data;
+                Tvec old_acc             = sink_accelerations[i_sink];
+                sink_accelerations[i_sink]
+                    = (sum_acc_maxyz + old_acc * old_mass) / (old_mass + sum_acc_mass);
+            }
 
             if (track_dust) {
                 auto &sink_dust_mass = edges.sink_accreted_dust_mass.value().get().data;

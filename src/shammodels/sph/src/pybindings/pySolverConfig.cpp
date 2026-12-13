@@ -578,16 +578,15 @@ namespace shammodels::sph::pybindings {
             R"==(
     Enable or disable the substepping of the external forces (experimental).
 
-    Implements the hybrid leapfrog of Liptai & Price (2019, MNRAS 485, 819, Sec. 6.3) in the
-    Newtonian limit, i.e. the external force substepping of Phantom. The velocity independent
-    external forces (fast accelerations) are integrated over equal substeps of the SPH timestep, while the SPH, self gravity and velocity dependent external forces (slow accelerations) are integrated with the SPH timestep, which does not account for the fast accelerations. As in Phantom, the sink particles only feel fast accelerations and are integrated within the substeps, where the accretion is done. Not compatible with the shearing box.
+    Implements the external force substepping of Phantom, i.e. the hybrid leapfrog of Liptai & Price (2019, MNRAS 485, 819, Sec. 6.3) with a fixed number of substeps per step, but with the velocity dependent external forces in the slow part instead of the implicit kick of the paper. The velocity independent
+    external forces (fast accelerations) are integrated over equal substeps of the SPH timestep, while the SPH, self gravity and velocity dependent external forces (slow accelerations) are integrated with the SPH timestep, which does not account for the fast accelerations. As in Phantom, the sink particles only feel fast accelerations and are integrated within the substeps, where the accretion is done. With self gravity, the ``axyz_ext`` field holds only the self gravity after a step, instead of the external forces and the self gravity. Not compatible with the shearing box.
 
     Parameters
     ----------
     enabled : bool
         Whether to substep the external forces.
     max_substeps : int
-        Maximum number of substeps per SPH step, the step throws above.
+        Maximum number of substeps per SPH step, which caps the SPH timestep (a timestep set by hand that would need more throws).
 )==");
         config_cls.def(
             "add_kill_sphere",

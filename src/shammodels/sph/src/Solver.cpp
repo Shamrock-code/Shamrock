@@ -1253,130 +1253,6 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
     init_add_ext_forces_graph();
 
     ////////////////////////////////////////////////////////////////////////////////////////
-    // leapfrog predictor with substepping of the external forces (RESPA)
-    ////////////////////////////////////////////////////////////////////////////////////////
-    // Liptai & Price (2019) eqs. 78-85 in the Newtonian limit: the slow accelerations (axyz:
-    // SPH, self gravity, velocity dependent external forces) kick over the SPH half steps, the
-    // fast ones (axyz_ext: velocity independent external forces) are integrated with m kick
-    // drift kick substeps in between.
-    //
-    // axyz_ext only holds the fast accelerations during the substeps: evolve_once resets it
-    // afterwards and self gravity is then added to it for the corrector.
-    if (solver_config.do_substepping()) {
-
-        auto substep_count  = solver_graph.register_edge("substep_count", IDataEdge<u32>("m", "m"));
-        substep_count->data = 1;
-        auto substep_dt     = solver_graph.register_edge(
-            "substep_dt", IDataEdge<Tscal>("dt_ext", "\\Delta t_{\\rm ext}"));
-        auto substep_dt_half = solver_graph.register_edge(
-            "substep_dt_half", IDataEdge<Tscal>("dt_ext_half", "\\frac{\\Delta t_{\\rm ext}}{2}"));
-        auto substep_dt_ext_cfl = solver_graph.register_edge(
-            "substep_dt_ext_cfl", IDataEdge<Tscal>("dt_ext_cfl", "\\Delta t_{\\rm ext, cfl}"));
-        auto substep_C_force = solver_graph.register_edge(
-            "substep_C_force", IDataEdge<Tscal>("C_force", "C_{\\rm force}"));
-
-        auto set_C_force = solver_graph.register_node(
-            "substep_set_C_force", NodeSetEdge<IDataEdge<Tscal>>([&](IDataEdge<Tscal> &C_force) {
-                C_force.data = solver_config.cfl_config.cfl_force * get_cfl_multipler();
-            }));
-        shambase::get_check_ref(set_C_force).set_edges(substep_C_force);
-
-        auto compute_dt_ext = solver_graph.register_node(
-            "substep_compute_dt_ext", modules::SubstepComputeDtExt<Tvec>{});
-        shambase::get_check_ref(compute_dt_ext)
-            .set_edges(
-                solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
-                substep_C_force,
-                solver_graph.get_edge_ptr<FieldRefs<Tscal>>("hpart"),
-                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"),
-                substep_dt_ext_cfl);
-
-        auto compute_count = solver_graph.register_node(
-            "substep_compute_count",
-            modules::SubstepComputeCount<Tscal>{solver_config.substepping_config.max_substeps});
-        shambase::get_check_ref(compute_count)
-            .set_edges(
-                sync_data.get_edge_ptr<IDataEdge<Tscal>>("dt"),
-                substep_dt_ext_cfl,
-                substep_count,
-                substep_dt,
-                substep_dt_half);
-
-        // v <- v + dt_ext/2 axyz_ext (eqs. 79 and 83)
-        auto make_kick = [&](const std::string &name) {
-            auto kick = solver_graph.register_node(
-                name, shammodels::common::modules::ForwardEuler<Tvec>{});
-            shambase::get_check_ref(kick).set_edges(
-                substep_dt_half,
-                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"),
-                solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
-                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("vxyz"));
-            return kick;
-        };
-
-        // x <- x + dt_ext v (eq. 81)
-        auto drift = solver_graph.register_node(
-            "substep_drift", shammodels::common::modules::ForwardEuler<Tvec>{});
-        shambase::get_check_ref(drift).set_edges(
-            substep_dt,
-            solver_graph.get_edge_ptr<FieldRefs<Tvec>>("vxyz"),
-            solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
-            solver_graph.get_edge_ptr<FieldRefs<Tvec>>("xyz"));
-
-        auto compute_ext_forces = solver_graph.get_node_ptr_base("compute_ext_forces_indep_v");
-
-        if (has_freeze_flag_field) {
-            // the boundary particles keep their velocity (see "freeze boundary particles")
-            auto freeze_axyz_ext = solver_graph.register_node(
-                "freeze_axyz_ext", modules::SetWhenMask<Tvec>(Tvec{0, 0, 0}, 1));
-            shambase::get_check_ref(freeze_axyz_ext)
-                .set_edges(
-                    solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
-                    solver_graph.get_edge_ptr<FieldRefs<u32>>("freeze_flag"),
-                    solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"));
-
-            compute_ext_forces = solver_graph.register_node(
-                "substep_compute_ext_forces",
-                OperationSequence(
-                    "Compute external forces (frozen particles excluded)",
-                    {compute_ext_forces, freeze_axyz_ext}));
-        }
-
-        auto substep = solver_graph.register_node(
-            "substep",
-            OperationSequence(
-                "substep",
-                {
-                    make_kick("substep_kick1"),
-                    drift,
-                    // axyz_ext at the new positions (eq. 82)
-                    compute_ext_forces,
-                    make_kick("substep_kick2"),
-                }));
-
-        auto substep_loop
-            = solver_graph.register_node("substep_loop", OperationFor("substep loop", substep));
-        shambase::get_check_ref(substep_loop).set_edges(substep_count);
-
-        solver_graph.register_node(
-            "leapfrog predictor substepping",
-            OperationSequence(
-                "leapfrog predictor substepping",
-                {
-                    // eq. 78, and the predictor half step of the other fields
-                    solver_graph.get_node_ptr_base("half_step1"),
-                    solver_graph.get_node_ptr_base("attach_axyz_ext"),
-                    compute_ext_forces,
-                    set_C_force,
-                    compute_dt_ext,
-                    compute_count,
-                    substep_loop,
-                    // prediction of the velocity at the end of the step for the corrector
-                    solver_graph.get_node_ptr_base("half_step2"),
-                }));
-    }
-
-    ////////////////////////////////////////////////////////////////////////////////////////
     // external force (point mass) accretion
     ////////////////////////////////////////////////////////////////////////////////////////
     {
@@ -1505,12 +1381,306 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                 }));
     }
 
+    ////////////////////////////////////////////////////////////////////////////////////////
+    // leapfrog predictor with substepping of the external forces (RESPA)
+    ////////////////////////////////////////////////////////////////////////////////////////
+    // Liptai & Price (2019) eqs. 78-85 in the Newtonian limit: the slow accelerations (axyz:
+    // SPH, self gravity, velocity dependent external forces) kick over the SPH half steps, the
+    // fast ones (axyz_ext: velocity independent external forces and sink gravity) are integrated
+    // with m kick drift kick substeps in between.
+    //
+    // the sinks only feel fast accelerations
+    // (sink <-> gas and sink <-> sink gravity): they are kicked and drifted in the substeps with
+    // the gas, and the accretion is done at the end of every substep, when gas and sinks are
+    // synchronised. The sink predictor and corrector are then not used.
+    //
+    // axyz_ext only holds the fast accelerations during the substeps: evolve_once resets it
+    // afterwards and self gravity is then added to it for the corrector.
+    if (solver_config.do_substepping()) {
+
+        auto substep_count  = solver_graph.register_edge("substep_count", IDataEdge<u32>("m", "m"));
+        substep_count->data = 1;
+        auto substep_dt     = solver_graph.register_edge(
+            "substep_dt", IDataEdge<Tscal>("dt_ext", "\\Delta t_{\\rm ext}"));
+        auto substep_dt_half = solver_graph.register_edge(
+            "substep_dt_half", IDataEdge<Tscal>("dt_ext_half", "\\frac{\\Delta t_{\\rm ext}}{2}"));
+        auto substep_dt_ext_cfl = solver_graph.register_edge(
+            "substep_dt_ext_cfl", IDataEdge<Tscal>("dt_ext_cfl", "\\Delta t_{\\rm ext, cfl}"));
+        auto substep_C_force = solver_graph.register_edge(
+            "substep_C_force", IDataEdge<Tscal>("C_force", "C_{\\rm force}"));
+
+        auto set_C_force = solver_graph.register_node(
+            "substep_set_C_force", NodeSetEdge<IDataEdge<Tscal>>([&](IDataEdge<Tscal> &C_force) {
+                C_force.data = solver_config.cfl_config.cfl_force * get_cfl_multipler();
+            }));
+        shambase::get_check_ref(set_C_force).set_edges(substep_C_force);
+
+        // sink synchronized edges
+        using SinkVecEdge  = IDataEdgeSerializable<std::vector<Tvec>>;
+        using SinkScalEdge = IDataEdgeSerializable<std::vector<Tscal>>;
+        auto has_sinks     = solver_graph.get_edge_ptr<IDataEdge<bool>>("has_sinks");
+        auto sink_pos      = sync_data.get_edge_ptr<SinkVecEdge>("sink_pos");
+        auto sink_vel      = sync_data.get_edge_ptr<SinkVecEdge>("sink_vel");
+        auto sink_acc_sph  = sync_data.get_edge_ptr<SinkVecEdge>("sink_acc_sph");
+        auto sink_acc_ext  = sync_data.get_edge_ptr<SinkVecEdge>("sink_acc_ext");
+        auto sink_mass     = sync_data.get_edge_ptr<SinkScalEdge>("sink_mass");
+
+        // sink <-> sink timestep (Phantom's dtsinksink), infinite without sinks.
+        auto substep_eta_phi = solver_graph.register_edge(
+            "substep_eta_phi", IDataEdge<Tscal>("eta_phi", "\\eta_{\\phi}"));
+        auto substep_dt_sink_sink = solver_graph.register_edge(
+            "substep_dt_sink_sink", IDataEdge<Tscal>("dt_sink_sink", "\\Delta t_{\\rm sink-sink}"));
+
+        auto set_eta_phi = solver_graph.register_node(
+            "substep_set_eta_phi", NodeSetEdge<IDataEdge<Tscal>>([&](IDataEdge<Tscal> &eta_phi) {
+                eta_phi.data = solver_config.cfl_config.eta_sink;
+            }));
+        shambase::get_check_ref(set_eta_phi).set_edges(substep_eta_phi);
+
+        auto compute_dt_sink_sink = solver_graph.register_node(
+            "substep_compute_dt_sink_sink", ComputeCFLSinkSink<Tvec>{});
+        shambase::get_check_ref(compute_dt_sink_sink)
+            .set_edges(
+                solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_G"),
+                substep_C_force,
+                substep_eta_phi,
+                sink_pos,
+                sink_mass,
+                sink_acc_ext,
+                substep_dt_sink_sink);
+
+        // eq. 95 with the fast accelerations at the beginning of the step, bounded by the sink
+        // <-> sink timestep
+        auto compute_dt_ext = solver_graph.register_node(
+            "substep_compute_dt_ext", modules::SubstepComputeDtExt<Tvec>{});
+        shambase::get_check_ref(compute_dt_ext)
+            .set_edges(
+                solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+                substep_C_force,
+                solver_graph.get_edge_ptr<FieldRefs<Tscal>>("hpart"),
+                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"),
+                substep_dt_sink_sink,
+                substep_dt_ext_cfl);
+
+        auto compute_count = solver_graph.register_node(
+            "substep_compute_count",
+            modules::SubstepComputeCount<Tscal>{solver_config.substepping_config.max_substeps});
+        shambase::get_check_ref(compute_count)
+            .set_edges(
+                sync_data.get_edge_ptr<IDataEdge<Tscal>>("dt"),
+                substep_dt_ext_cfl,
+                substep_count,
+                substep_dt,
+                substep_dt_half);
+
+        // v <- v + dt_ext/2 axyz_ext (eqs. 79 and 83)
+        auto make_kick = [&](const std::string &name) {
+            auto kick = solver_graph.register_node(
+                name, shammodels::common::modules::ForwardEuler<Tvec>{});
+            shambase::get_check_ref(kick).set_edges(
+                substep_dt_half,
+                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"),
+                solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("vxyz"));
+            return kick;
+        };
+
+        // x <- x + dt_ext v (eq. 81)
+        auto drift = solver_graph.register_node(
+            "substep_drift", shammodels::common::modules::ForwardEuler<Tvec>{});
+        shambase::get_check_ref(drift).set_edges(
+            substep_dt,
+            solver_graph.get_edge_ptr<FieldRefs<Tvec>>("vxyz"),
+            solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+            solver_graph.get_edge_ptr<FieldRefs<Tvec>>("xyz"));
+
+        // v_sink <- v_sink + dt_ext/2 (sink_acc_sph + sink_acc_ext)
+        auto make_sink_kick = [&](const std::string &name) {
+            auto kick = solver_graph.register_node(name, ForwardEulerHost2Deriv<Tvec, Tscal>{});
+            shambase::get_check_ref(kick).set_edges(
+                substep_dt_half, sink_acc_sph, sink_acc_ext, sink_vel);
+            auto if_kick
+                = solver_graph.register_node("if_" + name, OperationIf("if_" + name, kick));
+            shambase::get_check_ref(if_kick).set_edges(has_sinks);
+            return if_kick;
+        };
+
+        // x_sink <- x_sink + dt_ext v_sink
+        auto sink_drift
+            = solver_graph.register_node("substep_sink_drift", ForwardEulerHost<Tvec, Tscal>{});
+        shambase::get_check_ref(sink_drift).set_edges(substep_dt, sink_vel, sink_pos);
+        auto if_sink_drift = solver_graph.register_node(
+            "if_substep_sink_drift", OperationIf("if_substep_sink_drift", sink_drift));
+        shambase::get_check_ref(if_sink_drift).set_edges(has_sinks);
+
+        // fast accelerations of the gas (axyz_ext) and of the sinks (sink_acc_sph from the gas in
+        // "compute_ext_forces_indep_v", sink_acc_ext from the other sinks in "sink ext force")
+        std::vector<std::shared_ptr<INode>> compute_fast_forces_seq{
+            solver_graph.get_node_ptr_base("compute_ext_forces_indep_v")};
+
+        if (has_freeze_flag_field) {
+            // the boundary particles keep their velocity (see "freeze boundary particles")
+            auto freeze_axyz_ext = solver_graph.register_node(
+                "freeze_axyz_ext", modules::SetWhenMask<Tvec>(Tvec{0, 0, 0}, 1));
+            shambase::get_check_ref(freeze_axyz_ext)
+                .set_edges(
+                    solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+                    solver_graph.get_edge_ptr<FieldRefs<u32>>("freeze_flag"),
+                    solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"));
+
+            compute_fast_forces_seq.push_back(freeze_axyz_ext);
+        }
+
+        compute_fast_forces_seq.push_back(solver_graph.get_node_ptr_base("sink ext force"));
+
+        auto compute_ext_forces = solver_graph.register_node(
+            "substep_compute_fast_forces",
+            OperationSequence("Compute fast accelerations", std::move(compute_fast_forces_seq)));
+
+        // accretion at the end of the substep, external force accretors first, then the sinks
+        u32 sink_acc_ndust = has_s_j_field ? solver_config.dust_config.get_dust_nvar() : 0;
+
+        std::optional<std::shared_ptr<FieldRefs<Tscal>>> sink_acc_hpart      = std::nullopt;
+        std::optional<std::shared_ptr<FieldRefs<Tscal>>> sink_acc_s_j        = std::nullopt;
+        std::optional<std::shared_ptr<SinkScalEdge>> sink_accreted_dust_mass = std::nullopt;
+        if (sink_acc_ndust > 0) {
+            sink_acc_hpart = solver_graph.get_edge_ptr<FieldRefs<Tscal>>("hpart");
+            sink_acc_s_j   = solver_graph.get_edge_ptr<FieldRefs<Tscal>>("s_j");
+            sink_accreted_dust_mass
+                = sync_data.get_edge_ptr<SinkScalEdge>("sink_accreted_dust_mass");
+        }
+
+        auto substep_accretion_dt = solver_graph.register_edge(
+            "substep_accretion_dt", IDataEdge<Tscal>("dt_acc", "\\Delta t_{\\rm acc}"));
+        substep_accretion_dt->data = 0;
+
+        auto accrete_quantities = solver_graph.register_node(
+            "substep_accrete_quantities",
+            modules::SinkParticlesAccreteQuantities<Tvec>{sink_acc_ndust, Kernel::hfactd});
+        shambase::get_check_ref(accrete_quantities)
+            .set_edges(
+                solver_graph.get_edge_ptr<IDataEdge<Tscal>>("gpart_mass"),
+                substep_accretion_dt,
+                solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("xyz"),
+                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("vxyz"),
+                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"),
+                sink_acc_hpart,
+                sink_acc_s_j,
+                solver_graph.get_edge_ptr<Field<u32>>("sink_accretion_table"),
+                sink_pos,
+                sink_vel,
+                sink_acc_sph,
+                sync_data.get_edge_ptr<SinkVecEdge>("sink_angular_momentum"),
+                sink_mass,
+                sink_accreted_dust_mass);
+
+        auto sink_accretion_body = solver_graph.register_node(
+            "substep_sink_accretion_body",
+            OperationSequence(
+                "substep sink accretion body",
+                {
+                    // the refs may have been invalidated by the point mass accretion
+                    solver_graph.get_node_ptr_base("attach fields to scheduler"),
+                    solver_graph.get_node_ptr_base("attach_axyz_ext"),
+                    solver_graph.get_node_ptr_base("flag_accrete_hard"),
+                    accrete_quantities,
+                    solver_graph.get_node_ptr_base("evict_accreted_particles"),
+                }));
+        auto if_sink_accretion = solver_graph.register_node(
+            "if_substep_sink_accretion",
+            OperationIf("if_substep_sink_accretion", sink_accretion_body));
+        shambase::get_check_ref(if_sink_accretion).set_edges(has_sinks);
+
+        // the global particle count tells whether a particle was accreted on any rank
+        auto substep_npart = solver_graph.register_edge(
+            "substep_npart", IDataEdge<u64>("N_part", "N_{\\rm part}"));
+        auto substep_accreted = solver_graph.register_edge(
+            "substep_accreted", IDataEdge<bool>("accreted", "\\mathrm{accreted}"));
+
+        auto save_npart = solver_graph.register_node(
+            "substep_save_npart", NodeSetEdge<IDataEdge<u64>>([&](IDataEdge<u64> &npart) {
+                npart.data = scheduler().get_total_obj_count();
+            }));
+        shambase::get_check_ref(save_npart).set_edges(substep_npart);
+
+        auto set_accreted = solver_graph.register_node(
+            "substep_set_accreted",
+            NodeMapEdge<IDataEdge<u64>, IDataEdge<bool>>{
+                [&](const IDataEdge<u64> &npart, IDataEdge<bool> &accreted) {
+                    accreted.data = scheduler().get_total_obj_count() != npart.data;
+                }});
+        shambase::get_check_ref(set_accreted).set_edges(substep_npart, substep_accreted);
+
+        // Phantom recomputes the forces after an accretion to conserve the angular momentum
+        auto if_accreted = solver_graph.register_node(
+            "if_substep_accreted", OperationIf("if_substep_accreted", compute_ext_forces));
+        shambase::get_check_ref(if_accreted).set_edges(substep_accreted);
+
+        auto accretion = solver_graph.register_node(
+            "substep_accretion",
+            OperationSequence(
+                "substep accretion",
+                {
+                    save_npart,
+                    solver_graph.get_node_ptr_base("point mass accretion"),
+                    if_sink_accretion,
+                    // the particle counts may have changed
+                    solver_graph.get_node_ptr_base("attach fields to scheduler"),
+                    solver_graph.get_node_ptr_base("attach_axyz_ext"),
+                    set_accreted,
+                    if_accreted,
+                }));
+
+        auto substep = solver_graph.register_node(
+            "substep",
+            OperationSequence(
+                "substep",
+                {
+                    make_kick("substep_kick1"),
+                    make_sink_kick("substep_sink_kick1"),
+                    drift,
+                    if_sink_drift,
+                    // fast accelerations at the new positions (eq. 82)
+                    compute_ext_forces,
+                    make_kick("substep_kick2"),
+                    make_sink_kick("substep_sink_kick2"),
+                    accretion,
+                }));
+
+        auto substep_loop
+            = solver_graph.register_node("substep_loop", OperationFor("substep loop", substep));
+        shambase::get_check_ref(substep_loop).set_edges(substep_count);
+
+        solver_graph.register_node(
+            "leapfrog predictor substepping",
+            OperationSequence(
+                "leapfrog predictor substepping",
+                {
+                    // eq. 78, and the predictor half step of the other fields
+                    solver_graph.get_node_ptr_base("half_step1"),
+                    solver_graph.get_node_ptr_base("attach_axyz_ext"),
+                    compute_ext_forces,
+                    set_C_force,
+                    set_eta_phi,
+                    compute_dt_sink_sink,
+                    compute_dt_ext,
+                    compute_count,
+                    substep_loop,
+                    // prediction of the velocity at the end of the step for the corrector
+                    solver_graph.get_node_ptr_base("half_step2"),
+                }));
+    }
+
     {
         std::vector<std::shared_ptr<shamrock::solvergraph::INode>> seq{};
 
-        seq.push_back(solver_graph.get_node_ptr_base("sink accretion"));
-        seq.push_back(solver_graph.get_node_ptr_base("point mass accretion"));
-        seq.push_back(solver_graph.get_node_ptr_base("sink predictor"));
+        if (!solver_config.do_substepping()) {
+            // with substepping the accretion and the sinks are handled within the substeps
+            seq.push_back(solver_graph.get_node_ptr_base("sink accretion"));
+            seq.push_back(solver_graph.get_node_ptr_base("point mass accretion"));
+            seq.push_back(solver_graph.get_node_ptr_base("sink predictor"));
+        }
         seq.push_back(solver_graph.get_node_ptr_base("dt_to_half_dt"));
         seq.push_back(solver_graph.get_node_ptr_base("set_gpart_mass"));
         seq.push_back(solver_graph.get_node_ptr_base("attach fields to scheduler"));
@@ -1525,7 +1695,9 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         if (do_part_killing_step) {
             seq.push_back(solver_graph.get_node_ptr_base("part killing step"));
         }
-        seq.push_back(solver_graph.get_node_ptr_base("sink ext force"));
+        if (!solver_config.do_substepping()) {
+            seq.push_back(solver_graph.get_node_ptr_base("sink ext force"));
+        }
 
         storage.solver_sequence = solver_graph.register_node(
             "time_step", OperationSequence("time step", std::move(seq)));
@@ -3970,15 +4142,6 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
         // Solver evaluation
         ////////////////////////////////////////////////////////////////////////////////////////
 
-        // sinks can be added at any time, hence the check here rather than in check_config:
-        // the substeps would move the gas in the sink potential but not the sinks
-        if (solver_config.do_substepping()
-            && !get_sink_pos<Tvec>(scheduler().synchronized_data).empty()) {
-            shambase::throw_with_loc<std::invalid_argument>(
-                "the substepping of the external forces is not yet compatible with sink "
-                "particles");
-        }
-
         shambase::get_check_ref(storage.solver_sequence).evaluate();
     }
 
@@ -4596,7 +4759,10 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
 
         if (!need_rerun_corrector) {
 
-            storage.solver_graph.get_node_ref_base("sink corrector").evaluate();
+            if (!solver_config.do_substepping()) {
+                // with substepping the sinks are integrated within the substeps
+                storage.solver_graph.get_node_ref_base("sink corrector").evaluate();
+            }
 
             // the corrector changed B/rho, refresh the semi-constant etas so that the NIMHD CFL
             // (and the dumped fields) see the corrected state
@@ -5119,7 +5285,8 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
 
             auto &sync = scheduler().synchronized_data;
             auto &pos  = get_sink_pos<Tvec>(sync);
-            if (!pos.empty()) {
+            // with substepping the sink sink timestep limits the substeps instead
+            if (!pos.empty() && !solver_config.do_substepping()) {
                 // sink sink CFL
 
                 std::shared_ptr<shamrock::solvergraph::IDataEdge<Tscal>> G_edge

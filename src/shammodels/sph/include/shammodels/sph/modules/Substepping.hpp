@@ -42,10 +42,12 @@ namespace shammodels::sph::modules {
     X_RO(shamrock::solvergraph::IDataEdge<Tscal>, C_force)                                         \
     X_RO(shamrock::solvergraph::IFieldSpan<Tscal>, hpart)                                          \
     X_RO(shamrock::solvergraph::IFieldSpan<Tvec>, accel_ext)                                       \
+    X_RO(shamrock::solvergraph::IDataEdge<Tscal>, dt_sink_sink)                                    \
     X_RW(shamrock::solvergraph::IDataEdge<Tscal>, dt_ext_cfl)
 
     /**
-     * @brief Timestep of the substepped accelerations (Liptai & Price 2019 eq. 95).
+     * @brief Timestep of the substepped accelerations (Liptai & Price 2019 eq. 95), bounded by the
+     * sink <-> sink timestep.
      */
     template<class Tvec>
     class SubstepComputeDtExt : public shamrock::solvergraph::INode {
@@ -98,7 +100,8 @@ namespace shammodels::sph::modules {
                     rank_min, shamalgs::primitives::min(dev_sched, dt_part.get(id), 0, cnt));
             });
 
-            edges.dt_ext_cfl.data = shamalgs::collective::allreduce_min(rank_min);
+            edges.dt_ext_cfl.data
+                = sham::min(edges.dt_sink_sink.data, shamalgs::collective::allreduce_min(rank_min));
         }
 
         inline virtual std::string _impl_get_label() const { return "SubstepComputeDtExt"; }
@@ -108,7 +111,7 @@ namespace shammodels::sph::modules {
                 External force CFL
 
                 \begin{align}
-                {dt_ext_cfl} &= \min_a {C_force} \sqrt{\frac{{hpart}_a}{\vert {accel_ext}_a \vert}}
+                {dt_ext_cfl} &= \min\left({dt_sink_sink}, \min_a {C_force} \sqrt{\frac{{hpart}_a}{\vert {accel_ext}_a \vert}}\right)
                 \end{align}
             )tex";
 

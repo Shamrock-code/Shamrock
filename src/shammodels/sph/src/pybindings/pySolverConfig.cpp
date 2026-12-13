@@ -580,7 +580,7 @@ namespace shammodels::sph::pybindings {
 
     Implements the hybrid leapfrog of Liptai & Price (2019, MNRAS 485, 819, Sec. 6.3) in the
     Newtonian limit, i.e. the external force substepping of Phantom. The velocity independent
-    external forces (fast accelerations) are integrated over equal substeps of the SPH timestep, while the SPH, self gravity and velocity dependent external forces (slow accelerations) are integrated with the SPH timestep, which does not account for the fast accelerations. Not yet compatible with sink particles and the shearing box.
+    external forces (fast accelerations) are integrated over equal substeps of the SPH timestep, while the SPH, self gravity and velocity dependent external forces (slow accelerations) are integrated with the SPH timestep, which does not account for the fast accelerations. As in Phantom, the sink particles only feel fast accelerations and are integrated within the substeps, where the accretion is done. Not compatible with the shearing box.
 
     Parameters
     ----------

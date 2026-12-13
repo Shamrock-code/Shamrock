@@ -17,7 +17,6 @@
 
 #include "shambase/exception.hpp"
 #include "shambase/memory.hpp"
-#include "shamalgs/details/algorithm/algorithm.hpp"
 #include "shamcomm/logs.hpp"
 #include "shammodels/common/amr/NeighGraph.hpp"
 #include "shammodels/ramses/config/enum_SlopeMode.hpp"
@@ -1145,10 +1144,8 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
             dev_sched, dd_derefine_flags.get(id_patch), old_obj_cnt_before_refinement);
         if (stream_compact_results.get_size() > 0) {
             // init flag table
-            sycl::buffer<u32> keep_block_flag
-                = shamalgs::algorithm::gen_buffer_device(q.q, old_obj_cnt, [](u32 i) -> u32 {
-                      return 1;
-                  });
+            sham::DeviceBuffer<u32> keep_block_flag(old_obj_cnt, dev_sched);
+            keep_block_flag.fill(1);
 
             sham::DeviceBuffer<TgridVec> &buf_cell_min = pdat.get_field_buf_ref<TgridVec>(0);
             sham::DeviceBuffer<TgridVec> &buf_cell_max = pdat.get_field_buf_ref<TgridVec>(1);
@@ -1157,10 +1154,10 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
             auto block_bound_high = buf_cell_max.get_write_access(depends_list);
             UserAcc uacc(depends_list, storage, id_patch, pdat, amr_refine_interp_mode);
             auto index_to_deref = stream_compact_results.get_read_access(depends_list);
+            auto flag_keep      = keep_block_flag.get_write_access(depends_list);
 
             // edit block content + make flag of blocks to keep
             auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-                sycl::accessor flag_keep{keep_block_flag, cgh, sycl::read_write};
                 cgh.parallel_for(
                     sycl::range<1>(stream_compact_results.get_size()), [=](sycl::item<1> gid) {
                         u32 tid = gid.get_linear_id();
@@ -1203,17 +1200,19 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
                     });
             });
 
-            sham::EventList resulting_events;
+            sham::EventList resulting_events{e};
 
             buf_cell_min.complete_event_state(resulting_events);
             buf_cell_max.complete_event_state(resulting_events);
             uacc.finalize_new(resulting_events, storage, id_patch, pdat, amr_refine_interp_mode);
 
+            keep_block_flag.complete_event_state(resulting_events);
             stream_compact_results.complete_event_state(resulting_events);
 
             // stream compact the flags (get new block ids map after merged)
-            auto [opt_buf, len]
-                = shamalgs::numeric::stream_compact(q.q, keep_block_flag, old_obj_cnt);
+            auto buf_keep
+                = shamalgs::numeric::stream_compact(dev_sched, keep_block_flag, old_obj_cnt);
+            u32 len = buf_keep.get_size();
 
             logger::info_ln(
                 "AMR Grid",
@@ -1224,13 +1223,13 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
                 "new block count = ",
                 len);
 
-            if (!opt_buf) {
-                throw std::runtime_error("opt buf must contain something at this point");
+            if (len == 0) {
+                throw std::runtime_error("buf keep must contain something at this point");
             }
 
             // remap pdat according to stream compact (for each field in patchdataleyer resize
             // according to new block ids map)
-            pdat.index_remap_resize(*opt_buf, len);
+            pdat.index_remap_resize(buf_keep, len);
 
             cell_were_removed = cell_were_removed || stream_compact_results.get_size() > 0;
         }

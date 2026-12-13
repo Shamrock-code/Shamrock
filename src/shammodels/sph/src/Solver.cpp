@@ -1460,16 +1460,37 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
 
         // eq. 95 with the fast accelerations at the beginning of the step, bounded by the sink
         // <-> sink timestep
-        auto compute_dt_ext = solver_graph.register_node(
-            "substep_compute_dt_ext", modules::SubstepComputeDtExt<Tvec>{});
-        shambase::get_check_ref(compute_dt_ext)
+        auto substep_dt_ext_part = solver_graph.register_edge(
+            "substep_dt_ext_part", Field<Tscal>(1, "dt_ext_part", "\\Delta t_{{\\rm ext}, a}"));
+
+        auto reset_dt_ext_part = solver_graph.register_node(
+            "substep_reset_dt_ext_part", SetFieldValue<Tscal>{1, shambase::get_infty<Tscal>()});
+        shambase::get_check_ref(reset_dt_ext_part)
+            .set_edges(solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"), substep_dt_ext_part);
+
+        auto compute_dt_ext_part
+            = solver_graph.register_node("substep_compute_dt_ext_part", ComputeCFLForce<Tvec>{});
+        shambase::get_check_ref(compute_dt_ext_part)
             .set_edges(
                 solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
                 substep_C_force,
                 solver_graph.get_edge_ptr<FieldRefs<Tscal>>("hpart"),
                 solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"),
-                substep_dt_sink_sink,
-                substep_dt_ext_cfl);
+                substep_dt_ext_part);
+
+        // global minimum (exact: deterministic), bounded by the sink <-> sink timestep as
+        // Phantom's dtextforce
+        auto reduce_dt_ext = solver_graph.register_node(
+            "substep_reduce_dt_ext",
+            NodeMapEdge<IDataEdge<Tscal>, IDataEdge<Tscal>>{
+                [dt_part = substep_dt_ext_part](
+                    const IDataEdge<Tscal> &dt_sink_sink, IDataEdge<Tscal> &dt_ext_cfl) {
+                    dt_ext_cfl.data = sham::min(
+                        dt_sink_sink.data,
+                        shamalgs::collective::allreduce_min(
+                            dt_part->get_native().compute_rank_min()));
+                }});
+        shambase::get_check_ref(reduce_dt_ext).set_edges(substep_dt_sink_sink, substep_dt_ext_cfl);
 
         auto compute_count = solver_graph.register_node(
             "substep_compute_count",
@@ -1707,7 +1728,9 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     set_G,
                     set_eta_phi,
                     compute_dt_sink_sink,
-                    compute_dt_ext,
+                    reset_dt_ext_part,
+                    compute_dt_ext_part,
+                    reduce_dt_ext,
                     compute_count,
                     // reference particle count for the accretion detection
                     save_npart,

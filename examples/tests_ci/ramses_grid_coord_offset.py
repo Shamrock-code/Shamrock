@@ -11,7 +11,8 @@ The same setup (a Gaussian density bump falling onto a point mass) is run twice:
 :math:`-1/2`, with the bump and the point mass moved by the same amount. The positions are exact
 in binary in both cases, so the two runs must be bitwise identical. The positions seen by
 ``set_field_value_lambda``, ``get_cell_coords`` and ``render_slice`` are also checked, as well
-as ``make_base_grid`` rejecting a block size that is not a power of 2.
+as ``make_base_grid`` rejecting a block size that is not a power of 2, and the Zeus solver
+applying the same offset to its initial conditions and cell coordinates.
 """
 
 import numpy as np
@@ -99,6 +100,41 @@ def check_non_pow2_block_rejected():
 
 
 check_non_pow2_block_rejected()
+
+
+def check_zeus_offset():
+    # the Zeus solver uses the same transform for its initial conditions and cell coordinates
+    offset = np.array([-0.5, -0.25, 0.125])
+
+    ctx = shamrock.Context()
+    ctx.pdata_layout_new()
+    model = shamrock.get_Model_Zeus(context=ctx, vector_type="f64_3", grid_repr="i64_3")
+    cfg = model.gen_default_config()
+    cfg.set_scale_factor(scale_factor)
+    cfg.set_grid_coord_offset(tuple(offset))
+    model.set_solver_config(cfg)
+    model.init_scheduler(int(1e7), 1)
+    model.make_base_grid((0, 0, 0), (sz, sz, sz), (base, base, base))
+
+    seen = {"min": np.full(3, np.inf), "max": np.full(3, -np.inf)}
+
+    def rho_map(rmin, rmax):
+        seen["min"] = np.minimum(seen["min"], rmin)
+        seen["max"] = np.maximum(seen["max"], rmax)
+        return 1.0
+
+    model.set_field_value_lambda_f64("rho", rho_map)
+
+    if np.all(np.isfinite(seen["min"])):
+        assert np.array_equal(seen["min"], offset), (seen["min"], offset)
+        assert np.array_equal(seen["max"], offset + 1.0), (seen["max"], offset + 1.0)
+
+    cmin, cmax = model.get_cell_coords(((0, 0, 0), (sz, sz, sz)), 0)
+    assert np.array_equal(np.array(cmin), offset), (cmin, offset)
+    assert np.array_equal(np.array(cmax), offset + scale_factor / 2 * sz), (cmax, offset)
+
+
+check_zeus_offset()
 
 data_ref, slice_ref = run((0.0, 0.0, 0.0))
 data_off, slice_off = run((-0.5, -0.5, -0.5))

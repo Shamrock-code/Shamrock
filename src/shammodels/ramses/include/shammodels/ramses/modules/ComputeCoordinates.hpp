@@ -22,7 +22,7 @@
 
 #include "shambackends/vec.hpp"
 #include "shammodels/common/amr/AMRBlock.hpp"
-#include "shammodels/ramses/GridCoordTransform.hpp"
+#include "shammodels/common/amr/GridCoordTransform.hpp"
 #include "shamrock/solvergraph/Field.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamrock/solvergraph/ScalarsEdge.hpp"

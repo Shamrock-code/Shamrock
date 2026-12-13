@@ -28,7 +28,7 @@
 #include "shamcomm/logs.hpp"
 #include "shammath/riemann_common.hpp"
 #include "shammodels/common/amr/AMRBlock.hpp"
-#include "shammodels/ramses/GridCoordTransform.hpp"
+#include "shammodels/common/amr/GridCoordTransform.hpp"
 #include "shammodels/ramses/config/CoolingConfig.hpp"
 #include "shammodels/ramses/config/ExtForceConfig.hpp"
 #include "shammodels/ramses/config/enum_AMRInterpMode.hpp"

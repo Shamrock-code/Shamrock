@@ -18,7 +18,7 @@
 
 #include "shambackends/vec.hpp"
 
-namespace shammodels::basegodunov {
+namespace shammodels {
 
     /**
      * @brief Transform from the integer grid coordinates to physical positions
@@ -42,4 +42,4 @@ namespace shammodels::basegodunov {
         }
     };
 
-} // namespace shammodels::basegodunov
+} // namespace shammodels

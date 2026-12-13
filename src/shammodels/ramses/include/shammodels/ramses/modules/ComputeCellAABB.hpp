@@ -17,7 +17,7 @@
  */
 
 #include "shambackends/vec.hpp"
-#include "shammodels/ramses/GridCoordTransform.hpp"
+#include "shammodels/common/amr/GridCoordTransform.hpp"
 #include "shamrock/solvergraph/IFieldSpan.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamsolvergraph/node/INode.hpp"

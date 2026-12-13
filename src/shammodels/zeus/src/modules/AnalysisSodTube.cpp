@@ -46,7 +46,7 @@ auto shammodels::zeus::modules::AnalysisSodTube<Tvec, TgridVec>::compute_L2_dist
 
     Tscal one_over_Nside = 1. / AMRBlock::Nside;
 
-    Tscal dxfact = solver_config.grid_coord_to_pos_fact;
+    auto transform = solver_config.get_transform();
 
     scheduler().for_each_patchdata_nonempty(
         [&](const shamrock::patch::Patch p, shamrock::patch::PatchDataLayer &pdat) {
@@ -72,10 +72,12 @@ auto shammodels::zeus::modules::AnalysisSodTube<Tvec, TgridVec>::compute_L2_dist
                     TgridVec lower = acc_block_min[block_id];
                     TgridVec upper = acc_block_max[block_id];
 
-                    Tvec lower_flt = lower.template convert<Tscal>() * dxfact;
-                    Tvec upper_flt = upper.template convert<Tscal>() * dxfact;
+                    Tvec lower_flt = transform(lower);
 
-                    Tvec block_cell_size = (upper_flt - lower_flt) * one_over_Nside;
+                    // size from the int coords difference, so that it does not depend on the block
+                    // position
+                    Tvec block_cell_size = (upper - lower).template convert<Tscal>()
+                                           * (transform.scale * one_over_Nside);
 
                     Tvec xyz   = lower_flt + (block_cell_size / 2);
                     Tscal rho  = acc_rho[i];

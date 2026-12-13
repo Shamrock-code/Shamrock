@@ -36,7 +36,7 @@ namespace {
                 &spans_cell0block_aabb_lower,
             const shambase::DistributedData<u32> &sizes,
             u32 block_nside,
-            shammodels::basegodunov::GridCoordTransform<Tvec, TgridVec> transform) {
+            shammodels::GridCoordTransform<Tvec, TgridVec> transform) {
 
             const shambase::DistributedData<u32> &block_counts = sizes;
 

@@ -250,6 +250,16 @@ namespace shammodels::sph {
             return ret;
         }
 
+        /// Number of substeps of the external forces in the last step (1 without substepping)
+        inline u32 get_last_substep_count() {
+            if (!solver_config.do_substepping()) {
+                return 1;
+            }
+            return storage.solver_graph
+                .template get_edge_ref<shamrock::solvergraph::IDataEdge<u32>>("substep_count")
+                .data;
+        }
+
         struct SolverStepCallback {
             std::optional<std::function<void(void)>> step_begin_callback;
             std::optional<std::function<void(void)>> step_end_callback;

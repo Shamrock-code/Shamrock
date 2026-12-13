@@ -568,6 +568,28 @@ namespace shammodels::sph::pybindings {
             self.gpart_mass = gpart_mass;
         });
         config_cls.def(
+            "set_substepping",
+            [](TConfig &self, bool enabled, u32 max_substeps) {
+                self.set_substepping(enabled, max_substeps);
+            },
+            py::arg("enabled"),
+            py::kw_only(),
+            py::arg("max_substeps") = 10000,
+            R"==(
+    Enable or disable the substepping of the external forces (experimental).
+
+    Implements the hybrid leapfrog of Liptai & Price (2019, MNRAS 485, 819, Sec. 6.3) in the
+    Newtonian limit, i.e. the external force substepping of Phantom. The velocity independent
+    external forces (fast accelerations) are integrated over equal substeps of the SPH timestep, while the SPH, self gravity and velocity dependent external forces (slow accelerations) are integrated with the SPH timestep, which does not account for the fast accelerations. Not yet compatible with sink particles and the shearing box.
+
+    Parameters
+    ----------
+    enabled : bool
+        Whether to substep the external forces.
+    max_substeps : int
+        Maximum number of substeps per SPH step, the step throws above.
+)==");
+        config_cls.def(
             "add_kill_sphere",
             [](TConfig &self, const Tvec &center, Tscal radius) {
                 self.particle_killing.add_kill_sphere(center, radius);

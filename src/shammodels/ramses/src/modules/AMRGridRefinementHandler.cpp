@@ -1157,6 +1157,7 @@ bool shammodels::basegodunov::modules::AMRGridRefinementHandler<Tvec, TgridVec>:
             auto flag_keep      = keep_block_flag.get_write_access(depends_list);
 
             // edit block content + make flag of blocks to keep
+            // TODO: change to a sham::kernel_call
             auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
                 cgh.parallel_for(
                     sycl::range<1>(stream_compact_results.get_size()), [=](sycl::item<1> gid) {

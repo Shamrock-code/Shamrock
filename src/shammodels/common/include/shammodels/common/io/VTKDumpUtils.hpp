@@ -70,28 +70,16 @@ namespace shammodels::common::io {
 
         using namespace shamrock::patch;
 
-        if (num_obj > 0) {
-            sycl::buffer<u64> idp(num_obj);
+        sham::DeviceBuffer<u64> idp(num_obj, shamsys::instance::get_compute_scheduler_ptr());
 
-            u64 ptr = 0;
-            sched.for_each_patchdata_nonempty_ordered([&](Patch cur_p, PatchDataLayer &pdat) {
-                using namespace shamalgs::memory;
-                using namespace shambase;
+        u64 ptr = 0;
+        sched.for_each_patchdata_nonempty_ordered([&](Patch cur_p, PatchDataLayer &pdat) {
+            u64 cnt = pdat.get_obj_cnt();
+            idp.fill(cur_p.id_patch, {ptr, ptr + cnt});
+            ptr += cnt;
+        });
 
-                write_with_offset_into(
-                    shamsys::instance::get_compute_queue(),
-                    idp,
-                    cur_p.id_patch,
-                    ptr,
-                    pdat.get_obj_cnt());
-
-                ptr += pdat.get_obj_cnt();
-            });
-
-            writer.write_field("patchid", idp, num_obj);
-        } else {
-            writer.write_field_no_buf<u64>("patchid");
-        }
+        writer.write_field("patchid", idp, num_obj);
     }
 
     /**
@@ -103,31 +91,12 @@ namespace shammodels::common::io {
     inline void vtk_dump_add_worldrank(PatchScheduler &sched, shamrock::LegacyVtkWriter &writer) {
         StackEntry stack_loc{};
 
-        using namespace shamrock::patch;
         u64 num_obj = sched.get_rank_count();
 
-        if (num_obj > 0) {
-            sycl::buffer<u32> idp(num_obj);
+        sham::DeviceBuffer<u32> idp(num_obj, shamsys::instance::get_compute_scheduler_ptr());
+        idp.fill(static_cast<u32>(shamcomm::world_rank()));
 
-            u64 ptr = 0;
-            sched.for_each_patchdata_nonempty_ordered([&](Patch cur_p, PatchDataLayer &pdat) {
-                using namespace shamalgs::memory;
-                using namespace shambase;
-
-                write_with_offset_into<u32>(
-                    shamsys::instance::get_compute_queue(),
-                    idp,
-                    shamcomm::world_rank(),
-                    ptr,
-                    pdat.get_obj_cnt());
-
-                ptr += pdat.get_obj_cnt();
-            });
-
-            writer.write_field("world_rank", idp, num_obj);
-        } else {
-            writer.write_field_no_buf<u32>("world_rank");
-        }
+        writer.write_field("world_rank", idp, num_obj);
     }
 
     /**

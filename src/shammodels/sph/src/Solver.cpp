@@ -3902,9 +3902,6 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
     u32 iB_on_rho_interf   = (has_b_field) ? ghost_layout.get_field_idx<Tvec>("B/rho") : 0;
     u32 ipsi_on_rho_interf = (has_psi_field) ? ghost_layout.get_field_idx<Tscal>("psi/ch") : 0;
 
-    using RTreeField = RadixTreeField<Tscal>;
-    shambase::DistributedData<RTreeField> rtree_field_h;
-
     Tscal next_cfl = 0;
 
     u32 corrector_iter_cnt    = 0;

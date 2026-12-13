@@ -223,9 +223,7 @@ class PatchDataLayerToVtk : public shamrock::solvergraph::INode {
                 });
         }
 
-        auto pos_min_cell_buf = pos_min_cell.copy_to_sycl_buffer();
-        auto pos_max_cell_buf = pos_max_cell.copy_to_sycl_buffer();
-        writer.write_voxel_cells(pos_min_cell_buf, pos_max_cell_buf, num_obj * block_size);
+        writer.write_voxel_cells(pos_min_cell, pos_max_cell, num_obj * block_size);
 
         writer.add_cell_data_section();
         writer.add_field_data_section(field_count);
@@ -254,8 +252,7 @@ class PatchDataLayerToVtk : public shamrock::solvergraph::INode {
                         data.append(buf_field);
                     });
 
-                auto tmp_buf = data.copy_to_sycl_buffer();
-                writer.write_field(field_name, tmp_buf, num_obj * block_size);
+                writer.write_field(field_name, data, num_obj * block_size);
             }
         });
 
@@ -272,8 +269,7 @@ class PatchDataLayerToVtk : public shamrock::solvergraph::INode {
                     data.append(buf_field);
                 });
 
-            auto tmp_buf = data.copy_to_sycl_buffer();
-            writer.write_field("id_patch", tmp_buf, num_obj * block_size);
+            writer.write_field("id_patch", data, num_obj * block_size);
         }
         if (write_world_rank) {
             using f_t = u32;
@@ -287,8 +283,7 @@ class PatchDataLayerToVtk : public shamrock::solvergraph::INode {
                     buf_field.fill(shamcomm::world_rank());
                     data.append(buf_field);
                 });
-            auto tmp_buf = data.copy_to_sycl_buffer();
-            writer.write_field("world_rank", tmp_buf, num_obj * block_size);
+            writer.write_field("world_rank", data, num_obj * block_size);
         }
     }
 

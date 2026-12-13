@@ -1409,11 +1409,16 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         auto substep_C_force = solver_graph.register_edge(
             "substep_C_force", IDataEdge<Tscal>("C_force", "C_{\\rm force}"));
 
+        // same force CFL coefficient as the SPH timestep
         auto set_C_force = solver_graph.register_node(
-            "substep_set_C_force", NodeSetEdge<IDataEdge<Tscal>>([&](IDataEdge<Tscal> &C_force) {
-                C_force.data = solver_config.cfl_config.cfl_force * get_cfl_multipler();
-            }));
-        shambase::get_check_ref(set_C_force).set_edges(substep_C_force);
+            "substep_set_C_force",
+            NodeMapEdge<IDataEdge<Tscal>, IDataEdge<Tscal>>{
+                [cfl_force = solver_config.cfl_config.cfl_force](
+                    const IDataEdge<Tscal> &cfl_multiplier, IDataEdge<Tscal> &C_force) {
+                    C_force.data = cfl_force * cfl_multiplier.data;
+                }});
+        shambase::get_check_ref(set_C_force)
+            .set_edges(sync_data.get_edge_ptr<IDataEdge<Tscal>>("cfl_multiplier"), substep_C_force);
 
         // sink synchronized edges
         using SinkVecEdge  = IDataEdgeSerializable<std::vector<Tvec>>;
@@ -1426,6 +1431,10 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         auto sink_mass     = sync_data.get_edge_ptr<SinkScalEdge>("sink_mass");
 
         // sink <-> sink timestep (Phantom's dtsinksink), infinite without sinks.
+        auto set_G = register_constant_set<Tscal>(solver_graph, "substep_G", [&]() {
+            return solver_config.get_constant_G();
+        });
+
         auto substep_eta_phi = solver_graph.register_edge(
             "substep_eta_phi", IDataEdge<Tscal>("eta_phi", "\\eta_{\\phi}"));
         auto substep_dt_sink_sink = solver_graph.register_edge(
@@ -1441,7 +1450,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             "substep_compute_dt_sink_sink", ComputeCFLSinkSink<Tvec>{});
         shambase::get_check_ref(compute_dt_sink_sink)
             .set_edges(
-                solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_G"),
+                solver_graph.get_edge_ptr<IDataEdge<Tscal>>("substep_G"),
                 substep_C_force,
                 substep_eta_phi,
                 sink_pos,
@@ -1575,6 +1584,37 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                 sink_mass,
                 sink_accreted_dust_mass);
 
+        // as in Phantom, the sinks are only updated when something is accreted
+        auto substep_has_sink_accretion = solver_graph.register_edge(
+            "substep_has_sink_accretion",
+            IDataEdge<bool>("has_sink_accretion", "\\mathrm{has\\ sink\\ accretion}"));
+
+        // whether a particle lies in the accretion radius of a sink on any rank: the table holds
+        // the index of the accreting sink, or u32_max if none
+        auto set_has_sink_accretion = solver_graph.register_node(
+            "substep_set_has_sink_accretion",
+            NodeSetEdge<IDataEdge<bool>>(
+                [table = solver_graph.get_edge_ptr<Field<u32>>("sink_accretion_table")](
+                    IDataEdge<bool> &has_sink_accretion) {
+                    has_sink_accretion.data = shamalgs::collective::allreduce_min(
+                                                  table->get_native().compute_rank_min())
+                                              != shambase::get_max<u32>();
+                }));
+        shambase::get_check_ref(set_has_sink_accretion).set_edges(substep_has_sink_accretion);
+
+        auto sink_accrete = solver_graph.register_node(
+            "substep_sink_accrete",
+            OperationSequence(
+                "substep sink accrete",
+                {
+                    accrete_quantities,
+                    solver_graph.get_node_ptr_base("evict_accreted_particles"),
+                }));
+        auto if_has_sink_accretion = solver_graph.register_node(
+            "if_substep_has_sink_accretion",
+            OperationIf("if_substep_has_sink_accretion", sink_accrete));
+        shambase::get_check_ref(if_has_sink_accretion).set_edges(substep_has_sink_accretion);
+
         auto sink_accretion_body = solver_graph.register_node(
             "substep_sink_accretion_body",
             OperationSequence(
@@ -1584,8 +1624,8 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     solver_graph.get_node_ptr_base("attach fields to scheduler"),
                     solver_graph.get_node_ptr_base("attach_axyz_ext"),
                     solver_graph.get_node_ptr_base("flag_accrete_hard"),
-                    accrete_quantities,
-                    solver_graph.get_node_ptr_base("evict_accreted_particles"),
+                    set_has_sink_accretion,
+                    if_has_sink_accretion,
                 }));
         auto if_sink_accretion = solver_graph.register_node(
             "if_substep_sink_accretion",
@@ -1613,8 +1653,11 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         shambase::get_check_ref(set_accreted).set_edges(substep_npart, substep_accreted);
 
         // Phantom recomputes the forces after an accretion to conserve the angular momentum
+        auto after_accretion = solver_graph.register_node(
+            "substep_after_accretion",
+            OperationSequence("substep after accretion", {save_npart, compute_ext_forces}));
         auto if_accreted = solver_graph.register_node(
-            "if_substep_accreted", OperationIf("if_substep_accreted", compute_ext_forces));
+            "if_substep_accreted", OperationIf("if_substep_accreted", after_accretion));
         shambase::get_check_ref(if_accreted).set_edges(substep_accreted);
 
         auto accretion = solver_graph.register_node(
@@ -1622,7 +1665,6 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             OperationSequence(
                 "substep accretion",
                 {
-                    save_npart,
                     solver_graph.get_node_ptr_base("point mass accretion"),
                     if_sink_accretion,
                     // the particle counts may have changed
@@ -1662,10 +1704,13 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     solver_graph.get_node_ptr_base("attach_axyz_ext"),
                     compute_ext_forces,
                     set_C_force,
+                    set_G,
                     set_eta_phi,
                     compute_dt_sink_sink,
                     compute_dt_ext,
                     compute_count,
+                    // reference particle count for the accretion detection
+                    save_npart,
                     substep_loop,
                     // prediction of the velocity at the end of the step for the corrector
                     solver_graph.get_node_ptr_base("half_step2"),

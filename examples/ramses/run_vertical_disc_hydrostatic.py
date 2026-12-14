@@ -2,7 +2,7 @@
 Hydrostatic stratified disc with the RAMSES solver
 ==================================================
 
-CI test of the vertical disc potential external force of the RAMSES solver
+Example and check of the vertical disc potential external force of the RAMSES solver
 (``cfg.add_ext_force_vertical_disc_potential``): a local vertically stratified box of a disc,
 initially at rest in hydrostatic equilibrium, must stay at rest.
 
@@ -298,4 +298,4 @@ if shamrock.sys.world_rank() == 0:
     assert err_rho < tol_rho, f"the density profile is not stable ({err_rho:.3e})"
     assert mach < tol_mach, f"the gas does not stay at rest ({mach:.3e})"
 
-    print("run_ramses_vertical_disc_hydrostatic: OK")
+    print("run_vertical_disc_hydrostatic: OK")

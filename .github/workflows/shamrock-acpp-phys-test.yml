@@ -123,10 +123,6 @@ jobs:
           - worldsize: 2
             testfile: ramses_ext_force_coupling.py
           - worldsize: 1
-            testfile: run_ramses_vertical_disc_hydrostatic.py
-          - worldsize: 2
-            testfile: run_ramses_vertical_disc_hydrostatic.py
-          - worldsize: 1
             testfile: ramses_self_gravity_jeans.py
           - worldsize: 2
             testfile: ramses_self_gravity_jeans.py
@@ -234,6 +230,8 @@ jobs:
             artifact_name: gallery_ramses_run_disc
           - testfile: "examples/ramses/run_barotropic_collapse.py"
             artifact_name: gallery_ramses_run_barotropic_collapse
+          - testfile: "examples/ramses/run_vertical_disc_hydrostatic.py"
+            artifact_name: gallery_ramses_run_vertical_disc_hydrostatic
 
           # GSPH examples
           - testfile: "examples/gsph/run_sod.py"

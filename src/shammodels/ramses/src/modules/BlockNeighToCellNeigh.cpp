@@ -25,7 +25,6 @@
 #include "shamrock/amr/AMRCell.hpp"
 #include "shamrock/patch/PatchDataField.hpp"
 #include "shamsys/NodeInstance.hpp"
-#include "shamtree/TreeTraversal.hpp"
 
 namespace shammodels::basegodunov::modules {
 

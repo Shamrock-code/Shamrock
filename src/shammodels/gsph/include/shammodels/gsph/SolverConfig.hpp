@@ -358,21 +358,6 @@ struct shammodels::gsph::SolverConfig {
     bool show_ghost_zone_graph = false;
     inline void set_show_ghost_zone_graph(bool enable) { show_ghost_zone_graph = enable; }
 
-    /**
-     * @brief Use the symmetric ghost interaction criterion
-     *
-     * When finding the ghost interfaces, expand the receiver patch box by the max of the sender
-     * and receiver interaction radii instead of the receiver one only, so that the ghost
-     * interaction between two patches is symmetric.
-     */
-    bool ghost_symmetric_interaction_crit = false;
-    inline void set_ghost_symmetric_interaction_crit(bool state) {
-        ghost_symmetric_interaction_crit = state;
-    }
-    inline bool has_ghost_symmetric_interaction_crit() const {
-        return ghost_symmetric_interaction_crit;
-    }
-
     //////////////////////////////////////////////////////////////////////////////////////////////
     // Solver behavior config (END)
     //////////////////////////////////////////////////////////////////////////////////////////////
@@ -502,7 +487,6 @@ namespace shammodels::gsph {
             {"particle_reordering_step_freq", p.particle_reordering_step_freq},
             {"set_save_dt_to_fields", p.save_dt_to_fields},
             {"show_ghost_zone_graph", p.show_ghost_zone_graph},
-            {"ghost_symmetric_interaction_crit", p.ghost_symmetric_interaction_crit},
         };
     }
 
@@ -550,7 +534,6 @@ namespace shammodels::gsph {
         _get_to_if_contains("epsilon_h", p.epsilon_h);
         _get_to_if_contains("h_iter_per_subcycles", p.h_iter_per_subcycles);
         _get_to_if_contains("h_max_subcycles_count", p.h_max_subcycles_count);
-        _get_to_if_contains("ghost_symmetric_interaction_crit", p.ghost_symmetric_interaction_crit);
 
         if (has_used_defaults || has_updated_config) {
             if (shamcomm::world_rank() == 0) {

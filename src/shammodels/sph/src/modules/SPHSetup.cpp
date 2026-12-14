@@ -655,8 +655,7 @@ void shammodels::sph::modules::SPHSetup<Tvec, SPHKernel>::apply_setup_new(
         shambase::Timer time_get_index_per_ranks;
         time_get_index_per_ranks.start();
 
-        // empty-range kernel launch in compute_patch_owner crashes the SSCP host backend with an
-        // integer division by zero
+        // Can be skipped if there is nothing to inject
         if (to_insert.get_obj_cnt() == 0) {
             time_get_index_per_ranks.stop();
             timer_result = time_get_index_per_ranks.elapsed_sec();

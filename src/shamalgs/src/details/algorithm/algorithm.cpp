@@ -55,8 +55,7 @@ namespace shamalgs::algorithm {
         sham::DeviceBuffer<u32> &index_map,
         u32 len) {
 
-        // an empty-range launch crashes the SSCP host backend with an integer division by zero.
-        // Catch that: if nothing to remap do nothing
+        // if nothing to remap do nothing
         if (len == 0) {
             return;
         }
@@ -89,7 +88,7 @@ namespace shamalgs::algorithm {
         u32 len,
         u32 nvar) {
 
-        // see index_remap: no empty-range launch
+        // if nothing to remap do nothing
         if (len == 0) {
             return;
         }

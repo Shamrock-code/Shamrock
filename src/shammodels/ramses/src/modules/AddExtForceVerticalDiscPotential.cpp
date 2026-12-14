@@ -15,8 +15,8 @@
  */
 
 #include "shambase/string.hpp"
-#include "shammodels/ramses/modules/AddExtForceVerticalDiscPotential.hpp"
 #include "shambackends/kernel_call_distrib.hpp"
+#include "shammodels/ramses/modules/AddExtForceVerticalDiscPotential.hpp"
 #include "shamrock/patch/PatchDataField.hpp"
 #include "shamsys/NodeInstance.hpp"
 

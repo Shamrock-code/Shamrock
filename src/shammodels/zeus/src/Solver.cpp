@@ -600,10 +600,9 @@ auto shammodels::zeus::Solver<Tvec, TgridVec>::evolve_once(Tscal t_current, Tsca
 
     ComputeField<Tscal> cfl_dt = utility.make_compute_field<Tscal>("cfl_dt", AMRBlock::block_size);
 
-    Tscal gamma          = solver_config.eos_gamma;
-    Tscal Csafe          = solver_config.Csafe;
-    Tscal dxfact         = solver_config.grid_coord_to_pos_fact;
-    Tscal one_over_Nside = 1. / AMRBlock::Nside;
+    Tscal gamma    = solver_config.eos_gamma;
+    Tscal Csafe    = solver_config.Csafe;
+    auto transform = solver_config.get_transform();
 
     scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
         u32 cell_count = pdat.get_obj_cnt() * AMRBlock::block_size;
@@ -622,7 +621,7 @@ auto shammodels::zeus::Solver<Tvec, TgridVec>::evolve_once(Tscal t_current, Tsca
             sham::MultiRef{buf_block_min, buf_block_max, buf_rho, buf_eint, buf_vel},
             sham::MultiRef{cfl_dt_buf},
             cell_count,
-            [dxfact, one_over_Nside, gamma, Csafe](
+            [transform, gamma, Csafe](
                 u32 gid,
                 const TgridVec *__restrict acc_block_min,
                 const TgridVec *__restrict acc_block_max,
@@ -634,9 +633,7 @@ auto shammodels::zeus::Solver<Tvec, TgridVec>::evolve_once(Tscal t_current, Tsca
 
                 TgridVec lower       = acc_block_min[block_id];
                 TgridVec upper       = acc_block_max[block_id];
-                Tvec lower_flt       = lower.template convert<Tscal>() * dxfact;
-                Tvec upper_flt       = upper.template convert<Tscal>() * dxfact;
-                Tvec block_cell_size = (upper_flt - lower_flt) * one_over_Nside;
+                Tvec block_cell_size = transform.block_cell_size(lower, upper, AMRBlock::Nside);
                 Tscal dx             = block_cell_size.x();
 
                 Tscal rho  = acc_rho[gid];

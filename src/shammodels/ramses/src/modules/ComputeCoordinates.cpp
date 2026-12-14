@@ -45,17 +45,15 @@ namespace shammodels::basegodunov::modules {
         auto &block_max_spans  = edges.spans_block_max.get_spans();
         auto &cell_coord_spans = edges.spans_coordinates.get_spans();
 
-        Tscal one_over_Nside = 1. / block_nside;
-
         auto grid_transform = transform;
-        Tscal dxfact        = grid_transform.scale;
+        u32 nside           = block_nside;
 
         sham::distributed_data_kernel_call(
             shamsys::instance::get_compute_scheduler_ptr(),
             sham::DDMultiRef{block_min_spans, block_max_spans},
             sham::DDMultiRef{cell_coord_spans},
             cell_counts,
-            [one_over_Nside, dxfact, grid_transform](
+            [nside, grid_transform](
                 u32 i,
                 const TgridVec *__restrict index_block_min,
                 const TgridVec *__restrict index_block_max,
@@ -66,11 +64,11 @@ namespace shammodels::basegodunov::modules {
 
                 Tvec pos_block_min = grid_transform(index_block_min[block_id]);
 
-                // size from the int coords difference, so that it does not depend on the block
-                // position
                 Tscal block_cell_size
-                    = Tscal(index_block_max[block_id].x() - index_block_min[block_id].x())
-                      * (dxfact * one_over_Nside);
+                    = grid_transform
+                          .block_cell_size(
+                              index_block_min[block_id], index_block_max[block_id], nside)
+                          .x();
 
                 std::array<u32, dim> coord_array = AMRBlock::get_coord(cell_loc_id);
 

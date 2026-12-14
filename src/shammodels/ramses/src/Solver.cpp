@@ -2303,7 +2303,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
                 },
                 [&](const AMRmode_DensityBased &cfg) {
                     modules::AMRCriterion_Mass<Tvec, TgridVec> node_crit_mass(
-                        solver_config.grid_coord_to_pos_fact, cfg.crit_mass);
+                        solver_config.get_transform(), cfg.crit_mass);
                     node_crit_mass.set_edges(
                         storage.block_counts,
                         refs_block_min,
@@ -2333,7 +2333,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
                     modules::AMRCriterion_Shear<Tvec, TgridVec> node_crit_shear(
                         cfg.threshold,
                         solver_config.get_eos_gamma(),
-                        solver_config.grid_coord_to_pos_fact);
+                        solver_config.get_transform());
                     node_crit_shear.set_edges(
                         storage.block_counts,
                         storage.cell_graph_edge,
@@ -2379,7 +2379,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
                         std::make_shared<decltype(attach_rhoetot)>(std::move(attach_rhoetot)));
 
                     modules::AMRCriterion_JeansLength<Tvec, TgridVec> node_crit_jeans(
-                        solver_config.grid_coord_to_pos_fact,
+                        solver_config.get_transform(),
                         Tscal(cfg.N_J),
                         solver_config.get_constant_G(),
                         use_barotrope,
@@ -2459,8 +2459,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
 
     if (solver_config.should_compute_rho_mean()) {
         auto [bmin, bmax] = scheduler().template get_box_volume<TgridVec>();
-        Tscal dxfact      = solver_config.grid_coord_to_pos_fact;
-        Tvec dV           = (bmax - bmin).template convert<Tscal>() * dxfact;
+        Tvec dV           = solver_config.get_transform().delta(bmin, bmax);
         Tscal Vsim        = dV.x() * dV.y() * dV.z();
         shambase::get_check_ref(storage.simulation_volume).value = Vsim;
     }

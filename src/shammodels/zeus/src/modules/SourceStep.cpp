@@ -58,7 +58,7 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::compute_forces() {
         sham::DeviceBuffer<TgridVec> &buf_cell_min = mpdat.pdat.get_field_buf_ref<TgridVec>(0);
         sham::DeviceBuffer<TgridVec> &buf_cell_max = mpdat.pdat.get_field_buf_ref<TgridVec>(1);
 
-        Tscal coord_conv_fact = solver_config.grid_coord_to_pos_fact / Block::Nside;
+        auto transform = solver_config.get_transform();
 
         sham::DeviceBuffer<Tscal> &buf_p   = pressure_field.get_buf_check(p.id_patch);
         sham::DeviceBuffer<Tscal> &buf_rho = mpdat.pdat.get_field_buf_ref<Tscal>(irho_interf);
@@ -90,7 +90,7 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::compute_forces() {
                 buf_p_zm},
             sham::MultiRef{forces_buf},
             mpdat.total_elements * Block::block_size,
-            [coord_conv_fact](
+            [transform](
                 u32 id_a,
                 const TgridVec *__restrict cell_min,
                 const TgridVec *__restrict cell_max,
@@ -104,8 +104,8 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::compute_forces() {
                 const Tscal *__restrict p_zm,
                 Tvec *__restrict grad_p) {
                 u32 block_id = id_a / Block::block_size;
-                Tvec d_cell  = (cell_max[block_id] - cell_min[block_id]).template convert<Tscal>()
-                               * coord_conv_fact;
+                Tvec d_cell  = transform.block_cell_size(
+                    cell_min[block_id], cell_max[block_id], Block::Nside);
 
                 Tscal rho_i_j_k   = rho[id_a];
                 Tscal rho_im1_j_k = rho_xm[id_a];
@@ -259,7 +259,7 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::compute_AV() {
         sham::DeviceBuffer<TgridVec> &buf_cell_min = mpdat.pdat.get_field_buf_ref<TgridVec>(0);
         sham::DeviceBuffer<TgridVec> &buf_cell_max = mpdat.pdat.get_field_buf_ref<TgridVec>(1);
 
-        Tscal coord_conv_fact = solver_config.grid_coord_to_pos_fact / Block::Nside;
+        auto transform = solver_config.get_transform();
 
         sham::DeviceBuffer<Tscal> &buf_rho = mpdat.pdat.get_field_buf_ref<Tscal>(irho_interf);
 
@@ -278,7 +278,7 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::compute_AV() {
                 buf_cell_min, buf_cell_max, buf_rho, buf_vel, buf_vel_xp, buf_vel_yp, buf_vel_zp},
             sham::MultiRef{q_AV_buf},
             mpdat.total_elements * Block::block_size,
-            [coord_conv_fact](
+            [transform](
                 u32 id_a,
                 const TgridVec *__restrict cell_min,
                 const TgridVec *__restrict cell_max,
@@ -289,8 +289,8 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::compute_AV() {
                 const Tvec *__restrict vel_zp,
                 Tvec *__restrict q_AV) {
                 u32 block_id = id_a / Block::block_size;
-                Tvec d_cell  = (cell_max[block_id] - cell_min[block_id]).template convert<Tscal>()
-                               * coord_conv_fact;
+                Tvec d_cell  = transform.block_cell_size(
+                    cell_min[block_id], cell_max[block_id], Block::Nside);
 
                 Tscal rho_i_j_k = rho[id_a];
 
@@ -350,7 +350,7 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::apply_AV(Tscal dt) {
         sham::DeviceBuffer<TgridVec> &buf_cell_min = mpdat.pdat.get_field_buf_ref<TgridVec>(0);
         sham::DeviceBuffer<TgridVec> &buf_cell_max = mpdat.pdat.get_field_buf_ref<TgridVec>(1);
 
-        Tscal coord_conv_fact = solver_config.grid_coord_to_pos_fact / Block::Nside;
+        auto transform = solver_config.get_transform();
 
         sham::DeviceBuffer<Tscal> &buf_rho = mpdat.pdat.get_field_buf_ref<Tscal>(irho_interf);
         sham::DeviceBuffer<Tvec> &buf_vel  = mpdat.pdat.get_field_buf_ref<Tvec>(ivel_interf);
@@ -385,7 +385,7 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::apply_AV(Tscal dt) {
                 buf_q_AV_n_zm},
             sham::MultiRef{buf_vel},
             mpdat.total_elements * Block::block_size,
-            [coord_conv_fact, dt](
+            [transform, dt](
                 u32 id_a,
                 const TgridVec *__restrict cell_min,
                 const TgridVec *__restrict cell_max,
@@ -399,8 +399,8 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::apply_AV(Tscal dt) {
                 const Tvec *__restrict q_AV_zm,
                 Tvec *__restrict vel) {
                 u32 block_id = id_a / Block::block_size;
-                Tvec d_cell  = (cell_max[block_id] - cell_min[block_id]).template convert<Tscal>()
-                               * coord_conv_fact;
+                Tvec d_cell  = transform.block_cell_size(
+                    cell_min[block_id], cell_max[block_id], Block::Nside);
 
                 Tscal rho_i_j_k   = rho[id_a];
                 Tscal rho_im1_j_k = rho_xm[id_a];
@@ -431,7 +431,7 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::apply_AV(Tscal dt) {
         sham::DeviceBuffer<TgridVec> &buf_cell_min = mpdat.pdat.get_field_buf_ref<TgridVec>(0);
         sham::DeviceBuffer<TgridVec> &buf_cell_max = mpdat.pdat.get_field_buf_ref<TgridVec>(1);
 
-        Tscal coord_conv_fact = solver_config.grid_coord_to_pos_fact / Block::Nside;
+        auto transform = solver_config.get_transform();
 
         sham::DeviceBuffer<Tscal> &buf_eint = mpdat.pdat.get_field_buf_ref<Tscal>(ieint_interf);
 
@@ -462,7 +462,7 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::apply_AV(Tscal dt) {
                 buf_q_AV_n_zm},
             sham::MultiRef{buf_eint},
             pdat.get_obj_cnt() * Block::block_size,
-            [coord_conv_fact, dt](
+            [transform, dt](
                 u32 id_a,
                 const TgridVec *__restrict cell_min,
                 const TgridVec *__restrict cell_max,
@@ -476,8 +476,8 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::apply_AV(Tscal dt) {
                 const Tvec *__restrict q_AV_zm,
                 Tscal *__restrict eint) {
                 u32 block_id = id_a / Block::block_size;
-                Tvec d_cell  = (cell_max[block_id] - cell_min[block_id]).template convert<Tscal>()
-                               * coord_conv_fact;
+                Tvec d_cell  = transform.block_cell_size(
+                    cell_min[block_id], cell_max[block_id], Block::Nside);
 
                 Tvec vel_i_j_k   = vel[id_a];
                 Tvec vel_ip1_j_k = vel_xp[id_a];
@@ -527,7 +527,7 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::compute_div_v() {
         sham::DeviceBuffer<TgridVec> &buf_cell_min = mpdat.pdat.get_field_buf_ref<TgridVec>(0);
         sham::DeviceBuffer<TgridVec> &buf_cell_max = mpdat.pdat.get_field_buf_ref<TgridVec>(1);
 
-        Tscal coord_conv_fact = solver_config.grid_coord_to_pos_fact / Block::Nside;
+        auto transform = solver_config.get_transform();
 
         sham::DeviceBuffer<Tvec> &buf_vel    = vel_n.get_buf_check(p.id_patch);
         sham::DeviceBuffer<Tvec> &buf_vel_xp = vel_n_xp.get_buf_check(p.id_patch);
@@ -543,7 +543,7 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::compute_div_v() {
             sham::MultiRef{buf_cell_min, buf_cell_max, buf_vel, buf_vel_xp, buf_vel_yp, buf_vel_zp},
             sham::MultiRef{buf_div_v},
             pdat.get_obj_cnt() * Block::block_size,
-            [coord_conv_fact](
+            [transform](
                 u32 id_a,
                 const TgridVec *__restrict cell_min,
                 const TgridVec *__restrict cell_max,
@@ -553,8 +553,8 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::compute_div_v() {
                 const Tvec *__restrict vel_zp,
                 Tscal *__restrict divv) {
                 u32 block_id = id_a / Block::block_size;
-                Tvec d_cell  = (cell_max[block_id] - cell_min[block_id]).template convert<Tscal>()
-                               * coord_conv_fact;
+                Tvec d_cell  = transform.block_cell_size(
+                    cell_min[block_id], cell_max[block_id], Block::Nside);
 
                 Tvec vel_i_j_k   = vel[id_a];
                 Tvec vel_ip1_j_k = vel_xp[id_a];
@@ -596,7 +596,7 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::update_eint_eos(Tsca
         sham::DeviceBuffer<TgridVec> &buf_cell_min = mpdat.pdat.get_field_buf_ref<TgridVec>(0);
         sham::DeviceBuffer<TgridVec> &buf_cell_max = mpdat.pdat.get_field_buf_ref<TgridVec>(1);
 
-        Tscal coord_conv_fact = solver_config.grid_coord_to_pos_fact / Block::Nside;
+        auto transform = solver_config.get_transform();
 
         sham::DeviceBuffer<Tscal> &buf_eint = mpdat.pdat.get_field_buf_ref<Tscal>(ieint_interf);
 
@@ -611,15 +611,15 @@ void shammodels::zeus::modules::SourceStep<Tvec, TgridVec>::update_eint_eos(Tsca
             sham::MultiRef{buf_cell_min, buf_cell_max, buf_divv},
             sham::MultiRef{buf_eint},
             pdat.get_obj_cnt() * Block::block_size,
-            [coord_conv_fact, fact](
+            [transform, fact](
                 u32 id_a,
                 const TgridVec *__restrict cell_min,
                 const TgridVec *__restrict cell_max,
                 const Tscal *__restrict divv,
                 Tscal *__restrict eint) {
                 u32 block_id = id_a / Block::block_size;
-                Tvec d_cell  = (cell_max[block_id] - cell_min[block_id]).template convert<Tscal>()
-                               * coord_conv_fact;
+                Tvec d_cell  = transform.block_cell_size(
+                    cell_min[block_id], cell_max[block_id], Block::Nside);
 
                 Tscal factdivv = divv[id_a] * fact;
 

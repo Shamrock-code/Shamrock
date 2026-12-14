@@ -73,9 +73,11 @@ gamma = 1.4  # adiabatic index
 box_H_count = 8  # vertical box size in number of H (from -4 H to 4 H)
 
 # resolution, in blocks of AMRBlock::Nside = 2 cells per side
+# A cubic box keeps the patch decomposition efficient (a thin column of blocks gives one patch
+# per block).
 sz = 2
-nblock_x = 2
-nblock_y = 1
+nblock_x = 32
+nblock_y = 32
 nblock_z = 32  # 64 cells in 8 H: 8 cells per H
 
 t_orb_count = 1.0  # duration of the run, in orbits at R0 (~6 dynamical times 1 / Omega_K)
@@ -169,7 +171,7 @@ model.set_field_value_lambda_f64("rhoetot", rhoetot_map)
 # ^^^^^^^^^^^^^^^^^^^^^^^^^
 # x-z slice through the middle of the box in y
 
-n_render_x, n_render_z = 32, 512
+n_render_x, n_render_z = 256, 256
 x_vals = np.linspace(0, Lx, n_render_x, endpoint=False) + 0.5 * Lx / n_render_x
 z_vals = np.linspace(-Lz / 2, Lz / 2, n_render_z, endpoint=False) + 0.5 * Lz / n_render_z
 x_grid, z_grid = np.meshgrid(x_vals, z_vals, indexing="ij")
@@ -230,7 +232,7 @@ def plot_slice(ax, arr, title, label, cmap, norm=None):
         cmap=matplotlib.colormaps[cmap],
         origin="lower",
         extent=[0, Lx / H, -Lz / (2 * H), Lz / (2 * H)],
-        aspect="auto",
+        aspect="equal",
         norm=norm,
     )
     ax.set_xlabel("x / H")
@@ -243,7 +245,7 @@ def plot_slice(ax, arr, title, label, cmap, norm=None):
 if shamrock.sys.world_rank() == 0:
     vz_lim = max(float(np.max(np.abs(vz_end / cs))), 1e-12)
 
-    fig, axs = plt.subplots(1, 2, figsize=(6, 9))
+    fig, axs = plt.subplots(1, 2, figsize=(11, 5))
     plot_slice(
         axs[0],
         rho_end,

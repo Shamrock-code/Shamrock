@@ -47,14 +47,15 @@ namespace shammodels::basegodunov::modules {
 
         Tscal one_over_Nside = 1. / block_nside;
 
-        Tscal dxfact = grid_coord_to_pos_fact;
+        auto grid_transform = transform;
+        Tscal dxfact        = grid_transform.scale;
 
         sham::distributed_data_kernel_call(
             shamsys::instance::get_compute_scheduler_ptr(),
             sham::DDMultiRef{block_min_spans, block_max_spans},
             sham::DDMultiRef{cell_coord_spans},
             cell_counts,
-            [one_over_Nside, dxfact](
+            [one_over_Nside, dxfact, grid_transform](
                 u32 i,
                 const TgridVec *__restrict index_block_min,
                 const TgridVec *__restrict index_block_max,
@@ -63,7 +64,7 @@ namespace shammodels::basegodunov::modules {
                                                          // cell belongs
                 u32 cell_loc_id = i % AMRBlock::block_size; // index of the cell within the block
 
-                Tvec pos_block_min = index_block_min[block_id].template convert<Tscal>() * dxfact;
+                Tvec pos_block_min = grid_transform(index_block_min[block_id]);
 
                 // size from the int coords difference, so that it does not depend on the block
                 // position
@@ -92,9 +93,10 @@ namespace shammodels::basegodunov::modules {
 
             \begin{align}
             s_i &= \mathbf{e}_x \cdot ({spans_block_max}_i - {spans_block_min}_i) \chi \\
-            {spans_coordinates}_i &= \frac{s_i}{2} + {spans_block_min}_i  \chi + \delta_{i \mod 8} \chi
+            {spans_coordinates}_i &= \frac{s_i}{2} + {spans_block_min}_i  \chi + \delta_{i \mod 8} \chi + \mathbf{x}_0 \\
             i &\in [0,{sizes} \cdot {block_nside}^3)\\
             \chi &= {grid_coord_to_pos_fact} / block_{\rm nside} \\
+            \mathbf{x}_0 &= {grid_coord_offset} \\
              \delta_{i \mod 8} &= \text{local cell offset within block} \\
             block_{\rm nside} &= {block_nside}
             \end{align}
@@ -103,8 +105,8 @@ namespace shammodels::basegodunov::modules {
         replace_edges_tex_symbols(tex);
 
         shambase::replace_all(tex, "{block_nside}", sham::format("{}", block_nside));
-        shambase::replace_all(
-            tex, "{grid_coord_to_pos_fact}", sham::format("{}", grid_coord_to_pos_fact));
+        shambase::replace_all(tex, "{grid_coord_to_pos_fact}", sham::format("{}", transform.scale));
+        shambase::replace_all(tex, "{grid_coord_offset}", sham::format("{}", transform.offset));
 
         return tex;
     }

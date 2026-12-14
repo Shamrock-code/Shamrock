@@ -77,6 +77,19 @@ namespace shammodels::basegodunov {
                     self.grid_coord_to_pos_fact = scale_factor;
                 })
             .def(
+                "set_grid_coord_offset",
+                [](TConfig &self, Tvec offset) {
+                    self.grid_coord_offset = offset;
+                },
+                py::arg("offset"),
+                R"==(
+    Set the physical position of the integer grid origin.
+
+    A grid coordinate ``c`` maps to the position ``c * scale_factor + offset``. The base grid
+    always starts at the integer origin, so use this to place the box anywhere, e.g. an offset of
+    ``(0, 0, -L/2)`` centers a box of height ``L`` on ``z = 0``.
+)==")
+            .def(
                 "set_Csafe",
                 [](TConfig &self, Tscal Csafe) {
                     self.Csafe = Csafe;

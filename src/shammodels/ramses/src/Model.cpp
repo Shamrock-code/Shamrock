@@ -14,6 +14,7 @@
  *
  */
 
+#include "shambase/integer.hpp"
 #include "shambase/memory.hpp"
 #include "shambackends/sycl_utils.hpp"
 #include "shammodels/ramses/Model.hpp"
@@ -72,6 +73,15 @@ void shammodels::basegodunov::Model<Tvec, TgridVec>::make_base_grid(
         shambase::throw_with_loc<std::invalid_argument>(sham::format(
             "the z block size must be larger than {}, currently : cell_size = {}",
             Solver::Config::AMRBlock::Nside,
+            cell_size));
+    }
+
+    // A block extent that is a power of 2 (and >= Nside) stays a multiple of Nside after any
+    // refinement (blocks larger than Nside are split in 2), so cell bounds are integer coordinates
+    if (!shambase::is_pow_of_two(cell_size.x()) || !shambase::is_pow_of_two(cell_size.y())
+        || !shambase::is_pow_of_two(cell_size.z())) {
+        shambase::throw_with_loc<std::invalid_argument>(sham::format(
+            "the block size must be a power of 2 along each axis, currently : cell_size = {}",
             cell_size));
     }
 

@@ -14,6 +14,7 @@
  *
  */
 
+#include "shambase/integer.hpp"
 #include "shambase/memory.hpp"
 #include "shambackends/sycl_utils.hpp"
 #include "shammodels/zeus/Model.hpp"
@@ -51,6 +52,19 @@ void shammodels::zeus::Model<Tvec, TgridVec>::init() {
 template<class Tvec, class TgridVec>
 void shammodels::zeus::Model<Tvec, TgridVec>::make_base_grid(
     TgridVec bmin, TgridVec cell_size, u32_3 cell_count) {
+
+    // cell bounds are integer coordinates only if the block extent is a multiple of Nside
+    using Block = typename Solver::Config::AMRBlock;
+    for (u32 d = 0; d < 3; d++) {
+        if (cell_size[d] < Block::Nside || !shambase::is_pow_of_two(cell_size[d])) {
+            shambase::throw_with_loc<std::invalid_argument>(sham::format(
+                "the block size must be a power of 2 larger than {} along each axis, currently : "
+                "cell_size = {}",
+                Block::Nside,
+                cell_size));
+        }
+    }
+
     shamrock::amr::AMRGrid<TgridVec, 3> grid(shambase::get_check_ref(ctx.sched));
     grid.make_base_grid(bmin, cell_size, {cell_count.x(), cell_count.y(), cell_count.z()});
 

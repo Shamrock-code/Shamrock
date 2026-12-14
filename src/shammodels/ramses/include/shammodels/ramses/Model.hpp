@@ -94,9 +94,10 @@ namespace shammodels::basegodunov {
                 auto cell_min = buf_cell_min.copy_to_stdvec();
                 auto cell_max = buf_cell_max.copy_to_stdvec();
 
-                Tscal scale_factor = solver.solver_config.grid_coord_to_pos_fact;
+                auto transform     = solver.solver_config.get_transform();
+                Tscal scale_factor = transform.scale;
                 for (u32 i = 0; i < pdat.get_obj_cnt(); i++) {
-                    Tvec block_min = cell_min[i].template convert<Tscal>() * scale_factor;
+                    Tvec block_min = transform(cell_min[i]);
                     // size from the int coords difference, so that it does not depend on the
                     // block position
                     Tvec delta_cell = (cell_max[i] - cell_min[i]).template convert<Tscal>()
@@ -115,11 +116,10 @@ namespace shammodels::basegodunov {
 
         inline std::pair<Tvec, Tvec> get_cell_coords(
             std::pair<TgridVec, TgridVec> block_coords, u32 lid) {
-            using Block = typename Solver::Config::AMRBlock;
-            auto tmp    = Block::utils_get_cell_coords(block_coords, lid);
-            tmp.first *= solver.solver_config.grid_coord_to_pos_fact;
-            tmp.second *= solver.solver_config.grid_coord_to_pos_fact;
-            return tmp;
+            using Block    = typename Solver::Config::AMRBlock;
+            auto tmp       = Block::utils_get_cell_coords(block_coords, lid);
+            auto transform = solver.solver_config.get_transform();
+            return {transform(tmp.first), transform(tmp.second)};
         }
 
         inline f64 evolve_once_time_expl(f64 t_curr, f64 dt_input) {

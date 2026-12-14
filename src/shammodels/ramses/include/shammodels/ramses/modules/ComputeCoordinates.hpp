@@ -22,6 +22,7 @@
 
 #include "shambackends/vec.hpp"
 #include "shammodels/common/amr/AMRBlock.hpp"
+#include "shammodels/common/amr/GridCoordTransform.hpp"
 #include "shamrock/solvergraph/Field.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamrock/solvergraph/ScalarsEdge.hpp"
@@ -49,12 +50,12 @@ namespace shammodels::basegodunov::modules {
 
         u32 block_size;
         u32 block_nside;
-        Tscal grid_coord_to_pos_fact;
+        GridCoordTransform<Tvec, TgridVec> transform;
 
         public:
-        NodeComputeCoordinates(u32 block_size, u32 block_nside, Tscal grid_coord_to_pos_fact)
-            : block_size(block_size), block_nside(block_nside),
-              grid_coord_to_pos_fact(grid_coord_to_pos_fact) {
+        NodeComputeCoordinates(
+            u32 block_size, u32 block_nside, GridCoordTransform<Tvec, TgridVec> transform)
+            : block_size(block_size), block_nside(block_nside), transform(transform) {
 
             if (block_nside != 2) {
                 shambase::throw_with_loc<std::runtime_error>(

@@ -55,6 +55,15 @@ void add_gsph_instance(py::module &m, std::string name_config, std::string name_
     config_cls.def("print_status", &TConfig::print_status)
         .def("set_tree_reduction_level", &TConfig::set_tree_reduction_level)
         .def(
+            "set_ghost_symmetric_interaction_crit",
+            &TConfig::set_ghost_symmetric_interaction_crit,
+            py::arg("state"),
+            R"==(
+Use the symmetric ghost interaction criterion: when finding the ghost interfaces, the receiver
+patch box is expanded by the max of the sender and receiver interaction radii instead of the
+receiver radius only (default: False).
+)==")
+        .def(
             "set_neigh_cache_strategy",
             &TConfig::set_neigh_cache_strategy,
             R"==(

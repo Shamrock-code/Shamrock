@@ -602,6 +602,20 @@ struct shammodels::sph::SolverConfig {
 
     inline bool has_filter_empty_patch_gz() { return filter_empty_patch_gz; }
 
+    /**
+     * @brief Use the symmetric ghost interaction criterion
+     *
+     * When finding the ghost interfaces, expand the receiver patch box by the max of the sender
+     * and receiver interaction radii instead of the receiver one only, so that the ghost
+     * interaction between two patches is symmetric.
+     */
+    bool ghost_symmetric_interaction_crit = false;
+    inline void set_ghost_symmetric_interaction_crit(bool state) {
+        ghost_symmetric_interaction_crit = state;
+    }
+
+    inline bool has_ghost_symmetric_interaction_crit() { return ghost_symmetric_interaction_crit; }
+
     PatchSchedulerConfig scheduler_conf = {};
 
     //////////////////////////////////////////////////////////////////////////////////////////////

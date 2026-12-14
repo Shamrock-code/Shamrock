@@ -1881,6 +1881,8 @@ void shammodels::sph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
         shambase::overloaded{
             [&](const BCFree &) {
                 auto node = std::make_shared<modules::FindGhostInterfacesFree<Tvec>>();
+                node->set_symmetric_interaction_crit(
+                    solver_config.has_ghost_symmetric_interaction_crit());
                 node->set_edges(
                     sim_box_edge,
                     patch_tree_edge,
@@ -1892,6 +1894,8 @@ void shammodels::sph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
             },
             [&](const BCPeriodic &) {
                 auto node = std::make_shared<modules::FindGhostInterfacesPeriodic<Tvec>>();
+                node->set_symmetric_interaction_crit(
+                    solver_config.has_ghost_symmetric_interaction_crit());
                 node->set_edges(
                     sim_box_edge,
                     patch_tree_edge,
@@ -1904,6 +1908,8 @@ void shammodels::sph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
             [&](const BCShearingPeriodic &cfg) {
                 auto node = std::make_shared<modules::FindGhostInterfacesShearingPeriodic<Tvec>>(
                     cfg.shear_base, cfg.shear_dir, cfg.shear_speed);
+                node->set_symmetric_interaction_crit(
+                    solver_config.has_ghost_symmetric_interaction_crit());
                 node->set_edges(
                     sim_box_edge,
                     patch_tree_edge,

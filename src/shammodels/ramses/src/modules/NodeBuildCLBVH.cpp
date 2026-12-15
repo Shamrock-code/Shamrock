@@ -80,11 +80,6 @@ namespace shammodels::basegodunov::modules {
     template<class Umorton, class TgridVec>
     std::string NodeBuildCLBVH<Umorton, TgridVec>::_impl_get_tex() const {
 
-        std::string sizes     = get_ro_edge_base(0).get_tex_symbol();
-        std::string block_min = get_ro_edge_base(1).get_tex_symbol();
-        std::string block_max = get_ro_edge_base(2).get_tex_symbol();
-        std::string trees     = get_rw_edge_base(0).get_tex_symbol();
-
         std::string tex = R"tex(
             Build compressed leaf BVHs
 
@@ -94,10 +89,7 @@ namespace shammodels::basegodunov::modules {
             \end{align}
         )tex";
 
-        shambase::replace_all(tex, "{sizes}", sizes);
-        shambase::replace_all(tex, "{block_min}", block_min);
-        shambase::replace_all(tex, "{block_max}", block_max);
-        shambase::replace_all(tex, "{trees}", trees);
+        replace_edges_tex_symbols(tex);
 
         return tex;
     }

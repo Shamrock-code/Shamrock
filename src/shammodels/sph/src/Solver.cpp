@@ -749,9 +749,9 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             if (has_s_j_field) {
                 u32 ndust = solver_config.dust_config.get_dust_nvar();
 
-                auto &cfg = solver_config.dust_config.get_monofluid_tva();
+                auto &dust_cfg = solver_config.dust_config;
 
-                if (cfg.ensure_s_j_positivity) {
+                if (dust_cfg.s_j_ensure_positivity()) {
                     auto half_step_s_j = solver_graph.register_node(
                         prefix + "_s_j",
                         shammodels::common::modules::ForwardEulerPositive<Tscal>(ndust));
@@ -774,13 +774,14 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     half_step_sequence.push_back(half_step_s_j);
                 }
 
-                if (cfg.should_clamp_dust_density()) {
+                std::optional<Tscal> clamp_dust_frac = dust_cfg.s_j_clamp_dust_frac();
+                if (clamp_dust_frac.has_value()) {
                     auto hfactd_edge  = IDataEdge<Tscal>::make_shared("hfactd", "hfactd");
                     hfactd_edge->data = Kernel::hfactd;
 
                     auto clamp_frac_edge
                         = IDataEdge<Tscal>::make_shared("clamp_frac", "clamp_frac");
-                    clamp_frac_edge->data = cfg.get_clamp_dust_frac();
+                    clamp_frac_edge->data = clamp_dust_frac.value();
 
                     auto half_step_s_j_density_clamp = solver_graph.register_node(
                         prefix + "_s_j_density_clamp",
@@ -966,7 +967,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         shambase::get_check_ref(free_axyz).set_edges(
             solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz"));
 
-        // dust fields needed to track the accreted dust mass per species (monofluid TVA only)
+        // dust fields needed to track the accreted dust mass per species (one-fluid dust only)
         u32 sink_acc_ndust = has_s_j_field ? solver_config.dust_config.get_dust_nvar() : 0;
 
         std::optional<std::shared_ptr<FieldRefs<Tscal>>> sink_acc_hpart = std::nullopt;
@@ -1003,7 +1004,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             = sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>("sink_mass");
         auto sink_accr_radii = sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>(
             "sink_accretion_radius");
-        // only registered with monofluid TVA dust (see synchronized edges above)
+        // only registered with one-fluid dust (see synchronized edges above)
         std::optional<std::shared_ptr<IDataEdgeSerializable<std::vector<Tscal>>>>
             sink_accreted_dust_mass = std::nullopt;
         if (sink_acc_ndust > 0) {
@@ -4364,8 +4365,7 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
         if (solver_config.dust_config.has_s_j_field()) {
             ComputeField<Tscal> s_j_s_j_sq = utility.make_compute_field<Tscal>(
                 "s_j s_j^2", solver_config.dust_config.get_dust_nvar());
-            bool ensure_positivity
-                = solver_config.dust_config.get_monofluid_tva().ensure_s_j_positivity;
+            bool ensure_positivity = solver_config.dust_config.s_j_ensure_positivity();
             if (ensure_positivity) {
                 utility.fields_leapfrog_corrector_positive_only<Tscal>(
                     is_j, ids_j_dt, storage.old_ds_j_dt.get(), s_j_s_j_sq, dt / 2);
@@ -4374,15 +4374,15 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
                     is_j, ids_j_dt, storage.old_ds_j_dt.get(), s_j_s_j_sq, dt / 2);
             }
 
-            auto &monofluid_tva_cfg = solver_config.dust_config.get_monofluid_tva();
-            if (monofluid_tva_cfg.should_clamp_dust_density()) {
+            std::optional<Tscal> clamp_dust_frac = solver_config.dust_config.s_j_clamp_dust_frac();
+            if (clamp_dust_frac.has_value()) {
                 auto hfactd_edge
                     = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("hfactd", "hfactd");
                 hfactd_edge->data = Kernel::hfactd;
 
                 auto clamp_frac_edge = shamrock::solvergraph::IDataEdge<Tscal>::make_shared(
                     "clamp_frac", "clamp_frac");
-                clamp_frac_edge->data = monofluid_tva_cfg.get_clamp_dust_frac();
+                clamp_frac_edge->data = clamp_dust_frac.value();
 
                 shammodels::sph::modules::NodeMonofluidTVADustDensityClamp<Tvec> density_clamp(
                     solver_config.dust_config.get_dust_nvar());
@@ -4913,15 +4913,14 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
                 const u32 idelta_v = pdl.get_field_idx<Tvec>("delta_v");
                 map_field_refs(scheduler(), idelta_v, *delta_v_refs);
 
-                auto &cfg_monofluid_tva = solver_config.dust_config.get_monofluid_tva();
-
                 C_drift_edge
                     = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("C_drift", "C_{drift}");
-                C_drift_edge->data = cfg_monofluid_tva.C_drift * get_cfl_multipler();
+                C_drift_edge->data = solver_config.dust_config.dust_drift_C() * get_cfl_multipler();
 
                 cfl_density_threshold_edge = shamrock::solvergraph::IDataEdge<Tscal>::make_shared(
                     "cfl_density_threshold", "cfl_density_threshold");
-                cfl_density_threshold_edge->data = cfg_monofluid_tva.cfl_density_threshold;
+                cfl_density_threshold_edge->data
+                    = solver_config.dust_config.dust_cfl_density_threshold();
 
                 auto pmass_edge
                     = storage.solver_graph

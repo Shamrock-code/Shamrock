@@ -294,8 +294,8 @@ void shammodels::sph::modules::FindGhostInterfacesFree<Tvec>::_impl_evaluate_int
 
         Tscal sender_volume = sender_bsize.get_volume();
 
-        // radius of the sender, only used by the symmetric criterion
-        const Tscal sender_h_max = int_range_max.get(sender_id);
+        // radius of the sender, only used (and only looked up) with the symmetric criterion
+        const Tscal sender_h_max = (symmetric) ? int_range_max.get(sender_id) : Tscal{0};
 
         using PtNode = typename SerialPatchTree<Tvec>::PtNode;
 
@@ -388,8 +388,10 @@ void shammodels::sph::modules::FindGhostInterfacesPeriodic<Tvec>::_impl_evaluate
 
                     Tscal sender_volume = sender_bsize.get_volume();
 
-                    // radius of the sender, only used by the symmetric criterion
-                    const Tscal sender_h_max = int_range_max.get(sender_id);
+                    // radius of the sender, only used (and only looked up) with the symmetric
+                    // criterion
+                    const Tscal sender_h_max
+                        = (symmetric) ? int_range_max.get(sender_id) : Tscal{0};
 
                     using PtNode = typename SerialPatchTree<Tvec>::PtNode;
 
@@ -486,8 +488,8 @@ void shammodels::sph::modules::FindGhostInterfacesShearingPeriodic<
 
             Tscal sender_volume = sender_bsize.get_volume();
 
-            // radius of the sender, only used by the symmetric criterion
-            const Tscal sender_h_max = int_range_max.get(sender_id);
+            // radius of the sender, only used (and only looked up) with the symmetric criterion
+            const Tscal sender_h_max = (symmetric) ? int_range_max.get(sender_id) : Tscal{0};
 
             using PtNode = typename SerialPatchTree<Tvec>::PtNode;
 

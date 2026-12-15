@@ -26,15 +26,14 @@
       ];
       const TOTAL_SPEC = { key: "all", name: "all" };
 
-      // Nested subsets of code, shown separately. Palette indices match
-      // loc.html for code/examples/doc/sph/ramses; zeus and gsph take the
-      // slots left free here (no "all" bar). Each also gets its own dash
-      // pattern, since some hues are close in the dark palette.
+      // Nested subsets of code, shown separately in their own panel. Palette
+      // indices match loc.html for sph/ramses; zeus and gsph are moved off
+      // their loc.html slots so no two lines share a hue in either theme.
       const MODEL_SPECS = [
-        { key: "all_shammodels/sph", name: "shammodels/sph", color: 4, dash: "dash" },
-        { key: "all_shammodels/ramses", name: "shammodels/ramses", color: 5, dash: "dot" },
-        { key: "all_shammodels/zeus", name: "shammodels/zeus", color: 0, dash: "dashdot" },
-        { key: "all_shammodels/gsph", name: "shammodels/gsph", color: 6, dash: "longdash" },
+        { key: "all_shammodels/sph", name: "shammodels/sph", color: 4 },
+        { key: "all_shammodels/ramses", name: "shammodels/ramses", color: 5 },
+        { key: "all_shammodels/zeus", name: "shammodels/zeus", color: 3 },
+        { key: "all_shammodels/gsph", name: "shammodels/gsph", color: 6 },
       ];
 
       const ALL_SPECS = PARTITION_SPECS.concat([TOTAL_SPEC], MODEL_SPECS);
@@ -226,7 +225,7 @@
             xaxis: "x2",
             yaxis: "y2",
             legendgroup: spec.key,
-            line: { color: color, width: 2, dash: spec.dash },
+            line: { color: color, width: 2 },
             marker: { color: color, size: 5 },
             hovertemplate: HOVER,
           });

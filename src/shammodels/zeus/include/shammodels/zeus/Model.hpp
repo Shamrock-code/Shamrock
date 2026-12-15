@@ -94,10 +94,8 @@ namespace shammodels::zeus {
                     auto transform = solver.solver_config.get_transform();
                     for (u32 i = 0; i < pdat.get_obj_cnt(); i++) {
                         Tvec block_min = transform(cell_min[i]);
-                        // size from the int coords difference, so that it does not depend on the
-                        // block position
-                        Tvec delta_cell = (cell_max[i] - cell_min[i]).template convert<Tscal>()
-                                          * (transform.scale / Block::side_size);
+                        Tvec delta_cell
+                            = transform.block_cell_size(cell_min[i], cell_max[i], Block::side_size);
 
                         Block::for_each_cell_in_block(delta_cell, [&](u32 lid, Tvec delta) {
                             Tvec bmin                        = block_min + delta;

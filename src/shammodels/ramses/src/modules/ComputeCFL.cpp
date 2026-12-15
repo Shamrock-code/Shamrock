@@ -64,9 +64,7 @@ void shammodels::basegodunov::modules::ComputeCFL<Tvec, TgridVec>::compute_cfl_g
 
         Tscal C_safe = solver_config.Csafe;
 
-        Tscal one_over_Nside = 1. / AMRBlock::Nside;
-
-        Tscal dxfact = solver_config.grid_coord_to_pos_fact;
+        auto transform = solver_config.get_transform();
 
         auto fspec = fluid;
 
@@ -75,7 +73,7 @@ void shammodels::basegodunov::modules::ComputeCFL<Tvec, TgridVec>::compute_cfl_g
             sham::MultiRef{buf_block_min, buf_block_max, buf_rho, buf_rhov, buf_rhoe},
             sham::MultiRef{cfl_dt_buf},
             cell_count,
-            [C_safe, one_over_Nside, dxfact, fspec](
+            [C_safe, transform, fspec](
                 u32 gid,
                 const TgridVec *__restrict acc_block_min,
                 const TgridVec *__restrict acc_block_max,
@@ -88,13 +86,10 @@ void shammodels::basegodunov::modules::ComputeCFL<Tvec, TgridVec>::compute_cfl_g
                 const u32 block_id    = cell_global_id / AMRBlock::block_size;
                 const u32 cell_loc_id = cell_global_id % AMRBlock::block_size;
 
-                TgridVec lower = acc_block_min[block_id];
-                TgridVec upper = acc_block_max[block_id];
-                // size from the int coords difference, so that it does not depend on the block
-                // position
-                Tvec block_cell_size
-                    = (upper - lower).template convert<Tscal>() * (dxfact * one_over_Nside);
-                Tscal dx = block_cell_size.x();
+                TgridVec lower       = acc_block_min[block_id];
+                TgridVec upper       = acc_block_max[block_id];
+                Tvec block_cell_size = transform.block_cell_size(lower, upper, AMRBlock::Nside);
+                Tscal dx             = block_cell_size.x();
 
                 // rhoe is ignored by the barotropic cons_to_prim
                 auto conststate = shammath::ConsState<Tvec>{rho[gid], rhoe[gid], rhov[gid]};

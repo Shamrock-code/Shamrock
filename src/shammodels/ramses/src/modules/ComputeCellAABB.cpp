@@ -40,16 +40,12 @@ namespace {
 
             const shambase::DistributedData<u32> &block_counts = sizes;
 
-            Tscal one_over_Nside = 1. / block_nside;
-
-            Tscal dxfact = transform.scale;
-
             sham::distributed_data_kernel_call(
                 shamsys::instance::get_compute_scheduler_ptr(),
                 sham::DDMultiRef{spans_block_min, spans_block_max},
                 sham::DDMultiRef{spans_block_cell_sizes, spans_cell0block_aabb_lower},
                 block_counts,
-                [one_over_Nside, dxfact, transform](
+                [block_nside, transform](
                     u32 i,
                     const TgridVec *__restrict acc_block_min,
                     const TgridVec *__restrict acc_block_max,
@@ -60,10 +56,7 @@ namespace {
 
                     Tvec lower_flt = transform(lower);
 
-                    // size from the int coords difference, so that it does not depend on the block
-                    // position
-                    Tvec block_cell_size
-                        = (upper - lower).template convert<Tscal>() * (dxfact * one_over_Nside);
+                    Tvec block_cell_size = transform.block_cell_size(lower, upper, block_nside);
 
                     Tscal res = block_cell_size.x();
 

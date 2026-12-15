@@ -159,9 +159,7 @@ K0_multiplier = 1
 
 # Time
 t_end_tcoag = float(os.environ.get("T_END_TCOAG", "4.0"))  # duration in units of t_coag
-cfl_factor = float(
-    os.environ.get("CFL_FACTOR", "1.0")
-)  # multiplies every CFL coefficient
+cfl_factor = float(os.environ.get("CFL_FACTOR", "1.0"))  # multiplies every CFL coefficient
 cfl_cour = 0.1 * cfl_factor
 cfl_force = 0.1 * cfl_factor
 
@@ -172,9 +170,7 @@ record_every_iter = 1  # record the tracked particles every n iterations
 # Standalone Coala integration
 coeff_CFL = 0.3  # CFL coefficient of the Coala SSPRK3 sub-cycling
 n_sub_coala = 1  # sub-intervals per record interval (dv taken at the middle of each)
-coala_eps_factor = float(
-    os.environ.get("COALA_EPS_FACTOR", "1e-20")
-)  # Coala g floor / Shamrock
+coala_eps_factor = float(os.environ.get("COALA_EPS_FACTOR", "1e-20"))  # Coala g floor / Shamrock
 
 # Plot
 n_plot_times = 6
@@ -298,9 +294,7 @@ if run_meta is None:
         cfl_density_threshold=1e-50,
         disable_dust_fluid_derivatives=True,  # ds_j/dt = 0 except the coagulation source term
     )
-    cfg.set_dust_drag_epstein(
-        gamma, mrn_distribution.grain_size, mrn_distribution.rho_grains
-    )
+    cfg.set_dust_drag_epstein(gamma, mrn_distribution.grain_size, mrn_distribution.rho_grains)
     cfg.set_dust_evol_coala_coag(
         rhodust_eps, dv_max, massgrid_edges, tabflux_coag, tau_frac=tau_frac
     )
@@ -349,9 +343,7 @@ if run_meta is None:
         return np.sqrt(rho * epsilon_base * mrn_distribution.mrn_weight[j])
 
     for k in range(ndust):
-        model.overwrite_field_value_f64(
-            "s_j", lambda pdat, k=k: compute_sj_new_j(pdat, k), k
-        )
+        model.overwrite_field_value_f64("s_j", lambda pdat, k=k: compute_sj_new_j(pdat, k), k)
 
     # step with dt = 0 to compute delta_v with the injected dust
     model.set_dt(0.0)
@@ -379,9 +371,7 @@ if run_meta is None:
         }
 
     dic = ctx.collect_data()
-    dv_part = np.max(
-        np.linalg.norm(dic["delta_v"].reshape(-1, ndust, 3), axis=-1), axis=1
-    )
+    dv_part = np.max(np.linalg.norm(dic["delta_v"].reshape(-1, ndust, 3), axis=-1), axis=1)
     i_max = int(np.argmax(dv_part))
     tracked_ids = [int(dic["part_id"][i_max])]
     print(f"tracked particle id = {tracked_ids[0]}, max_j |dv_j| = {dv_part[i_max]}")
@@ -567,9 +557,7 @@ def plot_particle(itrack, filename):
         )
         ax.plot(grain_size_si, eps_coala[i, itrack], color=c, linestyle="--")
 
-        err = (eps_shamrock[i, itrack] - eps_coala[i, itrack]) / np.sum(
-            eps_coala[i, itrack]
-        )
+        err = (eps_shamrock[i, itrack] - eps_coala[i, itrack]) / np.sum(eps_coala[i, itrack])
         ax_err.plot(grain_size_si, np.abs(err), color=c)
 
     ax.set_xscale("log")
@@ -694,9 +682,7 @@ if shamrock.sys.world_rank() == 0:
 # Summary
 
 # max over the bins and the records of |eps_sham - eps_coala| / sum(eps)
-max_err = np.max(
-    np.abs(eps_shamrock - eps_coala) / np.sum(eps_coala, axis=-1, keepdims=True)
-)
+max_err = np.max(np.abs(eps_shamrock - eps_coala) / np.sum(eps_coala, axis=-1, keepdims=True))
 
 result = {
     "nside": nside,

@@ -90,9 +90,7 @@ for f in cfl_factors:
     mass = np.load(folder + "mass_conservation.npz")
 
     dt_cfl.append(np.median(np.diff(t)) / t_coag)
-    err_eps.append(
-        np.max(np.abs(eps_sham - eps_coala) / np.sum(eps_coala, axis=1, keepdims=True))
-    )
+    err_eps.append(np.max(np.abs(eps_sham - eps_coala) / np.sum(eps_coala, axis=1, keepdims=True)))
     err_mass_box.append(np.max(np.abs(mass["rel_err_box"])))
     err_mass_track.append(np.max(np.abs(mass["rel_err_part_sham"][:, 0])))
 

@@ -90,7 +90,7 @@ t_orb_count = 1.0  # duration of the run, in orbits at R0 (~6 dynamical times 1 
 tol_rho = 2e-2  # max relative density deviation in |z| < 2 H
 tol_mach = 1e-1  # max |v_z| / cs in |z| < 2 H
 
-sim_folder = "_to_trash/ramses_keplerian_disc_vertical_hydrostatic/"
+sim_folder = "_to_trash/ramses_keplerian_disc_local_box/"
 
 # %%
 # Derived quantities
@@ -300,4 +300,4 @@ if shamrock.sys.world_rank() == 0:
     assert err_rho < tol_rho, f"the density profile is not stable ({err_rho:.3e})"
     assert mach < tol_mach, f"the gas does not stay at rest ({mach:.3e})"
 
-    print("run_keplerian_disc_vertical_hydrostatic: OK")
+    print("run_keplerian_disc_local_box: OK")

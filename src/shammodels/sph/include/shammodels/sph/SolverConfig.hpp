@@ -43,7 +43,6 @@
 #include "shamsys/NodeInstance.hpp"
 #include "shamsys/legacy/log.hpp"
 #include "shamtree/CompressedLeafBVH.hpp"
-#include "shamtree/RadixTree.hpp"
 #include <shamunits/UnitSystem.hpp>
 #include <shamunits/constant_table.hpp>
 #include <stdexcept>
@@ -602,6 +601,20 @@ struct shammodels::sph::SolverConfig {
     inline void set_filter_empty_patch_gz(bool state) { filter_empty_patch_gz = state; }
 
     inline bool has_filter_empty_patch_gz() { return filter_empty_patch_gz; }
+
+    /**
+     * @brief Use the symmetric ghost interaction criterion
+     *
+     * When finding the ghost interfaces, expand the receiver patch box by the max of the sender
+     * and receiver interaction radii instead of the receiver one only, so that the ghost
+     * interaction between two patches is symmetric.
+     */
+    bool ghost_symmetric_interaction_crit = false;
+    inline void set_ghost_symmetric_interaction_crit(bool state) {
+        ghost_symmetric_interaction_crit = state;
+    }
+
+    inline bool has_ghost_symmetric_interaction_crit() { return ghost_symmetric_interaction_crit; }
 
     PatchSchedulerConfig scheduler_conf = {};
 
@@ -1276,9 +1289,23 @@ struct shammodels::sph::SolverConfig {
         logger::raw_ln("------------------------------------");
     }
 
+    /**
+     * @brief Check a Courant number against the MHD configuration
+     *
+     * With MHD, cfl_cour is bounded by 1 as in Phantom: together with sigma_mhd <= 2 this keeps
+     * the psi damping step of the divergence cleaning stable.
+     */
+    inline void check_cfl_cour(Tscal cfl_cour) const {
+        if (mhd_config.has_psi_field() && !(cfl_cour > 0 && cfl_cour <= 1)) {
+            shambase::throw_with_loc<std::invalid_argument>(
+                sham::format("with MHD, cfl_cour must be in (0, 1], got {}", cfl_cour));
+        }
+    }
+
     inline void check_config() {
         dust_config.check_config();
         mhd_config.check_config();
+        check_cfl_cour(cfl_config.cfl_cour);
 
         if (track_particles_id && false /*particle injection when added*/) {
             shamrock::experimental_feature_check(

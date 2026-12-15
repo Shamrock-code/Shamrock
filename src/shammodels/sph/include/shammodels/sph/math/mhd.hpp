@@ -136,7 +136,7 @@ namespace shamrock::sph::mhd {
         // Tscal BdJ       = sycl::dot(B, J);
         // Tscal BdJBdJhat = sham::inv_sat_zero(BdB) * BdJ * BdJ;
 
-        // return (etaO * JdJ + etaAD * (JdJ - BdJBdJhat)) * sham::inv_sat_zero(rho); @ to check
+        // return mu_0 * (etaO * JdJ + etaAD * (JdJ - BdJBdJhat)) * sham::inv_sat_zero(rho);
         Tvec D = wurster_d(B, J, etaO, etaH, etaAD, mu_0);
         return sycl::dot(D, J) * sham::inv_sat_zero(rho);
     }
@@ -175,15 +175,19 @@ namespace shamrock::sph::mhd {
         Tscal omega_a,
         Tscal omega_b,
         Tvec nabla_Wab_ha,
-        Tvec nabla_Wab_hb) {
+        Tvec nabla_Wab_hb,
+        Tscal mu_0) {
 
         Tscal sub_fact_a = rho_a_sq * omega_a;
         Tscal sub_fact_b = rho_b_sq * omega_b;
 
+        Tvec curlB_a = mu_0 * J_a;
+        Tvec curlB_b = mu_0 * J_b;
+
         Tvec Bhat_a = B_a * sham::inv_sat_zero(sycl::length(B_a));
         Tvec Bhat_b = B_b * sham::inv_sat_zero(sycl::length(B_b));
-        Tvec JcB_a  = sycl::cross(J_a, Bhat_a);
-        Tvec JcB_b  = sycl::cross(J_b, Bhat_b);
+        Tvec JcB_a  = sycl::cross(curlB_a, Bhat_a);
+        Tvec JcB_b  = sycl::cross(curlB_b, Bhat_b);
 
         Tvec JcBcB_a = sycl::cross(JcB_a, Bhat_a);
         Tvec JcBcB_b = sycl::cross(JcB_b, Bhat_b);
@@ -300,6 +304,9 @@ namespace shamrock::sph::mhd {
     /**
      * @brief Heating by the artificial resistivity, must use the same density factors as the
      * dissipation term of the induction equation for the total energy to be conserved.
+     *
+     * The magnetic energy is sum_a m_a B_a^2 / (2 mu_0 rho_a), hence the 1/mu_0 factor of the
+     * heating: -1/(4 mu_0) sum_b m_b vsig_B (B_a - B_b)^2 [Fab_a/sub_fact_a + Fab_b/sub_fact_b].
      */
     template<class Tvec, class Tscal>
     inline Tscal lambda_artes(
@@ -310,14 +317,15 @@ namespace shamrock::sph::mhd {
         Tscal Fab_a,
         Tscal Fab_b,
         Tscal sub_fact_a,
-        Tscal sub_fact_b) {
+        Tscal sub_fact_b,
+        Tscal mu_0) {
 
         Tscal B_ab_sq = sycl::dot(B_a - B_b, B_a - B_b);
 
         Tscal acc_a = Fab_a * sham::inv_sat_zero(sub_fact_a);
         Tscal acc_b = Fab_b * sham::inv_sat_zero(sub_fact_b);
 
-        Tscal artres = -0.25 * m_b * vsigb * (acc_a + acc_b) * B_ab_sq;
+        Tscal artres = -0.25 * m_b * vsigb * (acc_a + acc_b) * B_ab_sq / mu_0;
         return artres;
     }
 
@@ -524,8 +532,9 @@ namespace shamrock::sph::mhd {
         // end get terms for debugging
 
         // du/dt terms
-        du_dt += alpha_B
-                 * lambda_artes(pmass, vsig_B, B_a, B_b, Fab_a, Fab_b, sub_fact_a, sub_fact_b);
+        du_dt
+            += alpha_B
+               * lambda_artes(pmass, vsig_B, B_a, B_b, Fab_a, Fab_b, sub_fact_a, sub_fact_b, mu_0);
 
         // end du/dt terms
 
@@ -538,7 +547,7 @@ namespace shamrock::sph::mhd {
 
         dB_on_rho_dt += v_ab
                         * d_b_on_rho_induction_term(
-                            pmass, B_a, r_ab_unit * dWab_a, sub_fact_a); // @@@ dWab_b ?
+                            pmass, B_a, r_ab_unit * dWab_a, sub_fact_a); // @@@ h_a only
 
         dB_on_rho_dt += d_b_on_rho_psi_term(
             pmass, psi_a, psi_b, r_ab_unit * dWab_a, r_ab_unit * dWab_b, sub_fact_a, sub_fact_b);
@@ -598,7 +607,8 @@ namespace shamrock::sph::mhd {
             //     omega_a,
             //     omega_b,
             //     r_ab_unit * dWab_a,
-            //     r_ab_unit * dWab_b);
+            //     r_ab_unit * dWab_b,
+            //     mu_0);
 
             // dB_on_rho_dt += B_NI_ADterm;
 

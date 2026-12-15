@@ -45,6 +45,7 @@
 #include "shammodels/common/modules/ComputeGravWave.hpp"
 #include "shammodels/common/modules/ForwardEuler.hpp"
 #include "shammodels/common/modules/ForwardEulerPositive.hpp"
+#include "shammodels/common/solver_citations.hpp"
 #include "shammodels/common/timestep_report.hpp"
 #include "shammodels/sph/BasicSPHGhosts.hpp"
 #include "shammodels/sph/Solver.hpp"
@@ -131,6 +132,7 @@
 #include "shamrock/solvergraph/ScalarsEdge.hpp"
 #include "shamrock/solvergraph/SerialPatchTreeEdge.hpp"
 #include "shamrock/solvergraph/SetFieldValue.hpp"
+#include "shamsolvergraph/CitationCollector.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
 #include "shamsolvergraph/edge/IDataEdgeSerializable.hpp"
@@ -1492,6 +1494,12 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     sg_inode,
                 }));
     }
+
+    ////////////////////////////////////////////////////////////////////////////////////////
+    // show current bibliography used in the current graph
+    ////////////////////////////////////////////////////////////////////////////////////////
+
+    common::log_solver_citations(storage.solver_graph);
 }
 
 template<class Tvec, template<class> class Kern>
@@ -1872,7 +1880,8 @@ void shammodels::sph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
     std::visit(
         shambase::overloaded{
             [&](const BCFree &) {
-                auto node = std::make_shared<modules::FindGhostInterfacesFree<Tvec>>();
+                auto node = std::make_shared<modules::FindGhostInterfacesFree<Tvec>>(
+                    solver_config.has_ghost_symmetric_interaction_crit());
                 node->set_edges(
                     sim_box_edge,
                     patch_tree_edge,
@@ -1883,7 +1892,8 @@ void shammodels::sph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
                 build_ghost_cache_sequence.push_back(node);
             },
             [&](const BCPeriodic &) {
-                auto node = std::make_shared<modules::FindGhostInterfacesPeriodic<Tvec>>();
+                auto node = std::make_shared<modules::FindGhostInterfacesPeriodic<Tvec>>(
+                    solver_config.has_ghost_symmetric_interaction_crit());
                 node->set_edges(
                     sim_box_edge,
                     patch_tree_edge,
@@ -1895,7 +1905,10 @@ void shammodels::sph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
             },
             [&](const BCShearingPeriodic &cfg) {
                 auto node = std::make_shared<modules::FindGhostInterfacesShearingPeriodic<Tvec>>(
-                    cfg.shear_base, cfg.shear_dir, cfg.shear_speed);
+                    cfg.shear_base,
+                    cfg.shear_dir,
+                    cfg.shear_speed,
+                    solver_config.has_ghost_symmetric_interaction_crit());
                 node->set_edges(
                     sim_box_edge,
                     patch_tree_edge,
@@ -3894,9 +3907,6 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
     u32 iB_on_rho_interf   = (has_b_field) ? ghost_layout.get_field_idx<Tvec>("B/rho") : 0;
     u32 ipsi_on_rho_interf = (has_psi_field) ? ghost_layout.get_field_idx<Tscal>("psi/ch") : 0;
 
-    using RTreeField = RadixTreeField<Tscal>;
-    shambase::DistributedData<RTreeField> rtree_field_h;
-
     Tscal next_cfl = 0;
 
     u32 corrector_iter_cnt    = 0;
@@ -4835,6 +4845,8 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
                 compute_cfl_NIMHD = node;
             }
 
+            // C_cour h / sqrt(cs^2 + vA^2): the cleaning limit, but also the only timestep limit on
+            // the fast magnetosonic speed @@@
             std::shared_ptr<ComputeCFLDivBCleaning<Tscal>> compute_cfl_divB_cleaning;
             if (has_psi_field) {
                 compute_cfl_divB_cleaning = std::make_shared<ComputeCFLDivBCleaning<Tscal>>();

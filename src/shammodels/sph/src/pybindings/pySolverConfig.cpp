@@ -84,6 +84,15 @@ namespace shammodels::sph::pybindings {
             });
         config_cls.def("set_filter_empty_patch_gz", &TConfig::set_filter_empty_patch_gz);
         config_cls.def(
+            "set_ghost_symmetric_interaction_crit",
+            &TConfig::set_ghost_symmetric_interaction_crit,
+            py::arg("state"),
+            R"==(
+Use the symmetric ghost interaction criterion: when finding the ghost interfaces, the receiver
+patch box is expanded by the max of the sender and receiver interaction radii instead of the
+receiver radius only (default: False).
+)==");
+        config_cls.def(
             "set_smoothing_length_density_based", &TConfig::set_smoothing_length_density_based);
         config_cls.def(
             "set_smoothing_length_density_based_neigh_lim",
@@ -220,6 +229,8 @@ namespace shammodels::sph::pybindings {
     Parameters
     ----------
     sigma_mhd : float
+        Ratio of parabolic to hyperbolic divergence cleaning, in
+        [0, 2]. 0 disables the divergence cleaning entirely. With MHD, cfl_cour must be <= 1.
     alpha_B : float, default 1.0
     tensile_corr : TensileCorrection, default TensileCorrection.Borve
         Tensile instability correction.
@@ -266,6 +277,8 @@ namespace shammodels::sph::pybindings {
     Parameters
     ----------
     sigma_mhd : float
+        Ratio of parabolic to hyperbolic divergence cleaning, in
+        [0, 2]. 0 disables the divergence cleaning entirely. With MHD, cfl_cour must be <= 1.
     etaO, etaH, etaAD : float
         Ohmic, Hall and ambipolar diffusion coefficients (or the C_O, C_H, C_AD
         coefficients when eta_semi_constant is set).

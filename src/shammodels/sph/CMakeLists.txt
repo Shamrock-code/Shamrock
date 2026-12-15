@@ -53,6 +53,10 @@ set(Sources
     src/modules/IterateSmoothingLengthDensityBisectingNR.cpp
     src/modules/LoopSmoothingLengthIter.cpp
     src/modules/ComputeNeighStats.cpp
+    src/modules/NodeUpdateDerivsConstantAV.cpp
+    src/modules/NodeUpdateDerivsConstantAVMHD.cpp
+    src/modules/NodeUpdateDerivsConstantDiscAV.cpp
+    src/modules/NodeUpdateDerivsConstantDiscAVMHD.cpp
     src/modules/NodeUpdateDerivsVaryingAlphaAV.cpp
     src/modules/NodeUpdateDerivsVaryingAlphaAVMHD.cpp
     src/modules/NodeUpdateDerivsVaryingAlphaAVDustTVA.cpp

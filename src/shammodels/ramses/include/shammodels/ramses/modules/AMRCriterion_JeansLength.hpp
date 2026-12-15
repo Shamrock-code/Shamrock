@@ -18,6 +18,7 @@
 
 #include "shambackends/vec.hpp"
 #include "shammath/riemann_common.hpp"
+#include "shammodels/common/amr/GridCoordTransform.hpp"
 #include "shammodels/ramses/SolverConfig.hpp"
 #include "shamrock/solvergraph/DistributedBuffers.hpp"
 #include "shamrock/solvergraph/IFieldSpan.hpp"
@@ -53,7 +54,7 @@ namespace shammodels::basegodunov::modules {
         using Tscal    = shambase::VecComponent<Tvec>;
         using AMRBlock = typename SolverConfig<Tvec, TgridVec>::AMRBlock;
 
-        Tscal dxfact;
+        GridCoordTransform<Tvec, TgridVec> transform;
         Tscal N_J;
         Tscal G;
 
@@ -64,14 +65,14 @@ namespace shammodels::basegodunov::modules {
 
         public:
         AMRCriterion_JeansLength(
-            Tscal dxfact,
+            GridCoordTransform<Tvec, TgridVec> transform,
             Tscal N_J,
             Tscal G,
             bool use_barotrope,
             shammath::FluidStateBarotropic<Tvec> barotrope,
             shammath::FluidStateAdiabatic<Tvec> adiabatic)
-            : dxfact(dxfact), N_J(N_J), G(G), use_barotrope(use_barotrope), barotrope(barotrope),
-              adiabatic(adiabatic) {}
+            : transform(transform), N_J(N_J), G(G), use_barotrope(use_barotrope),
+              barotrope(barotrope), adiabatic(adiabatic) {}
 
         EXPAND_NODE_EDGES(NODE_EDGES)
 

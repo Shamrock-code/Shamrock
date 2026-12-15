@@ -223,9 +223,7 @@ class PatchDataLayerToVtk : public shamrock::solvergraph::INode {
                 });
         }
 
-        auto pos_min_cell_buf = pos_min_cell.copy_to_sycl_buffer();
-        auto pos_max_cell_buf = pos_max_cell.copy_to_sycl_buffer();
-        writer.write_voxel_cells(pos_min_cell_buf, pos_max_cell_buf, num_obj * block_size);
+        writer.write_voxel_cells(pos_min_cell, pos_max_cell, num_obj * block_size);
 
         writer.add_cell_data_section();
         writer.add_field_data_section(field_count);
@@ -254,8 +252,7 @@ class PatchDataLayerToVtk : public shamrock::solvergraph::INode {
                         data.append(buf_field);
                     });
 
-                auto tmp_buf = data.copy_to_sycl_buffer();
-                writer.write_field(field_name, tmp_buf, num_obj * block_size);
+                writer.write_field(field_name, data, num_obj * block_size);
             }
         });
 
@@ -272,8 +269,7 @@ class PatchDataLayerToVtk : public shamrock::solvergraph::INode {
                     data.append(buf_field);
                 });
 
-            auto tmp_buf = data.copy_to_sycl_buffer();
-            writer.write_field("id_patch", tmp_buf, num_obj * block_size);
+            writer.write_field("id_patch", data, num_obj * block_size);
         }
         if (write_world_rank) {
             using f_t = u32;
@@ -287,8 +283,7 @@ class PatchDataLayerToVtk : public shamrock::solvergraph::INode {
                     buf_field.fill(shamcomm::world_rank());
                     data.append(buf_field);
                 });
-            auto tmp_buf = data.copy_to_sycl_buffer();
-            writer.write_field("world_rank", tmp_buf, num_obj * block_size);
+            writer.write_field("world_rank", data, num_obj * block_size);
         }
     }
 
@@ -1028,7 +1023,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
     { // Compute cell infos
 
         modules::NodeComputeCellAABB<Tvec, TgridVec> node{
-            AMRBlock::Nside, solver_config.grid_coord_to_pos_fact};
+            AMRBlock::Nside, solver_config.get_transform()};
 
         node.set_edges(
             storage.block_counts_with_ghost,
@@ -1044,7 +1039,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
         modules::NodeComputeCoordinates<Tvec, TgridVec> node_coordinates{
             AMRBlock::block_size,
             AMRBlock::Nside,
-            solver_config.grid_coord_to_pos_fact,
+            solver_config.get_transform(),
         };
 
         node_coordinates.set_edges(
@@ -2309,7 +2304,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
                 shambase::overloaded{
                     [&](const AMRCrit_Density &cfg) {
                         modules::AMRCriterion_Mass<Tvec, TgridVec> node_crit_mass(
-                            solver_config.grid_coord_to_pos_fact, cfg.crit_mass);
+                            solver_config.get_transform(), cfg.crit_mass);
                         node_crit_mass.set_edges(
                             storage.block_counts,
                             refs_block_min,
@@ -2339,7 +2334,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
                         modules::AMRCriterion_Shear<Tvec, TgridVec> node_crit_shear(
                             cfg.threshold,
                             solver_config.get_eos_gamma(),
-                            solver_config.grid_coord_to_pos_fact);
+                            solver_config.get_transform());
                         node_crit_shear.set_edges(
                             storage.block_counts,
                             storage.cell_graph_edge,
@@ -2388,7 +2383,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
                             std::make_shared<decltype(attach_rhoetot)>(std::move(attach_rhoetot)));
 
                         modules::AMRCriterion_JeansLength<Tvec, TgridVec> node_crit_jeans(
-                            solver_config.grid_coord_to_pos_fact,
+                            solver_config.get_transform(),
                             Tscal(cfg.N_J),
                             solver_config.get_constant_G(),
                             use_barotrope,
@@ -2470,8 +2465,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
 
     if (solver_config.should_compute_rho_mean()) {
         auto [bmin, bmax] = scheduler().template get_box_volume<TgridVec>();
-        Tscal dxfact      = solver_config.grid_coord_to_pos_fact;
-        Tvec dV           = (bmax - bmin).template convert<Tscal>() * dxfact;
+        Tvec dV           = solver_config.get_transform().delta(bmin, bmax);
         Tscal Vsim        = dV.x() * dV.y() * dV.z();
         shambase::get_check_ref(storage.simulation_volume).value = Vsim;
     }
@@ -2688,103 +2682,6 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
          system_metrics_delta});
 
     storage.timings_details.reset();
-}
-
-template<class Tvec, class TgridVec>
-void shammodels::basegodunov::Solver<Tvec, TgridVec>::do_debug_vtk_dump(std::string filename) {
-
-    StackEntry stack_loc{};
-    shamrock::LegacyVtkWriter writer(filename, true, shamrock::UnstructuredGrid);
-
-    PatchScheduler &sched = shambase::get_check_ref(context.sched);
-
-    u32 block_size = Solver::AMRBlock::block_size;
-
-    u64 num_obj = sched.get_rank_count();
-
-    std::unique_ptr<sycl::buffer<TgridVec>> pos1 = sched.rankgather_field<TgridVec>(0);
-    std::unique_ptr<sycl::buffer<TgridVec>> pos2 = sched.rankgather_field<TgridVec>(1);
-
-    sycl::buffer<Tvec> pos_min_cell(num_obj * block_size);
-    sycl::buffer<Tvec> pos_max_cell(num_obj * block_size);
-
-    shamsys::instance::get_compute_queue().submit([&, block_size](sycl::handler &cgh) {
-        sycl::accessor acc_p1{shambase::get_check_ref(pos1), cgh, sycl::read_only};
-        sycl::accessor acc_p2{shambase::get_check_ref(pos2), cgh, sycl::read_only};
-        sycl::accessor cell_min{pos_min_cell, cgh, sycl::write_only, sycl::no_init};
-        sycl::accessor cell_max{pos_max_cell, cgh, sycl::write_only, sycl::no_init};
-
-        using Block = typename Solver::AMRBlock;
-
-        shambase::parallel_for(cgh, num_obj, "rescale cells", [=](u64 id_a) {
-            Tvec block_min = acc_p1[id_a].template convert<Tscal>();
-            Tvec block_max = acc_p2[id_a].template convert<Tscal>();
-
-            Tvec delta_cell = (block_max - block_min) / Block::side_size;
-#pragma unroll
-            for (u32 ix = 0; ix < Block::side_size; ix++) {
-#pragma unroll
-                for (u32 iy = 0; iy < Block::side_size; iy++) {
-#pragma unroll
-                    for (u32 iz = 0; iz < Block::side_size; iz++) {
-                        u32 i                           = Block::get_index({ix, iy, iz});
-                        Tvec delta_val                  = delta_cell * Tvec{ix, iy, iz};
-                        cell_min[id_a * block_size + i] = block_min + delta_val;
-                        cell_max[id_a * block_size + i] = block_min + (delta_cell) + delta_val;
-                    }
-                }
-            }
-        });
-    });
-
-    writer.write_voxel_cells(pos_min_cell, pos_max_cell, num_obj * block_size);
-
-    writer.add_cell_data_section();
-    writer.add_field_data_section(3);
-
-    std::unique_ptr<sycl::buffer<Tscal>> fields_rho = sched.rankgather_field<Tscal>(2);
-    writer.write_field("rho", fields_rho, num_obj * block_size);
-
-    std::unique_ptr<sycl::buffer<Tvec>> fields_vel = sched.rankgather_field<Tvec>(3);
-    writer.write_field("rhovel", fields_vel, num_obj * block_size);
-
-    std::unique_ptr<sycl::buffer<Tscal>> fields_eint = sched.rankgather_field<Tscal>(4);
-    writer.write_field("rhoetot", fields_eint, num_obj * block_size);
-    /*
-        std::unique_ptr<sycl::buffer<Tvec>> grad_rho
-            = storage.grad_rho.get().rankgather_computefield(sched);
-        writer.write_field("grad_rho", grad_rho, num_obj * block_size);
-
-        std::unique_ptr<sycl::buffer<Tvec>> dx_v =
-       storage.dx_v.get().rankgather_computefield(sched); writer.write_field("dx_v", dx_v,
-       num_obj * block_size);
-
-        std::unique_ptr<sycl::buffer<Tvec>> dy_v =
-       storage.dy_v.get().rankgather_computefield(sched); writer.write_field("dy_v", dy_v,
-       num_obj * block_size);
-
-        std::unique_ptr<sycl::buffer<Tvec>> dz_v =
-       storage.dz_v.get().rankgather_computefield(sched); writer.write_field("dz_v", dz_v,
-       num_obj * block_size);
-
-        std::unique_ptr<sycl::buffer<Tvec>> grad_P
-            = storage.grad_P.get().rankgather_computefield(sched);
-        writer.write_field("grad_P", grad_P, num_obj * block_size);
-    */
-
-    /*
-    std::unique_ptr<sycl::buffer<Tscal>> dtrho =
-    storage.dtrho.get().rankgather_computefield(sched); writer.write_field("dtrho", dtrho,
-    num_obj * block_size);
-
-    std::unique_ptr<sycl::buffer<Tvec>> dtrhov
-        = storage.dtrhov.get().rankgather_computefield(sched);
-    writer.write_field("dtrhov", dtrhov, num_obj * block_size);
-
-    std::unique_ptr<sycl::buffer<Tscal>> dtrhoe
-        = storage.dtrhoe.get().rankgather_computefield(sched);
-    writer.write_field("dtrhoe", dtrhoe, num_obj * block_size);
-    */
 }
 
 template class shammodels::basegodunov::Solver<f64_3, i64_3>;

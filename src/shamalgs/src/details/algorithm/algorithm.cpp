@@ -55,6 +55,11 @@ namespace shamalgs::algorithm {
         sham::DeviceBuffer<u32> &index_map,
         u32 len) {
 
+        // if nothing to remap do nothing
+        if (len == 0) {
+            return;
+        }
+
         sham::DeviceQueue &q = shambase::get_check_ref(sched_ptr).get_queue();
 
         sham::EventList el;
@@ -82,6 +87,11 @@ namespace shamalgs::algorithm {
         sham::DeviceBuffer<u32> &index_map,
         u32 len,
         u32 nvar) {
+
+        // if nothing to remap do nothing
+        if (len == 0) {
+            return;
+        }
 
         sham::DeviceQueue &q = shambase::get_check_ref(sched_ptr).get_queue();
 

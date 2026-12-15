@@ -31,8 +31,8 @@ include(AreSubmoduleClones)
 # Shamrock versioning
 ################################
 
-set(SHAMROCK_VERSION_MAJOR 2025)
-set(SHAMROCK_VERSION_MINOR 10)
+set(SHAMROCK_VERSION_MAJOR 2026)
+set(SHAMROCK_VERSION_MINOR 12)
 set(SHAMROCK_VERSION_PATCH 0)
 
 project(Shamrock

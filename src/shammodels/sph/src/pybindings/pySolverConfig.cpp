@@ -42,6 +42,7 @@ namespace shammodels::sph::pybindings {
 
         config_cls.def("print_status", &TConfig::print_status);
         config_cls.def("set_particle_tracking", &TConfig::set_particle_tracking);
+        config_cls.def("set_sink_1pn", &TConfig::set_sink_1pn);
         config_cls.def(
             "set_scheduler_config",
             [](TConfig &self, u64 split_crit, u64 merge_crit) {

@@ -134,8 +134,13 @@ grain_size_si_edges = np.logspace(-9, -2, ndust + 1)
 use_coala = True
 dv_max = 1000000 * codeu.get("m") / codeu.get("s")
 Q = 5  # number of points for the Gauss-Legendre quadrature
-rhodust_eps = 1e-17  # dust density floor
+rhodust_eps_si = 1e-23  # dust density floor [kg/m^3], same as run_dustydisc.py
+rhodust_eps = rhodust_eps_si * codeu.get("kg") * codeu.get("m") ** -3
 tau_frac = 10.0  # the source term step moves at least tau_frac * rhodust_eps
+
+# Dust (monofluid TVA), same as run_dustydisc.py
+cfl_density_threshold = 1e-22 * codeu.get("kg") * codeu.get("m") ** -3  # 1e-22 kg/m^3
+clamp_dust_frac = 0.95
 K0_multiplier = 1
 
 # Resolution (lattice size)
@@ -969,7 +974,11 @@ def setup_model():
     )
 
     cfg.set_dust_mode_monofluid_tva(
-        nvar=ndust, C_1_fluid=0.1, C_drift=1.0, cfl_density_threshold=1e-50
+        nvar=ndust,
+        C_1_fluid=0.1,
+        C_drift=1.0,
+        cfl_density_threshold=cfl_density_threshold,
+        clamp_dust_frac=clamp_dust_frac,
     )
     cfg.set_dust_drag_epstein(gamma, mrn_distribution.grain_size, mrn_distribution.rho_grains)
     if use_coala:

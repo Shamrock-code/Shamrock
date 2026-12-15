@@ -216,3 +216,36 @@ The org website can embed this chart with:
   style="border: none;"
 ></iframe>
 ```
+
+## Lines of code: rate of change
+
+Net lines added per calendar month, from the same `loc.json` series. Samples
+are irregular (about one per month in early history, several per day later), so
+each series is linearly interpolated at month boundaries and the monthly change
+is the difference between consecutive boundaries. The top panel stacks the
+exclusive partitions (`code`, `examples`, `doc`), so the bars add up to the
+`all` line. The bottom panel shows the nested `shammodels/*` subsets of `code`.
+The last bar, drawn lighter, is the current month so far: it runs from the
+start of the month to the latest sample.
+
+```{raw} html
+<iframe
+  src="../_static/loc_rate.html"
+  title="Lines of code net change per month"
+  width="100%"
+  height="900"
+  style="border: none;"
+></iframe>
+```
+
+The org website can embed this chart with:
+
+```html
+<iframe
+  src="https://shamrock-code.github.io/Shamrock/sphinx/_static/loc_rate.html"
+  title="Lines of code net change per month"
+  width="100%"
+  height="900"
+  style="border: none;"
+></iframe>
+```

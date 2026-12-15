@@ -210,6 +210,47 @@ namespace shammodels::sph {
             return shambase::get_check_ref(std::get_if<MonofluidTVA>(&current_mode));
         }
 
+        // s_j machinery shared by the one-fluid modes evolving s_j (see has_s_j_field())
+
+        /// Use the positivity preserving integration of s_j
+        inline bool s_j_ensure_positivity() {
+            if (is_monofluid_tva()) {
+                return get_monofluid_tva().ensure_s_j_positivity;
+            }
+            throw shambase::make_except_with_loc<std::invalid_argument>(
+                "the current dust mode does not evolve s_j");
+        }
+
+        /// Dust density clamp fraction, nullopt if the clamp is off
+        inline std::optional<Tscal> s_j_clamp_dust_frac() {
+            if (is_monofluid_tva()) {
+                auto &cfg = get_monofluid_tva();
+                return cfg.should_clamp_dust_density()
+                           ? std::optional<Tscal>{cfg.get_clamp_dust_frac()}
+                           : std::nullopt;
+            }
+            throw shambase::make_except_with_loc<std::invalid_argument>(
+                "the current dust mode does not evolve s_j");
+        }
+
+        /// Coefficient of the dust drift CFL
+        inline Tscal dust_drift_C() {
+            if (is_monofluid_tva()) {
+                return get_monofluid_tva().C_drift;
+            }
+            throw shambase::make_except_with_loc<std::invalid_argument>(
+                "the current dust mode does not evolve s_j");
+        }
+
+        /// Density threshold below which the dust drift CFL is ignored
+        inline Tscal dust_cfl_density_threshold() {
+            if (is_monofluid_tva()) {
+                return get_monofluid_tva().cfl_density_threshold;
+            }
+            throw shambase::make_except_with_loc<std::invalid_argument>(
+                "the current dust mode does not evolve s_j");
+        }
+
         inline void mode_to_json(nlohmann::json &j) const {
             if (const None *cfg = std::get_if<None>(&current_mode)) {
                 j = {{"type", "none"}};

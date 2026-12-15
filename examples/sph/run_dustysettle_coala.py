@@ -188,7 +188,7 @@ mask_styles = {
     "tva": dict(
         color="0.25",
         hatch="////",
-        label=rf"St$\,>{St_tva_max}$ (TVA invalid)",
+        label=rf"St$\,>{St_tva_max}$ in a bin above $\rho_\epsilon$ (TVA invalid)",
     ),
     "last_bin": dict(
         color="tab:red",
@@ -391,8 +391,8 @@ def compute_delta_v_eff(s_j, delta_v):
 def compute_validity_masks_z(z_edges, z, rho, rho_d_j, cs, delta_v_eff):
     """Where the model is not valid, in each z slice (False in the empty slices)
 
-    * ``tva``: St of the mass weighted mean grain size above ``St_tva_max``,
-      the terminal velocity approximation no longer holds
+    * ``tva``: St above ``St_tva_max`` in any bin whose dust density is above the floor
+      ``rhodust_eps``, the terminal velocity approximation no longer holds there
     * ``last_bin``: more than ``last_bin_frac_max`` of the dust mass in the last bin,
       the size grid is too short and the mass piles up at its edge
     * ``frag``: mass weighted effective collision velocity above ``dv_frag_si``,
@@ -407,27 +407,30 @@ def compute_validity_masks_z(z_edges, z, rho, rho_d_j, cs, delta_v_eff):
     count_z = np.histogram(z, bins=z_edges)[0]
     with np.errstate(invalid="ignore", divide="ignore"):
         rho_d_z = slice_sum(rho_d)
-        s_mean_z = slice_sum(rho_d_j @ mrn_distribution.grain_size_si) / rho_d_z
+        rho_d_j_z = np.stack([slice_sum(rho_d_j[:, i]) for i in range(ndust)], axis=1)
+        rho_d_j_z /= count_z[:, None]
         last_bin_frac_z = slice_sum(rho_d_j[:, -1]) / rho_d_z
         dv_eff_z = slice_sum(rho_d * np.nan_to_num(delta_v_eff)) / rho_d_z * to_speed
         rho_g_z = slice_sum(rho - rho_d) / count_z
         cs_z = slice_sum(cs) / count_z
 
-    St_mean_z = np.full(len(count_z), np.nan)
-    for iz in np.flatnonzero((count_z > 0) & (rho_d_z > 0)):
-        ts = shamrock.phys.epstein_stopping_time(
-            rho_grain=mrn_distribution.rho_grains[0],  # same grain density in all bins
-            s_grain=s_mean_z[iz] * codeu.get("m"),
-            rho=rho_g_z[iz],
-            cs=cs_z[iz],
-            gamma=gamma,
-        )
-        St_mean_z[iz] = ts * omega_k(R0)
+    # St of each bin in each slice, nan where the bin is at the dust density floor
+    St_j_z = np.full((len(count_z), ndust), np.nan)
+    for iz in np.flatnonzero(count_z > 0):
+        for i in np.flatnonzero(rho_d_j_z[iz] > rhodust_eps):
+            ts = shamrock.phys.epstein_stopping_time(
+                rho_grain=mrn_distribution.rho_grains[i],
+                s_grain=mrn_distribution.grain_size[i],
+                rho=rho_g_z[iz],
+                cs=cs_z[iz],
+                gamma=gamma,
+            )
+            St_j_z[iz, i] = ts * omega_k(R0)
 
     # nan (no dust) compares to False, i.e. not masked
     with np.errstate(invalid="ignore"):
         return {
-            "tva": St_mean_z > St_tva_max,
+            "tva": np.any(St_j_z > St_tva_max, axis=1),
             "last_bin": last_bin_frac_z > last_bin_frac_max,
             "frag": dv_eff_z > dv_frag_si,
         }
@@ -641,26 +644,21 @@ def analyse_and_plot(j):
     )
     for label in St_labels:
         label.set_rotation(0)
-    # TVA validity per grain size on the map, the other masks per z slice
-    ax_rho_s.contourf(
-        z_centers,
-        s_St_si,
-        np.nan_to_num(St_z_s, nan=0.0),
-        levels=[St_tva_max, np.inf],
-        colors=[mcolors.to_rgba("white", 0.15)],
-        hatches=[mask_styles["tva"]["hatch"]],
-        zorder=2.5,
-    ).set_edgecolor("white")
+    # St = St_tva_max contour as a guide, the masks per z slice as on the other panels
+    # St is known at the slice centres: repeat the outer slices up to the plot edges,
+    # otherwise the contour stops half a slice short of them
+    z_St_pad = np.concatenate([[z_edges[0]], z_centers, [z_edges[-1]]])
+    St_z_s_pad = np.pad(St_z_s, ((0, 0), (1, 1)), mode="edge")
     ax_rho_s.contour(
-        z_centers,
+        z_St_pad,
         s_St_si,
-        St_z_s,
+        St_z_s_pad,
         levels=[St_tva_max],
         colors="white",
         linewidths=0.6,
         linestyles="--",
     )
-    shade_invalid_z(ax_rho_s, z_edges, {k: masks_z[k] for k in ("last_bin", "frag")})
+    shade_invalid_z(ax_rho_s, z_edges, masks_z)
     ax_rho_s.grid(False, which="both")
     ax_rho_s.set_ylabel(r"grain size $s$ [m]")
     ax_rho_s.set_xlabel(r"$z$")

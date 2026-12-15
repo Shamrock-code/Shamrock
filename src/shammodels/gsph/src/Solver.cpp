@@ -72,8 +72,8 @@
 #include "shamsys/NodeInstance.hpp"
 #include "shamsys/legacy/log.hpp"
 #include "shamtree/KarrasRadixTreeField.hpp"
-#include "shamtree/TreeTraversal.hpp"
-#include "shamtree/TreeTraversalCache.hpp"
+#include "shamtree/ObjectCache.hpp"
+#include "shamtree/RadixTree.hpp"
 #include "shamtree/kernels/geometry_utils.hpp"
 #include <memory>
 #include <stdexcept>

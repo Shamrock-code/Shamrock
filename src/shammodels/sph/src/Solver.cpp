@@ -147,7 +147,7 @@
 #include "shamsys/legacy/log.hpp"
 #include "shamsys/system_metrics.hpp"
 #include "shamtree/KarrasRadixTreeField.hpp"
-#include "shamtree/TreeTraversalCache.hpp"
+#include "shamtree/ObjectCache.hpp"
 #include <memory>
 #include <stdexcept>
 #include <vector>

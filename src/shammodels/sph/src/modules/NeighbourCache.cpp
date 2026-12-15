@@ -24,7 +24,8 @@
 #include "shammath/sphkernels.hpp"
 #include "shammodels/sph/modules/NeighbourCache.hpp"
 #include "shamsys/legacy/log.hpp"
-#include "shamtree/TreeTraversal.hpp"
+#include "shamtree/ObjectCache.hpp"
+#include "shamtree/RadixTree.hpp"
 #include "shamtree/kernels/geometry_utils.hpp"
 
 template<class Tvec, class Tmorton, template<class> class SPHKernel>

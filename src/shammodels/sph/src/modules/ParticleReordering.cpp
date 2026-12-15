@@ -17,6 +17,7 @@
 
 #include "shammodels/sph/modules/ParticleReordering.hpp"
 #include "shammath/sphkernels.hpp"
+#include "shamtree/TreeMortonCodes.hpp"
 
 template<class Tvec, class Tmorton, template<class> class SPHKernel>
 void shammodels::sph::modules::ParticleReordering<Tvec, Tmorton, SPHKernel>::reorder_particles() {

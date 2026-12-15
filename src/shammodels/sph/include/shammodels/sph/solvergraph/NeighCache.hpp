@@ -18,7 +18,7 @@
 
 #include "shambase/DistributedData.hpp"
 #include "shamsolvergraph/edge/IEdgeNamed.hpp"
-#include "shamtree/TreeTraversal.hpp"
+#include "shamtree/ObjectCache.hpp"
 
 namespace shammodels::sph::solvergraph {
 

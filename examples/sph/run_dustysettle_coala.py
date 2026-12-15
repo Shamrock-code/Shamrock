@@ -123,7 +123,7 @@ box_H_count = 8  # box size in number of H
 random_vel_pert = True  # add a small vecolity pertubation to fasten the setup
 
 # Dust
-ndust = 5  # not below 20 in prod otherwise the rate is too low
+ndust = int(os.environ.get("NDUST", "5"))  # not below 20 in prod otherwise the rate is too low
 mrn_pow = 3.5
 mrn_cutoff_si = 250e-9  # like standard MRN
 epsilon_base = 0.01

@@ -135,10 +135,6 @@ namespace shammodels::sph {
             solver.vtk_do_dump(filename, add_patch_world_id);
         }
 
-        void set_debug_dump(bool _do_debug_dump, std::string _debug_dump_filename) {
-            solver.set_debug_dump(_do_debug_dump, _debug_dump_filename);
-        }
-
         u64 get_total_part_count();
 
         f64 total_mass_to_part_mass(f64 totmass);

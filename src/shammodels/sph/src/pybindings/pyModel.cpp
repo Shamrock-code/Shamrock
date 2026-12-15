@@ -888,7 +888,6 @@ namespace shammodels::sph::pybindings {
             return self.make_phantom_dump();
         });
         cls.def("do_vtk_dump", &T::do_vtk_dump);
-        cls.def("set_debug_dump", &T::set_debug_dump);
         cls.def("solver_logs_last_rate", &T::solver_logs_last_rate);
         cls.def("solver_logs_last_obj_count", &T::solver_logs_last_obj_count);
         cls.def("solver_logs_last_system_metrics", [&](T &self) {

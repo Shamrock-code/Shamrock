@@ -378,10 +378,6 @@ namespace shammodels::sph {
         /// @brief Writes VTK dump file for visualization
         void vtk_do_dump(std::string filename, bool add_patch_world_id);
 
-        void set_debug_dump(bool _do_debug_dump, std::string _debug_dump_filename) {
-            solver_config.set_debug_dump(_do_debug_dump, _debug_dump_filename);
-        }
-
         inline void print_timestep_logs() {
             if (shamcomm::world_rank() == 0) {
                 logger::info_ln("SPH", "iteration since start :", solve_logs.get_iteration_count());

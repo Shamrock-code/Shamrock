@@ -1169,25 +1169,6 @@ struct shammodels::sph::SolverConfig {
     // Ext force Config (END)
     //////////////////////////////////////////////////////////////////////////////////////////////
 
-    //////////////////////////////////////////////////////////////////////////////////////////////
-    // Debug dump config
-    //////////////////////////////////////////////////////////////////////////////////////////////
-
-    /// @brief Whether to dump debug information to file
-    bool do_debug_dump = false;
-
-    /// @brief The filename to dump debug information in
-    std::string debug_dump_filename = "";
-
-    /// @brief Set whether to dump debug information to file
-    ///
-    /// @param[in] _do_debug_dump Whether to dump debug information to file
-    /// @param[in] _debug_dump_filename The filename to dump debug information to
-    inline void set_debug_dump(bool _do_debug_dump, std::string _debug_dump_filename) {
-        this->do_debug_dump       = _do_debug_dump;
-        this->debug_dump_filename = _debug_dump_filename;
-    }
-
     /// @brief Whether to add debug fields to the pdl.
     inline constexpr bool do_MHD_debug() { return false; }
 
@@ -1602,8 +1583,6 @@ namespace shammodels::sph {
             {"boundary_config", p.boundary_config},
             {"ext_force_config", p.ext_force_config},
 
-            {"do_debug_dump", p.do_debug_dump},
-            {"debug_dump_filename", p.debug_dump_filename},
             // particle killing config
             {"particle_killing", p.particle_killing},
             // boundary particles config
@@ -1695,8 +1674,6 @@ namespace shammodels::sph {
         _get_to_if_contains("artif_viscosity", p.artif_viscosity);
         _get_to_if_contains("boundary_config", p.boundary_config);
         _get_to_if_contains("ext_force_config", p.ext_force_config);
-        _get_to_if_contains("do_debug_dump", p.do_debug_dump);
-        _get_to_if_contains("debug_dump_filename", p.debug_dump_filename);
         _get_to_if_contains("particle_killing", p.particle_killing);
         _get_to_if_contains("use_boundary_particles", p.use_boundary_particles);
 

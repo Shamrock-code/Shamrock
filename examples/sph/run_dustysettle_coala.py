@@ -937,8 +937,7 @@ def analyse_save_and_plot(j):
     dic = analyse_sim(j)
     save_analysis_dic(dic, filename)
     if shamrock.sys.world_rank() == 0:
-        # plot from what was saved, so that the .npz alone reproduces the plots
-        analyse_and_plot(load_analysis_dic(filename), f"{dump_folder}/plots")
+        analyse_and_plot(dic, f"{dump_folder}/plots")
 
 
 # %%

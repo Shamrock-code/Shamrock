@@ -87,7 +87,7 @@
 #include "shammodels/sph/modules/SinkParticlesAddSPHForces.hpp"
 #include "shammodels/sph/modules/SinkParticlesEvictAccretedParticles.hpp"
 #include "shammodels/sph/modules/SinkParticlesFlagAccreteHard.hpp"
-#include "shammodels/sph/modules/Sink1PostNewtoniangravityHost.hpp"
+#include "shammodels/sph/modules/Sink1PostNewtonianGravityHost.hpp"
 #include "shammodels/sph/modules/SinkSelfGravityHost.hpp"
 #include "shammodels/sph/modules/UpdateDerivs.hpp"
 #include "shammodels/sph/modules/UpdateViscosity.hpp"
@@ -654,7 +654,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             add_freeze_node("ds_j_dt", Tscal{0}, ndust);
         }
 
-        solver_graph.register_node(        #include "shammodels/sph/modules/Sink1PostNewtonianGravityHost.hpp"        #include "shammodels/sph/modules/Sink1PostNewtonianGravityHost.hpp"
+        solver_graph.register_node(
             "freeze boundary particles",
             OperationSequence("freeze boundary particles", std::move(freeze_sequence)));
     }
@@ -1137,23 +1137,38 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         shambase::get_check_ref(self_gravity)
             .set_edges(
                 solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_G"),
-                solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_c"),
                 solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_epsilon"),
                 sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_pos"),
                 sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>("sink_mass"),
                 sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_acc_ext"));
 
+        std::vector<std::shared_ptr<shamrock::solvergraph::INode>> ext_force_sequence{
+            set_G,
+            set_c,
+            set_epsilon,
+            reset_acc_ext,
+            self_gravity,
+        };
+
+        if (solver_config.enable_sink_1pn) {
+            auto sink_1pn = solver_graph.register_node(
+                "sink_1pn_gravity", modules::Sink1PostNewtonianGravityHost<Tvec>{});
+            shambase::get_check_ref(sink_1pn)
+                .set_edges(
+                    solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_G"),
+                    solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_c"),
+                    solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_epsilon"),
+                    sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_pos"),
+                    sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_vel"),
+                    sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>("sink_mass"),
+                    sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>(
+                        "sink_acc_ext"));
+            ext_force_sequence.push_back(sink_1pn);
+        }
+
         auto ext_force_body = solver_graph.register_node(
             "sink_ext_force_body",
-            OperationSequence(
-                "sink ext force body",
-                {
-                    set_G,
-                    set_c,
-                    set_epsilon,
-                    reset_acc_ext,
-                    self_gravity,
-                }));
+            OperationSequence("sink ext force body", std::move(ext_force_sequence)));
 
         // register the actual node that will be used, gated on the same "has_sinks" edge
         // maintained by the "sink accretion" section above

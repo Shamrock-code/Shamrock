@@ -24,7 +24,9 @@ import os
 
 import matplotlib as mpl
 import matplotlib.colors as mcolors
+import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
+import matplotlib.transforms as mtransforms
 import numpy as np
 from matplotlib import cm
 from matplotlib.animation import PillowWriter
@@ -83,9 +85,12 @@ mpl.rcParams.update(
         "ytick.minor.width": 0.5,
         "axes.grid": True,
         "axes.grid.which": "both",
-        "grid.linestyle": ":",
+        "grid.linestyle": "--",
+        "grid.color": "0.6",
         "grid.alpha": 0.5,
         "grid.linewidth": 0.5,
+        "legend.frameon": True,
+        "hatch.linewidth": 0.5,
     }
 )
 if "legend.linewidth" in mpl.rcParams:  # only in matplotlib >= 3.11
@@ -174,6 +179,29 @@ St_levels = [1e-3, 1e-2, 1e-1, 1.0]  # Stokes number contours on the rho_d(z, s)
 # the density plot ranges were set for rho_i = 1e-6 (code units), scale them with rho_i
 rho_plot_scale = rho_i / 1e-6
 dpi = 250
+
+# Validity masks: hatch the regions where the model is not valid
+St_tva_max = 0.3  # terminal velocity approximation (TVA) requires St < St_tva_max
+last_bin_frac_max = 0.01  # mass fraction of the last dust bin (pile-up at the grid edge)
+dv_frag_si = 1.0  # [m/s] collision velocity above which fragmentation (not modelled) matters
+mask_styles = {
+    "tva": dict(
+        color="0.25",
+        hatch="////",
+        label=rf"St$\,>{St_tva_max}$ (TVA invalid)",
+    ),
+    "last_bin": dict(
+        color="tab:red",
+        hatch=r"\\\\",
+        label=rf"last bin $> {100 * last_bin_frac_max:g}\%$ of dust mass",
+    ),
+    "frag": dict(
+        color="tab:blue",
+        hatch="....",
+        label=rf"$\Delta v_{{\rm eff}} > {dv_frag_si:g}$ m/s (no fragmentation)",
+    ),
+}
+
 SINGLE_COLUMN_WIDTH = 88 / 25.4  # in, A&A single column
 
 # %%
@@ -360,6 +388,98 @@ def compute_delta_v_eff(s_j, delta_v):
         return numer / denom
 
 
+def compute_validity_masks_z(z_edges, z, rho, rho_d_j, cs, delta_v_eff):
+    """Where the model is not valid, in each z slice (False in the empty slices)
+
+    * ``tva``: St of the mass weighted mean grain size above ``St_tva_max``,
+      the terminal velocity approximation no longer holds
+    * ``last_bin``: more than ``last_bin_frac_max`` of the dust mass in the last bin,
+      the size grid is too short and the mass piles up at its edge
+    * ``frag``: mass weighted effective collision velocity above ``dv_frag_si``,
+      fragmentation (not modelled) can no longer be neglected
+    """
+    rho_d = np.sum(rho_d_j, axis=1)
+    to_speed = codeu.to("m") / codeu.to("s")
+
+    def slice_sum(w):
+        return np.histogram(z, bins=z_edges, weights=w)[0]
+
+    count_z = np.histogram(z, bins=z_edges)[0]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        rho_d_z = slice_sum(rho_d)
+        s_mean_z = slice_sum(rho_d_j @ mrn_distribution.grain_size_si) / rho_d_z
+        last_bin_frac_z = slice_sum(rho_d_j[:, -1]) / rho_d_z
+        dv_eff_z = slice_sum(rho_d * np.nan_to_num(delta_v_eff)) / rho_d_z * to_speed
+        rho_g_z = slice_sum(rho - rho_d) / count_z
+        cs_z = slice_sum(cs) / count_z
+
+    St_mean_z = np.full(len(count_z), np.nan)
+    for iz in np.flatnonzero((count_z > 0) & (rho_d_z > 0)):
+        ts = shamrock.phys.epstein_stopping_time(
+            rho_grain=mrn_distribution.rho_grains[0],  # same grain density in all bins
+            s_grain=s_mean_z[iz] * codeu.get("m"),
+            rho=rho_g_z[iz],
+            cs=cs_z[iz],
+            gamma=gamma,
+        )
+        St_mean_z[iz] = ts * omega_k(R0)
+
+    # nan (no dust) compares to False, i.e. not masked
+    with np.errstate(invalid="ignore"):
+        return {
+            "tva": St_mean_z > St_tva_max,
+            "last_bin": last_bin_frac_z > last_bin_frac_max,
+            "frag": dv_eff_z > dv_frag_si,
+        }
+
+
+def shade_invalid_z(ax, z_edges, masks):
+    """Hatch the z ranges where the model is not valid"""
+    for key, mask in masks.items():
+        style = mask_styles[key]
+        # contiguous runs of masked slices
+        padded = np.concatenate([[False], mask, [False]]).astype(int)
+        starts = np.flatnonzero(np.diff(padded) == 1)
+        stops = np.flatnonzero(np.diff(padded) == -1)
+        for i0, i1 in zip(starts, stops):
+            ax.axvspan(
+                z_edges[i0],
+                z_edges[i1],
+                facecolor=mcolors.to_rgba(style["color"], 0.12),
+                edgecolor=style["color"],
+                hatch=style["hatch"],
+                linewidth=0,
+                zorder=2.5,
+            )
+
+
+def add_mask_legend(fig, ax, keys=("tva", "last_bin", "frag"), labels=None):
+    """Boxed legend of the validity masks, below the bottom axes ``ax`` and its x label"""
+    labels = labels or {}
+    # offset below the tick labels and x label, in inches, as the layout leaves no padding
+    fig.draw_without_rendering()
+    renderer = fig.canvas.get_renderer()
+    dy = (ax.get_window_extent(renderer).y0 - ax.get_tightbbox(renderer).y0) / fig.dpi + 0.03
+    handles = [
+        mpatches.Patch(
+            facecolor=mcolors.to_rgba(mask_styles[k]["color"], 0.12),
+            edgecolor=mask_styles[k]["color"],
+            hatch=mask_styles[k]["hatch"],
+            linewidth=0.5,
+            label=labels.get(k, mask_styles[k]["label"]),
+        )
+        for k in keys
+    ]
+    ax.legend(
+        handles=handles,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0),
+        bbox_transform=ax.transAxes + mtransforms.ScaledTranslation(0, -dy, fig.dpi_scale_trans),
+        borderaxespad=0,
+        frameon=True,
+    )
+
+
 # %%
 # Plotting
 # ------------------------------------------
@@ -452,6 +572,10 @@ def analyse_and_plot(j):
             )
             St_z_s[i_s, iz] = ts * omega_k(R0)
 
+    # where the model is not valid, in the same z slices
+    delta_v_eff = compute_delta_v_eff(s_j, delta_v)
+    masks_z = compute_validity_masks_z(z_edges, z, rho, rho_d_j, cs, delta_v_eff)
+
     # rho(z) of each particle over <rho_d>(z, s), stacked
     fig = plt.figure(figsize=(SINGLE_COLUMN_WIDTH, 5), layout="constrained", dpi=dpi)
     fig.get_layout_engine().set(w_pad=0.02, h_pad=0, hspace=0)
@@ -462,6 +586,8 @@ def analyse_and_plot(j):
         ax_rho.scatter(z, rho_d_j[:, i] * to_dens, s=sz, color=dust_colors[i], edgecolors="none")
     ax_rho.scatter(z, (rho - rho_d) * to_dens, s=sz, color="0.0", edgecolors="none")
     ax_rho.scatter(z, rho_d * to_dens, s=sz, color="0.5", edgecolors="none")
+
+    shade_invalid_z(ax_rho, z_edges, masks_z)
 
     ax_rho.set_ylabel(r"$\rho$ [kg/m$^3$]")
     ax_rho.set_yscale("log")
@@ -515,6 +641,26 @@ def analyse_and_plot(j):
     )
     for label in St_labels:
         label.set_rotation(0)
+    # TVA validity per grain size on the map, the other masks per z slice
+    ax_rho_s.contourf(
+        z_centers,
+        s_St_si,
+        np.nan_to_num(St_z_s, nan=0.0),
+        levels=[St_tva_max, np.inf],
+        colors=[mcolors.to_rgba("white", 0.15)],
+        hatches=[mask_styles["tva"]["hatch"]],
+        zorder=2.5,
+    ).set_edgecolor("white")
+    ax_rho_s.contour(
+        z_centers,
+        s_St_si,
+        St_z_s,
+        levels=[St_tva_max],
+        colors="white",
+        linewidths=0.6,
+        linestyles="--",
+    )
+    shade_invalid_z(ax_rho_s, z_edges, {k: masks_z[k] for k in ("last_bin", "frag")})
     ax_rho_s.grid(False, which="both")
     ax_rho_s.set_ylabel(r"grain size $s$ [m]")
     ax_rho_s.set_xlabel(r"$z$")
@@ -526,6 +672,7 @@ def analyse_and_plot(j):
     cbar.set_label(r"$\langle \rho_{\rm d}(z, s) \rangle$ [kg/m$^3$]")
 
     fig.align_ylabels()
+    add_mask_legend(fig, ax_rho_s)
 
     plt.savefig(f"{dump_folder}/plots/vert_slice_dens_{j:04d}.png")
     plt.close()
@@ -553,7 +700,6 @@ def analyse_and_plot(j):
         resolved = rho_d_j[:, i] > rhodust_eps
         ax_dv.scatter(z, delta_v[:, i, 2] * resolved * to_speed, s=sz, color=c, edgecolors="none")
 
-    delta_v_eff = compute_delta_v_eff(s_j, delta_v)
     isort = np.argsort(z)
     ax_dv.plot(
         z[isort],
@@ -562,6 +708,7 @@ def analyse_and_plot(j):
         linewidth=1,
         label=r"$\Delta v_{\rm eff}$",
     )
+    ax_dv.axhline(dv_frag_si, color=mask_styles["frag"]["color"], linestyle="--", linewidth=0.6)
     ax_dv.legend(loc="upper right")
 
     ax_dv.set_ylabel(r"$\Delta v_{z,j} \, \mathbb{1}_{\rho_{{\rm d},j} > \rho_\epsilon}$ [m/s]")
@@ -584,7 +731,11 @@ def analyse_and_plot(j):
     ax_s_evol.set_yscale("symlog", linthresh=1e-5)
     ax_s_evol.set_ylim(-1e-2, 1e-2)
 
+    for ax in (ax_dv, ax_s_mean, ax_s_evol):
+        shade_invalid_z(ax, z_edges, masks_z)
+
     fig.align_ylabels()
+    add_mask_legend(fig, ax_s_evol)
 
     plt.savefig(f"{dump_folder}/plots/vert_slice_dv_{j:04d}.png")
     plt.close()
@@ -608,9 +759,13 @@ def analyse_and_plot(j):
     axs[1].set_xlabel(r"$z$")
     axs[1].set_yscale("symlog", linthresh=1e-10 * rho_plot_scale**0.5)
 
+    for ax in axs:
+        shade_invalid_z(ax, z_edges, masks_z)
+
     fig.align_ylabels()
 
     cbar = fig.colorbar(dust_sm, ax=axs)
+    add_mask_legend(fig, axs[1])
     cbar.set_label(r"grain size $s$ [m]")
 
     plt.savefig(f"{dump_folder}/plots/vert_slice_s_{j:04d}.png")

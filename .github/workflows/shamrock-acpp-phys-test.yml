@@ -230,8 +230,8 @@ jobs:
             artifact_name: gallery_ramses_run_disc
           - testfile: "examples/ramses/run_barotropic_collapse.py"
             artifact_name: gallery_ramses_run_barotropic_collapse
-          - testfile: "examples/ramses/run_vertical_disc_hydrostatic.py"
-            artifact_name: gallery_ramses_run_vertical_disc_hydrostatic
+          - testfile: "examples/ramses/run_keplerian_disc_vertical_hydrostatic.py"
+            artifact_name: gallery_ramses_run_keplerian_disc_vertical_hydrostatic
 
           # GSPH examples
           - testfile: "examples/gsph/run_sod.py"

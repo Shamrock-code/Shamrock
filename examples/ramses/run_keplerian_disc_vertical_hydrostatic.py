@@ -1,9 +1,9 @@
 """
-Hydrostatic stratified disc with the RAMSES solver
-==================================================
+Vertical hydrostatic equilibrium of a Keplerian disc with the RAMSES solver
+===========================================================================
 
 Example and check of the vertical disc potential external force of the RAMSES solver
-(``cfg.add_ext_force_vertical_disc_potential``): a local vertically stratified box of a disc,
+(``cfg.add_ext_force_vertical_disc_potential``): a local vertically stratified box of a Keplerian disc,
 initially at rest in hydrostatic equilibrium, must stay at rest.
 
 The vertical acceleration of a central mass :math:`M` at cylindrical radius :math:`R_0` is
@@ -90,7 +90,7 @@ t_orb_count = 1.0  # duration of the run, in orbits at R0 (~6 dynamical times 1 
 tol_rho = 2e-2  # max relative density deviation in |z| < 2 H
 tol_mach = 1e-1  # max |v_z| / cs in |z| < 2 H
 
-sim_folder = "_to_trash/ramses_vertical_disc_hydrostatic/"
+sim_folder = "_to_trash/ramses_keplerian_disc_vertical_hydrostatic/"
 
 # %%
 # Derived quantities
@@ -300,4 +300,4 @@ if shamrock.sys.world_rank() == 0:
     assert err_rho < tol_rho, f"the density profile is not stable ({err_rho:.3e})"
     assert mach < tol_mach, f"the gas does not stay at rest ({mach:.3e})"
 
-    print("run_vertical_disc_hydrostatic: OK")
+    print("run_keplerian_disc_vertical_hydrostatic: OK")

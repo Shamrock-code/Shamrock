@@ -20,6 +20,7 @@ set(Sources
     src/modules/ForwardEulerDust.cpp
     src/modules/AddExtForceConstantGravity.cpp
     src/modules/AddExtForcePointMassGravity.cpp
+    src/modules/AddExtForceVerticalDiscPotential.cpp
     src/modules/AddExtForceField.cpp
     src/modules/ComputeNextRho.cpp
     src/modules/ApplyExtForceGas.cpp

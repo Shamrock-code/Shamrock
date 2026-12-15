@@ -11,6 +11,7 @@
 
 /**
  * @file Sink1PostNewtonianGravityHost.hpp
+ * @author Timothée David--Cléris (tim.shamrock@proton.me)
  * @author Augustin Dartencet (augustin.dartencet@gmail.com)
  * @brief Adds 1PN correction to the gravitational acceleration of sink particles due to other sink particles.
  */
@@ -59,29 +60,35 @@ namespace shammodels::sph::modules {
             Tscal c                        = edges.c.data;
             Tscal epsilon                  = edges.epsilon.data;
             const std::vector<Tvec> &pos   = edges.positions.data;
-            const std::vector<Tscal> &vel  = edges.velocities.data;
+            const std::vector<Tvec> &vel  = edges.velocities.data;
             const std::vector<Tscal> &mass = edges.masses.data;
             std::vector<Tvec> &acc_ext     = edges.acc_ext.data;
 
             for (size_t i = 0; i < pos.size(); i++) {
                 Tvec sum{};
                 for (size_t j = 0; j < pos.size(); j++) {
-                    Tvec rij       = pos[i] - pos[j];
-                    Tvec vij       = vel[i] - vel[j]; // This should be the relative velocity, but we don't have velocities in this context. Placeholder for now.
+                    
+                    if (i == j) {
+                        continue;
+                    }
+
+                    Tvec rij = pos[i] - pos[j];
+                    Tvec vij = vel[i] - vel[j];
                     
                     Tscal rij_scal = sycl::length(rij);
-                    Tscal m2= mass[j];
-                    Tscal m1= mass[i];
+                    Tscal m2 = mass[j];
+                    Tscal m1 = mass[i];
                     Tscal M = m1 + m2;
                     Tscal eta = (m1 * m2) / (M * M);
                     Tscal vij_nij = sycl::dot(vij, rij) / (rij_scal + epsilon);
-                    Tscal nij =rij/(rij_scal + epsilon);
-                    Tscal v2  = sycl::dot(vij, vij);
+                    Tvec nij = rij / (rij_scal + epsilon);
+                    Tscal v2 = sycl::dot(vij, vij);
 
-                    sum -= G *m2/(c*c* (rij_scal * rij_scal + epsilon))
+                    sum -= G * m2 / (c * c * (rij_scal * rij_scal + epsilon))
                         * (((1 + 3 * eta) * v2 * nij)
-                           - 2.0 * (2 + eta) * G * M / ((rij_scal + epsilon)) * nij
-                           - 1.5 * eta * vij_nij * vij_nij * nij - 2.0 * (2 - eta) * vij_nij * vij);;
+                           - 2.0 * (2 + eta) * G * M / (rij_scal + epsilon) * nij
+                           - 1.5 * eta * vij_nij * vij_nij * nij
+                           - 2.0 * (2 - eta) * vij_nij * vij);
                 }
                 acc_ext[i] += sum;
             }

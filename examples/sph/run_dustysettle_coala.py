@@ -429,11 +429,19 @@ def compute_validity_masks_z(z_edges, z, rho, rho_d_j, cs, delta_v_eff):
 
     # nan (no dust) compares to False, i.e. not masked
     with np.errstate(invalid="ignore"):
-        return {
+        masks = {
             "tva": np.any(St_j_z > St_tva_max, axis=1),
             "last_bin": last_bin_frac_z > last_bin_frac_max,
             "frag": dv_eff_z > dv_frag_si,
         }
+
+    # the slices without particles (low density regions) take the mask of the closest
+    # non empty slice, to avoid holes in the masked regions
+    filled = np.flatnonzero(count_z > 0)
+    if len(filled) > 0:
+        nearest = filled[np.argmin(np.abs(np.arange(len(count_z))[:, None] - filled), axis=1)]
+        masks = {k: m[nearest] for k, m in masks.items()}
+    return masks
 
 
 def shade_invalid_z(ax, z_edges, masks):

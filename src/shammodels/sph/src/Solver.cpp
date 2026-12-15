@@ -87,6 +87,7 @@
 #include "shammodels/sph/modules/SinkParticlesAddSPHForces.hpp"
 #include "shammodels/sph/modules/SinkParticlesEvictAccretedParticles.hpp"
 #include "shammodels/sph/modules/SinkParticlesFlagAccreteHard.hpp"
+#include "shammodels/sph/modules/Sink1PostNewtoniangravityHost.hpp"
 #include "shammodels/sph/modules/SinkSelfGravityHost.hpp"
 #include "shammodels/sph/modules/UpdateDerivs.hpp"
 #include "shammodels/sph/modules/UpdateViscosity.hpp"
@@ -1094,8 +1095,8 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
     ////////////////////////////////////////////////////////////////////////////////////////
     {
         solver_graph.register_edge("sink_ext_force_G", IDataEdge<Tscal>("G", "G"));
-        solver_graph.register_edge(
-            "sink_ext_force_epsilon", IDataEdge<Tscal>("epsilon_grav_sink", "\\epsilon"));
+        solver_graph.register_edge("sink_ext_force_c", IDataEdge<Tscal>("c", "c"));
+        solver_graph.register_edge("sink_ext_force_epsilon", IDataEdge<Tscal>("epsilon_grav_sink", "\\epsilon"));
 
         auto set_G = solver_graph.register_node(
             "set_sink_ext_force_G", NodeSetEdge<IDataEdge<Tscal>>([&](IDataEdge<Tscal> &g_edge) {
@@ -1103,6 +1104,13 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             }));
         shambase::get_check_ref(set_G).set_edges(
             solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_G"));
+
+        auto set_c = solver_graph.register_node(
+            "set_sink_ext_force_c", NodeSetEdge<IDataEdge<Tscal>>([&](IDataEdge<Tscal> &c_edge) {
+                c_edge.data = solver_config.get_constant_c();
+            }));
+        shambase::get_check_ref(set_c).set_edges(
+            solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_c"));
 
         auto set_epsilon = solver_graph.register_node(
             "set_sink_ext_force_epsilon",
@@ -1129,6 +1137,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         shambase::get_check_ref(self_gravity)
             .set_edges(
                 solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_G"),
+                solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_c"),
                 solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_epsilon"),
                 sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_pos"),
                 sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>("sink_mass"),
@@ -1140,6 +1149,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                 "sink ext force body",
                 {
                     set_G,
+                    set_c,
                     set_epsilon,
                     reset_acc_ext,
                     self_gravity,

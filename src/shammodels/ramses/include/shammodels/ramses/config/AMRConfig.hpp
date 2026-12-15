@@ -18,6 +18,7 @@
 #include "shambase/aliases_float.hpp"
 #include "shambase/aliases_int.hpp"
 #include "shambase/exception.hpp"
+#include "shambase/string.hpp"
 #include "shamrock/experimental_features.hpp"
 #include <nlohmann/json.hpp>
 #include <stdexcept>
@@ -80,6 +81,13 @@ namespace shammodels::basegodunov {
         inline void check_config() const {
             if (!old_amr) {
                 shamrock::experimental_feature_check("new AMR is experimental");
+            }
+
+            // composition of several criteria is not supported yet
+            if (config.size() > 1) {
+                shambase::throw_with_loc<std::invalid_argument>(sham::format(
+                    "only zero or one AMR refinement criterion is supported for now, got {}",
+                    config.size()));
             }
 
             for (const auto &crit : config) {

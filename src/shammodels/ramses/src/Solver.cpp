@@ -2302,6 +2302,8 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
         }
 
         // without criterion there is no refinement, the flags are never used
+        // TODO: each criterion overwrites refine_list and derefine_list, add the composition of
+        // the criteria before lifting the config.size() < 2 rule
         for (const auto &amr_crit : solver_config.amr_mode.config) {
             std::visit(
                 shambase::overloaded{

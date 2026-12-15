@@ -19,9 +19,11 @@
 #include "shambase/memory.hpp"
 #include "shambase/stacktrace.hpp"
 #include "shambase/string.hpp"
+#include "shamsolvergraph/Citation.hpp"
 #include "shamsolvergraph/LifetimeTracker.hpp"
 #include "shamsolvergraph/edge/IEdge.hpp"
 #include "shamsolvergraph/edge/INullOptEdge.hpp"
+#include <functional>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -41,6 +43,9 @@ namespace shamrock::solvergraph {
         LifetimeTracker<INode> tracker;
 
         public:
+        /// Alias so that derived nodes can write `Citation` unqualified in `_impl_get_citations`
+        using Citation = shamrock::solvergraph::Citation;
+
         INode() = default;
 
         INode(const INode &)            = delete; /// would violate shared_from_this() & unique UUID
@@ -183,6 +188,14 @@ namespace shamrock::solvergraph {
         /// Get the label of the node
         inline std::string get_label() const { return _impl_get_label(); };
 
+        /// Papers cited by this node itself (not by its children), see _impl_get_citations
+        inline std::vector<Citation> get_citations() const { return _impl_get_citations(); }
+
+        /// Call `f` on each node nested in this one (e.g. the nodes of an OperationSequence)
+        inline void for_each_child(const std::function<void(const INode &)> &f) const {
+            _impl_for_each_child(f);
+        }
+
         /// print the node info
         inline virtual std::string print_node_info() const {
             std::string node_info = sham::format("Node info :\n");
@@ -234,6 +247,23 @@ namespace shamrock::solvergraph {
 
         /// get the tex of the node
         virtual std::string _impl_get_tex() const = 0;
+
+        /**
+         * @brief Papers this node implements, by BibTeX key, each with a note
+         *
+         * Override it to cite papers from a node:
+         * @code{.cpp}
+         * std::vector<Citation> _impl_get_citations() const override {
+         *     return {{"Paczynski1980", "pseudo-Newtonian potential"}};
+         * }
+         * @endcode
+         * SolverGraph::get_citations() collects them over a whole graph.
+         */
+        virtual std::vector<Citation> _impl_get_citations() const { return {}; }
+
+        /// Call `f` on each nested node. Must be overridden by nodes holding other nodes
+        /// (sequences, loops, conditionals) so that graph traversals reach their children.
+        virtual void _impl_for_each_child(const std::function<void(const INode &)> & /*f*/) const {}
     };
 
     inline void INode::__internal_set_ro_edges(std::vector<std::shared_ptr<IEdge>> new_ro_edges) {

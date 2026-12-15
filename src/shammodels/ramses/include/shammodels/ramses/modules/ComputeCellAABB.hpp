@@ -17,6 +17,7 @@
  */
 
 #include "shambackends/vec.hpp"
+#include "shammodels/common/amr/GridCoordTransform.hpp"
 #include "shamrock/solvergraph/IFieldSpan.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamsolvergraph/node/INode.hpp"
@@ -27,11 +28,11 @@ namespace shammodels::basegodunov::modules {
     class NodeComputeCellAABB : public shamrock::solvergraph::INode {
         using Tscal = shambase::VecComponent<Tvec>;
         u32 block_nside;
-        Tscal grid_coord_to_pos_fact;
+        GridCoordTransform<Tvec, TgridVec> transform;
 
         public:
-        NodeComputeCellAABB(u32 block_nside, Tscal grid_coord_to_pos_fact)
-            : block_nside(block_nside), grid_coord_to_pos_fact(grid_coord_to_pos_fact) {}
+        NodeComputeCellAABB(u32 block_nside, GridCoordTransform<Tvec, TgridVec> transform)
+            : block_nside(block_nside), transform(transform) {}
 
         struct Edges {
             const shamrock::solvergraph::Indexes<u32> &sizes;

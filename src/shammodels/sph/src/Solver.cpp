@@ -45,6 +45,7 @@
 #include "shammodels/common/modules/ComputeGravWave.hpp"
 #include "shammodels/common/modules/ForwardEuler.hpp"
 #include "shammodels/common/modules/ForwardEulerPositive.hpp"
+#include "shammodels/common/solver_citations.hpp"
 #include "shammodels/common/timestep_report.hpp"
 #include "shammodels/sph/BasicSPHGhosts.hpp"
 #include "shammodels/sph/Solver.hpp"
@@ -131,6 +132,7 @@
 #include "shamrock/solvergraph/ScalarsEdge.hpp"
 #include "shamrock/solvergraph/SerialPatchTreeEdge.hpp"
 #include "shamrock/solvergraph/SetFieldValue.hpp"
+#include "shamsolvergraph/CitationCollector.hpp"
 #include "shamsolvergraph/SolverGraph.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
 #include "shamsolvergraph/edge/IDataEdgeSerializable.hpp"
@@ -1492,6 +1494,12 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     sg_inode,
                 }));
     }
+
+    ////////////////////////////////////////////////////////////////////////////////////////
+    // show current bibliography used in the current graph
+    ////////////////////////////////////////////////////////////////////////////////////////
+
+    common::log_solver_citations(storage.solver_graph);
 }
 
 template<class Tvec, template<class> class Kern>
@@ -3894,9 +3902,6 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
     u32 iB_on_rho_interf   = (has_b_field) ? ghost_layout.get_field_idx<Tvec>("B/rho") : 0;
     u32 ipsi_on_rho_interf = (has_psi_field) ? ghost_layout.get_field_idx<Tscal>("psi/ch") : 0;
 
-    using RTreeField = RadixTreeField<Tscal>;
-    shambase::DistributedData<RTreeField> rtree_field_h;
-
     Tscal next_cfl = 0;
 
     u32 corrector_iter_cnt    = 0;
@@ -4835,6 +4840,8 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
                 compute_cfl_NIMHD = node;
             }
 
+            // C_cour h / sqrt(cs^2 + vA^2): the cleaning limit, but also the only timestep limit on
+            // the fast magnetosonic speed @@@
             std::shared_ptr<ComputeCFLDivBCleaning<Tscal>> compute_cfl_divB_cleaning;
             if (has_psi_field) {
                 compute_cfl_divB_cleaning = std::make_shared<ComputeCFLDivBCleaning<Tscal>>();

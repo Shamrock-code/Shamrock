@@ -18,6 +18,7 @@
 
 #include "shambase/exception.hpp"
 #include "shambase/memory.hpp"
+#include "shamsolvergraph/Citation.hpp"
 #include "shamsolvergraph/edge/IEdge.hpp"
 #include "shamsolvergraph/node/INode.hpp"
 #include <unordered_map>
@@ -475,6 +476,14 @@ namespace shamrock::solvergraph {
             std::sort(ret.begin(), ret.end());
             return ret;
         }
+
+        /**
+         * @brief Citations of every node registered in the graph and of the nodes nested in
+         * them, deduplicated: citation key -> (citing node label, note)
+         *
+         * Defined in CitationCollector.cpp, see CitationCollector.
+         */
+        CitationUses get_citations() const;
     };
 
 } // namespace shamrock::solvergraph

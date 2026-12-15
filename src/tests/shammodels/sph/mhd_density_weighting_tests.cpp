@@ -270,10 +270,11 @@ NEW_TEST(Unittest, "shammodels/sph/mhd/density_weighting_sub_facts", 1) {
 }
 
 NEW_TEST(Unittest, "shammodels/sph/mhd/density_weighting_conservation", 1) {
-    // mu_0 = 1: the artificial resistivity heating (lambda_artes) has no 1/mu_0 factor, the
-    // magnetic energy lost is only fully converted into heat for mu_0 = 1
+    // mu_0 != 1 checks the 1/mu_0 factor of the artificial resistivity heating (lambda_artes)
     check_conservation<MHDDensityWeighting::Standard>(1);
     check_conservation<MHDDensityWeighting::Geometric>(1);
+    check_conservation<MHDDensityWeighting::Standard>(1.3);
+    check_conservation<MHDDensityWeighting::Geometric>(1.3);
 }
 
 NEW_TEST(Unittest, "shammodels/sph/mhd/density_weighting_cleaning_energy", 1) {

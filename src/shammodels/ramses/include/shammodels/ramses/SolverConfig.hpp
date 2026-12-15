@@ -29,6 +29,7 @@
 #include "shammath/riemann_common.hpp"
 #include "shammodels/common/amr/AMRBlock.hpp"
 #include "shammodels/ramses/config/AMRConfig.hpp"
+#include "shammodels/common/amr/GridCoordTransform.hpp"
 #include "shammodels/ramses/config/CoolingConfig.hpp"
 #include "shammodels/ramses/config/ExtForceConfig.hpp"
 #include "shammodels/ramses/config/enum_AMRInterpMode.hpp"
@@ -168,7 +169,18 @@ struct shammodels::basegodunov::SolverConfig {
 
     using Tscal = shambase::VecComponent<Tvec>;
 
+    /// Physical size of one unit of the integer grid coordinates
     Tscal grid_coord_to_pos_fact = 1;
+
+    /// Physical position of the integer grid origin, i.e. a grid coordinate ``c`` maps to the
+    /// position ``c * grid_coord_to_pos_fact + grid_coord_offset``. The integer grid always starts
+    /// at the origin, so this is how a box not starting at 0 (e.g. centered on 0) is set up.
+    Tvec grid_coord_offset = {0, 0, 0};
+
+    /// Transform from the integer grid coordinates to physical positions
+    inline GridCoordTransform<Tvec, TgridVec> get_transform() const {
+        return {grid_coord_to_pos_fact, grid_coord_offset};
+    }
 
     static constexpr u32 NsideBlockPow = 1;
     using AMRBlock                     = amr::AMRBlock<Tvec, TgridVec, NsideBlockPow>;

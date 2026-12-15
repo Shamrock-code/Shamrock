@@ -25,6 +25,7 @@
 #include "shamcomm/logs.hpp"
 #include "shamcomm/worldInfo.hpp"
 #include "shammodels/common/shamrock_json_to_py_json.hpp"
+#include "shammodels/common/solver_citations.hpp"
 #include "shammodels/ramses/Model.hpp"
 #include "shammodels/ramses/Solver.hpp"
 #include "shammodels/ramses/modules/AnalysisSodTube.hpp"
@@ -75,6 +76,19 @@ namespace shammodels::basegodunov {
                 [](TConfig &self, Tscal scale_factor) {
                     self.grid_coord_to_pos_fact = scale_factor;
                 })
+            .def(
+                "set_grid_coord_offset",
+                [](TConfig &self, Tvec offset) {
+                    self.grid_coord_offset = offset;
+                },
+                py::arg("offset"),
+                R"==(
+    Set the physical position of the integer grid origin.
+
+    A grid coordinate ``c`` maps to the position ``c * scale_factor + offset``. The base grid
+    always starts at the integer origin, so use this to place the box anywhere, e.g. an offset of
+    ``(0, 0, -L/2)`` centers a box of height ``L`` on ``z = 0``.
+)==")
             .def(
                 "set_Csafe",
                 [](TConfig &self, Tscal Csafe) {
@@ -670,6 +684,16 @@ namespace shammodels::basegodunov {
                     return shambase::get_check_ref(self.solver.storage.solver_sequence)
                         .get_dot_graph();
                 })
+            .def(
+                "get_bibliography",
+                [](T &self) {
+                    return shammodels::common::get_solver_citations(
+                        self.solver.storage.solver_graph);
+                },
+                R"==(
+    Papers implemented by the nodes of the solver graph, starting with the Shamrock paper,
+    as a ``CitationUses``. ``print`` shows one line per citation key with the citing nodes.
+)==")
             .def(
                 "render_slice",
                 [](T &self, std::string name, std::string field_type, std::vector<Tvec> positions)

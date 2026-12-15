@@ -79,6 +79,58 @@ void shammodels::zeus::modules::AMRTree<Tvec, TgridVec>::build_trees() {
 }
 
 template<class Tvec, class TgridVec>
+void shammodels::zeus::modules::AMRTree<Tvec, TgridVec>::build_trees_clbvh() {
+
+    StackEntry stack_loc{};
+
+    using MergedPDat = shambase::DistributedData<shamrock::MergedPatchData>;
+    using CLBVH      = typename Storage::CLBVH;
+
+    MergedPDat &mpdat = storage.merged_patchdata_ghost.get();
+
+    u32 reduc_level = 0;
+
+    auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
+
+    shambase::DistributedData<CLBVH> trees
+        = mpdat.map<CLBVH>([&](u64 id, shamrock::MergedPatchData &merged) {
+              shamlog_debug_ln("AMR", "compute CLBVH for merged patch", id);
+
+              CLBVH tree = CLBVH::make_empty(dev_sched);
+
+              auto &field_min = merged.pdat.get_field<TgridVec>(0);
+              auto &field_max = merged.pdat.get_field<TgridVec>(1);
+
+              u32 obj_cnt = field_min.get_obj_cnt();
+
+              // CLBVH cannot be built on 0 objects, keep the empty tree in that case
+              if (obj_cnt == 0) {
+                  return tree;
+              }
+
+              TgridVec bmin = field_min.compute_min();
+              TgridVec bmax = field_max.compute_max();
+
+              TgridVec diff = bmax - bmin;
+              diff.x()      = shambase::roundup_pow2(diff.x());
+              diff.y()      = shambase::roundup_pow2(diff.y());
+              diff.z()      = shambase::roundup_pow2(diff.z());
+              bmax          = bmin + diff;
+
+              tree.rebuild_from_position_range(
+                  field_min.get_buf(),
+                  field_max.get_buf(),
+                  obj_cnt,
+                  shammath::AABB<TgridVec>{bmin, bmax},
+                  reduc_level);
+
+              return tree;
+          });
+
+    storage.trees_clbvh.set(std::move(trees));
+}
+
+template<class Tvec, class TgridVec>
 void shammodels::zeus::modules::AMRTree<Tvec, TgridVec>::correct_bounding_box() {
 
     StackEntry stack_loc{};

@@ -582,6 +582,11 @@ def analyse_and_plot(j):
                 gamma=gamma,
             )
             St_z_s[i_s, iz] = ts * omega_k(R0)
+    # the slices without particles (low density regions, beyond the last particles) take St of
+    # the closest non empty slice, so the St contours and the TVA region span the whole z range
+    filled = np.flatnonzero(count_z > 0)
+    if len(filled) > 0:
+        St_z_s = St_z_s[:, filled[np.argmin(np.abs(np.arange(lz)[:, None] - filled), axis=1)]]
 
     # where the model is not valid, in the same z slices
     delta_v_eff = compute_delta_v_eff(s_j, delta_v)
@@ -652,11 +657,20 @@ def analyse_and_plot(j):
     )
     for label in St_labels:
         label.set_rotation(0)
-    # St = St_tva_max contour as a guide, the masks per z slice as on the other panels
-    # St is known at the slice centres: repeat the outer slices up to the plot edges,
-    # otherwise the contour stops half a slice short of them
+    # TVA validity per grain size on the map (St(z, s) > St_tva_max greyed out), the other
+    # masks per z slice. St is known at the slice centres: repeat the outer slices up to the
+    # plot edges, otherwise the region stops half a slice short of them
     z_St_pad = np.concatenate([[z_edges[0]], z_centers, [z_edges[-1]]])
     St_z_s_pad = np.pad(St_z_s, ((0, 0), (1, 1)), mode="edge")
+    ax_rho_s.contourf(
+        z_St_pad,
+        s_St_si,
+        np.nan_to_num(St_z_s_pad, nan=0.0),
+        levels=[St_tva_max, np.inf],
+        colors=[mcolors.to_rgba("white", 0.15)],
+        hatches=[mask_styles["tva"]["hatch"]],
+        zorder=2.6,  # above the z masks
+    ).set_edgecolor("white")
     ax_rho_s.contour(
         z_St_pad,
         s_St_si,
@@ -666,7 +680,7 @@ def analyse_and_plot(j):
         linewidths=0.6,
         linestyles="--",
     )
-    shade_invalid_z(ax_rho_s, z_edges, masks_z)
+    shade_invalid_z(ax_rho_s, z_edges, {k: masks_z[k] for k in ("last_bin", "frag")})
     ax_rho_s.grid(False, which="both")
     ax_rho_s.set_ylabel(r"grain size $s$ [m]")
     ax_rho_s.set_xlabel(r"$z$")

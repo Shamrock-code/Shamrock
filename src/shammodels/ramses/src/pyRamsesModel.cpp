@@ -376,19 +376,21 @@ namespace shammodels::basegodunov {
             .def(
                 "set_amr_mode_none",
                 [](TConfig &self) {
-                    self.amr_mode.set_refine_none();
+                    self.amr_mode.clear_refine_crits();
                 })
             .def(
                 "set_amr_mode_density_based",
                 [](TConfig &self, Tscal crit_mass) {
-                    self.amr_mode.set_refine_density_based(crit_mass);
+                    self.amr_mode.clear_refine_crits();
+                    self.amr_mode.add_refine_crit(AMRCrit_Density{crit_mass});
                 },
                 py::kw_only(),
                 py::arg("crit_mass"))
             .def(
                 "set_amr_mode_pseudo_gradient_based",
                 [](TConfig &self, Tscal error_min, Tscal error_max) {
-                    self.amr_mode.set_refine_pseudo_gradient_based(error_min, error_max);
+                    self.amr_mode.clear_refine_crits();
+                    self.amr_mode.add_refine_crit(AMRCrit_PseudoGradient{error_min, error_max});
                 },
                 py::kw_only(),
                 py::arg("error_min"),
@@ -396,7 +398,8 @@ namespace shammodels::basegodunov {
             .def(
                 "set_amr_mode_jeans_length_based",
                 [](TConfig &self, u32 N_jeans) {
-                    self.amr_mode.set_refine_jeans_length_based(N_jeans);
+                    self.amr_mode.clear_refine_crits();
+                    self.amr_mode.add_refine_crit(AMRCrit_JeansLength{N_jeans});
                 },
                 py::kw_only(),
                 py::arg("N_jeans"),
@@ -414,7 +417,8 @@ namespace shammodels::basegodunov {
             .def(
                 "set_amr_mode_shear_based",
                 [](TConfig &self, Tscal threshold) {
-                    self.amr_mode.set_refine_shear_based(threshold);
+                    self.amr_mode.clear_refine_crits();
+                    self.amr_mode.add_refine_crit(AMRCrit_Shear{threshold});
                 },
                 py::kw_only(),
                 py::arg("Threshold"))

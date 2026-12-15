@@ -29,6 +29,7 @@
 #include "shammath/riemann_common.hpp"
 #include "shammodels/common/amr/AMRBlock.hpp"
 #include "shammodels/common/amr/GridCoordTransform.hpp"
+#include "shammodels/ramses/config/AMRConfig.hpp"
 #include "shammodels/ramses/config/CoolingConfig.hpp"
 #include "shammodels/ramses/config/ExtForceConfig.hpp"
 #include "shammodels/ramses/config/enum_AMRInterpMode.hpp"
@@ -97,61 +98,6 @@ namespace shammodels::basegodunov {
         u32 Niter_max = 100;
         inline Tscal get_tolerance() { return tol; }
         inline bool is_gravity_on() { return gravity_mode != NoGravity; }
-    };
-
-    template<class Tvec, class TgridVec>
-    struct AMRMode {
-
-        using Tscal = shambase::VecComponent<Tvec>;
-
-        struct None {};
-
-        struct DensityBased {
-            Tscal crit_mass;
-        };
-
-        struct PseudoGradientBased {
-            Tscal error_min;
-            Tscal error_max;
-        };
-
-        /**
-         * @brief Refine the blocks where the Jeans length is resolved by less than N_J cells
-         *
-         * A block is refined if one of its cells has \f$ N_J \Delta x > \lambda_J =
-         * \sqrt{\pi c_s^2 / (G \rho)} \f$, with the sound speed of the equation of state (of
-         * the barotrope with the InstantBarotropic cooling). It is derefined if the coarse cells of
-         * size
-         * \f$ 2 \Delta x \f$ would still resolve the Jeans length of all its cells by more than
-         * \f$ \sqrt{2} N_J \f$ cells (hysteresis margin).
-         */
-        struct JeansLengthBased {
-            u32 N_J = 4;
-        };
-
-        struct ShearBased {
-            Tscal threshold;
-        };
-
-        using mode
-            = std::variant<None, DensityBased, PseudoGradientBased, JeansLengthBased, ShearBased>;
-
-        mode config = None{};
-
-        bool old_amr = true;
-
-        void set_refine_none() { config = None{}; }
-        void set_refine_density_based(Tscal crit_mass) { config = DensityBased{crit_mass}; }
-        void set_refine_pseudo_gradient_based(Tscal error_min, Tscal error_max) {
-            config = PseudoGradientBased{error_min, error_max};
-        }
-
-        void set_refine_jeans_length_based(u32 N_J) { config = JeansLengthBased{N_J}; }
-
-        void set_refine_shear_based(Tscal thresh) { config = ShearBased{thresh}; }
-
-        bool need_level_zero_compute() { return !old_amr; }
-        bool need_amr_level_compute() { return !old_amr; }
     };
 
     /**
@@ -347,7 +293,7 @@ struct shammodels::basegodunov::SolverConfig {
     //////////////////////////////////////////////////////////////////////////////////////////////
 
     /// AMR refinement mode
-    AMRMode<Tvec, TgridVec> amr_mode = {};
+    AMRConfig<Tvec, TgridVec> amr_mode = {};
 
     //////////////////////////////////////////////////////////////////////////////////////////////
     // Units Config
@@ -445,27 +391,7 @@ struct shammodels::basegodunov::SolverConfig {
                     npscal_gas_config.npscal_gas));
         }
 
-        if (!amr_mode.old_amr) {
-            shamrock::experimental_feature_check("new AMR is experimental");
-        }
-
-        using AMRNone         = typename AMRMode<Tvec, TgridVec>::None;
-        using AMRDensityBased = typename AMRMode<Tvec, TgridVec>::DensityBased;
-        if (amr_mode.old_amr
-            && !(
-                std::holds_alternative<AMRNone>(amr_mode.config)
-                || std::holds_alternative<AMRDensityBased>(amr_mode.config))) {
-            shambase::throw_with_loc<std::invalid_argument>(
-                "the old AMR only implements the None and DensityBased refinement criteria, the "
-                "selected one is only implemented in the new AMR (cfg.set_amr_mode_old(False))");
-        }
-
-        using AMRJeansLengthBased = typename AMRMode<Tvec, TgridVec>::JeansLengthBased;
-        if (const AMRJeansLengthBased *cfg = std::get_if<AMRJeansLengthBased>(&amr_mode.config)) {
-            if (cfg->N_J == 0) {
-                shambase::throw_with_loc<std::invalid_argument>("N_J must be > 0");
-            }
-        }
+        amr_mode.check_config();
     }
 
     void set_layout(shamrock::patch::PatchDataLayerLayout &pdl);
@@ -524,49 +450,6 @@ namespace shammodels::basegodunov {
         j.at("enable_frictional_heating").get_to(p.enable_frictional_heating);
     }
 
-    template<class Tvec, class TgridVec>
-    inline void amr_config_to_json(nlohmann::json &j, const AMRMode<Tvec, TgridVec> &p) {
-        using AMR = AMRMode<Tvec, TgridVec>;
-
-        if (std::holds_alternative<typename AMR::None>(p.config)) {
-            j = {{"type", "none"}};
-        } else if (const auto *cfg = std::get_if<typename AMR::DensityBased>(&p.config)) {
-            j = {{"type", "density_based"}, {"crit_mass", cfg->crit_mass}};
-        } else if (const auto *cfg = std::get_if<typename AMR::PseudoGradientBased>(&p.config)) {
-            j
-                = {{"type", "pseudo_gradient_based"},
-                   {"error_min", cfg->error_min},
-                   {"error_max", cfg->error_max}};
-        } else if (const auto *cfg = std::get_if<typename AMR::JeansLengthBased>(&p.config)) {
-            j = {{"type", "jeans_length_based"}, {"N_J", cfg->N_J}};
-        } else if (const auto *cfg = std::get_if<typename AMR::ShearBased>(&p.config)) {
-            j = {{"type", "shear_based"}, {"threshold", cfg->threshold}};
-        } else {
-            shambase::throw_unimplemented();
-        }
-    }
-
-    template<class Tvec, class TgridVec>
-    inline void amr_config_from_json(const nlohmann::json &j, AMRMode<Tvec, TgridVec> &p) {
-        using Tscal = shambase::VecComponent<Tvec>;
-
-        const std::string type = j.at("type").get<std::string>();
-        if (type == "none") {
-            p.set_refine_none();
-        } else if (type == "density_based") {
-            p.set_refine_density_based(j.at("crit_mass").get<Tscal>());
-        } else if (type == "pseudo_gradient_based") {
-            p.set_refine_pseudo_gradient_based(
-                j.at("error_min").get<Tscal>(), j.at("error_max").get<Tscal>());
-        } else if (type == "jeans_length_based") {
-            p.set_refine_jeans_length_based(j.at("N_J").get<u32>());
-        } else if (type == "shear_based") {
-            p.set_refine_shear_based(j.at("threshold").get<Tscal>());
-        } else {
-            shambase::throw_with_loc<std::runtime_error>("Invalid AMR mode type: " + type);
-        }
-    }
-
     template<class Tvec>
     inline void to_json(nlohmann::json &j, const EOSConfig<Tvec> &p) {
         using EOS = EOSConfig<Tvec>;
@@ -609,19 +492,6 @@ namespace shammodels::basegodunov {
         } else {
             shambase::throw_with_loc<std::runtime_error>("Invalid EOS type: " + type);
         }
-    }
-
-    template<class Tvec, class TgridVec>
-    inline void to_json(nlohmann::json &j, const AMRMode<Tvec, TgridVec> &p) {
-        nlohmann::json config_j;
-        amr_config_to_json(config_j, p);
-        j = nlohmann::json{{"old_amr", p.old_amr}, {"config", config_j}};
-    }
-
-    template<class Tvec, class TgridVec>
-    inline void from_json(const nlohmann::json &j, AMRMode<Tvec, TgridVec> &p) {
-        j.at("old_amr").get_to(p.old_amr);
-        amr_config_from_json(j.at("config"), p);
     }
 
     /**

@@ -44,6 +44,7 @@ set(Sources
     src/modules/EulerTimeDerivativeGasBarotropic.cpp
     src/modules/EulerTimeDerivativeDust.cpp
     src/modules/ComputeCellAABB.cpp
+    src/modules/NodeBuildCLBVH.cpp
     src/modules/NodeBuildTrees.cpp
     src/modules/FindBlockNeigh.cpp
     src/modules/BlockNeighToCellNeigh.cpp

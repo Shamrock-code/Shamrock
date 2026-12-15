@@ -35,7 +35,6 @@
 #include "shamsys/legacy/log.hpp"
 #include "shamtree/CompressedLeafBVH.hpp"
 #include "shamtree/KarrasRadixTreeField.hpp"
-#include "shamtree/TreeTraversalCache.hpp"
 #include <memory>
 
 namespace shammodels::sph {

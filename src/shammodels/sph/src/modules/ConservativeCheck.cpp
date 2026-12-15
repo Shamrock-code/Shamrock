@@ -16,6 +16,7 @@
  */
 
 #include "shammodels/sph/modules/ConservativeCheck.hpp"
+#include "shamalgs/primitives/reduction.hpp"
 #include "shamcomm/logs.hpp"
 #include "shammath/sphkernels.hpp"
 #include "shammodels/sph/math/density.hpp"

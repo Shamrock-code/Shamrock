@@ -134,17 +134,41 @@ class shamtree::CompressedLeafBVH {
         const shammath::AABB<Tvec> &bounding_box,
         u32 compression_level);
 
+    /**
+     * @brief rebuild the BVH from the given position ranges
+     *
+     * Each object spans the range [min, max]. The Morton codes are computed from `min`, and the
+     * cell bounding boxes enclose the full ranges.
+     *
+     * @param[in] min the lower corner of each object's range
+     * @param[in] max the upper corner of each object's range
+     * @param[in] obj_cnt the number of objects
+     * @param[in] bounding_box the bounding box of the objects
+     * @param[in] compression_level the compression level of the BVH
+     */
     void rebuild_from_position_range(
         sham::DeviceBuffer<Tvec> &min,
         sham::DeviceBuffer<Tvec> &max,
         u32 obj_cnt,
-        shammath::AABB<Tvec> &bounding_box,
+        const shammath::AABB<Tvec> &bounding_box,
         u32 compression_level);
 
+    /**
+     * @brief rebuild the BVH from the given position ranges
+     *
+     * Each object spans the range [min, max]. The Morton codes are computed from `min`, and the
+     * cell bounding boxes enclose the full ranges. The object count is the size of `min`, which
+     * must match the size of `max`.
+     *
+     * @param[in] min the lower corner of each object's range
+     * @param[in] max the upper corner of each object's range
+     * @param[in] bounding_box the bounding box of the objects
+     * @param[in] compression_level the compression level of the BVH
+     */
     void rebuild_from_position_range(
         sham::DeviceBuffer<Tvec> &min,
         sham::DeviceBuffer<Tvec> &max,
-        shammath::AABB<Tvec> &bounding_box,
+        const shammath::AABB<Tvec> &bounding_box,
         u32 compression_level);
 
     inline shamtree::CLBVHTraverser<Tmorton, Tvec, dim> get_traverser() const {

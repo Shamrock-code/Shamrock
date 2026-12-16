@@ -12,6 +12,11 @@ CI test for the two time quadratures of the external forces source term
   This is checked with and without the time interpolation of the face states.
 * one step on a non uniform moving state: for a constant acceleration both modes give the same momentum
   update, and their energy differs by :math:`\\Delta t^2 \\rho^{n+1/2} g^2 / 2`.
+
+It also checks the vertical disc potential (``cfg.add_ext_force_vertical_disc_potential``):
+one step of a uniform gas and dust at rest must give
+:math:`\\rho \\mathbf{v} = \\rho a_z(z) \\Delta t \\, \\mathbf{e}_z`, with
+:math:`a_z = -G M z / (R_0^2 \\sqrt{R_0^2 + z^2})` at the cell centers, in both modes.
 """
 
 import numpy as np
@@ -206,8 +211,81 @@ def test_modes_one_step():
     assert err_de < 1e-8, f"unexpected energy difference between the modes ({err_de})"
 
 
+def test_vertical_disc_potential():
+    rho0, rho_d0 = 1.5, 0.7
+    central_mass, R0 = 2.0, 0.6
+    dt = 0.01
+
+    # unit system where G = 1
+    G_SI = shamrock.Constants(shamrock.UnitSystem()).G()
+    units = shamrock.UnitSystem(unit_time=1.0, unit_length=1.0, unit_mass=1.0 / G_SI)
+
+    for mode in [ExtForceCoupling.Midpoint, ExtForceCoupling.Trapezoidal]:
+        ctx = shamrock.Context()
+        ctx.pdata_layout_new()
+
+        model = shamrock.get_Model_Ramses(context=ctx, vector_type="f64_3", grid_repr="i64_3")
+
+        cfg = model.gen_default_config()
+        cfg.set_scale_factor(1 / (sz * base))
+        cfg.set_eos_gamma(gamma)
+        cfg.set_dust_mode_dhll(1)
+        cfg.set_units(units)
+        cfg.add_ext_force_vertical_disc_potential(central_mass=central_mass, R0=R0)
+        cfg.set_ext_force_coupling(mode)
+        model.set_solver_config(cfg)
+
+        model.init_scheduler(int(1e7), 1)
+        model.make_base_grid((0, 0, 0), (sz, sz, sz), (base, base, base))
+
+        model.set_field_value_lambda_f64("rho", lambda rmin, rmax: rho0)
+        model.set_field_value_lambda_f64_3("rhovel", lambda rmin, rmax: (0.0, 0.0, 0.0))
+        model.set_field_value_lambda_f64("rhoetot", lambda rmin, rmax: 1.0 / (gamma - 1.0))
+        model.set_field_value_lambda_f64("rho_dust", lambda rmin, rmax: rho_d0, 0)
+        model.set_field_value_lambda_f64_3("rhovel_dust", lambda rmin, rmax: (0.0, 0.0, 0.0), 0)
+
+        model.evolve_once_override_time(0.0, dt)
+
+        data = ctx.collect_data()
+
+        # the collected data is only complete on rank 0
+        if shamrock.sys.world_rank() != 0:
+            continue
+
+        block_size = len(data["rho"]) // len(data["cell_min"])
+        z = np.array(
+            [
+                0.5 * (rmin[2] + rmax[2])
+                for cmin, cmax in zip(data["cell_min"], data["cell_max"])
+                for rmin, rmax in (
+                    model.get_cell_coords((tuple(map(int, cmin)), tuple(map(int, cmax))), lid)
+                    for lid in range(block_size)
+                )
+            ]
+        )
+
+        # check that the box does sample the non linear part of the force
+        assert np.max(np.abs(z)) > 0.5 * R0
+
+        a_z = -central_mass * z / (R0**2 * np.sqrt(R0**2 + z**2))
+        a = np.stack([np.zeros_like(z), np.zeros_like(z), a_z], axis=1)
+
+        scale = float(np.max(np.abs(a_z))) * dt
+        err_rhov = max_rel_err(data["rhovel"], rho0 * a * dt, rho0 * scale)
+        err_rhov_d = max_rel_err(data["rhovel_dust"], rho_d0 * a * dt, rho_d0 * scale)
+
+        print(
+            f"vertical disc potential {mode}: err rhovel = {err_rhov:.3e}, "
+            f"err rhovel_dust = {err_rhov_d:.3e}"
+        )
+
+        assert err_rhov < 1e-13, f"{mode}: gas momentum is not rho a_z dt ({err_rhov})"
+        assert err_rhov_d < 1e-13, f"{mode}: dust momentum is not rho_d a_z dt ({err_rhov_d})"
+
+
 test_free_fall()
 test_modes_one_step()
+test_vertical_disc_potential()
 
 if shamrock.sys.world_rank() == 0:
     print("ramses_ext_force_coupling: OK")

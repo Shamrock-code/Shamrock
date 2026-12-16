@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lines of code rate of change</title>
+    <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.3/plotly.min.js"></script>
+    <link rel="stylesheet" href="css/metrics-chart.css" />
+  </head>
+  <body>
+    <div id="status">Loading lines of code history…</div>
+    <div id="chart"></div>
+    <script src="js/metrics-chart.js"></script>
+    <script>
+      // Net lines added per calendar month. Samples are irregular (about one
+      // per month in early history, several per day later), so each series is
+      // linearly interpolated at month boundaries and the monthly change is
+      // the difference between consecutive boundaries. The last bar runs from
+      // the start of the current month to the latest sample (partial month).
+
+      // Exclusive partitions: stacked, they sum to the "all" line.
+      const PARTITION_SPECS = [
+        { key: "all_code", name: "code" },
+        { key: "all_examples", name: "examples" },
+        { key: "all_doc", name: "doc" },
+      ];
+      const TOTAL_SPEC = { key: "all", name: "all" };
+
+      // Nested subsets of code, shown separately in their own panel. Palette
+      // indices match loc.html for sph/ramses; zeus and gsph are moved off
+      // their loc.html slots so no two lines share a hue in either theme.
+      const MODEL_SPECS = [
+        { key: "all_shammodels/sph", name: "shammodels/sph", color: 4 },
+        { key: "all_shammodels/ramses", name: "shammodels/ramses", color: 5 },
+        { key: "all_shammodels/zeus", name: "shammodels/zeus", color: 3 },
+        { key: "all_shammodels/gsph", name: "shammodels/gsph", color: 6 },
+      ];
+
+      const ALL_SPECS = PARTITION_SPECS.concat([TOTAL_SPEC], MODEL_SPECS);
+
+      function sortedRows(payload) {
+        if (!payload || !Array.isArray(payload.data)) {
+          throw new Error("Unexpected dataset shape: missing data[]");
+        }
+        return payload.data
+          .filter(function (row) {
+            return row && typeof row.datetime === "string" && Number.isFinite(Date.parse(row.datetime));
+          })
+          .slice()
+          .sort(function (a, b) {
+            return Date.parse(a.datetime) - Date.parse(b.datetime);
+          });
+      }
+
+      // First instant of every UTC month strictly after t0 and at most t1.
+      function monthBoundaries(t0, t1) {
+        const start = new Date(t0);
+        let year = start.getUTCFullYear();
+        let month = start.getUTCMonth() + 1;
+        const result = [];
+        for (;;) {
+          const t = Date.UTC(year, month, 1);
+          if (t > t1) {
+            break;
+          }
+          result.push(t);
+          month += 1;
+        }
+        return result;
+      }
+
+      // Linear interpolation of (ts, vs) at t; null outside the sampled range.
+      function interpolate(ts, vs, t) {
+        if (ts.length === 0 || t < ts[0] || t > ts[ts.length - 1]) {
+          return null;
+        }
+        let lo = 0;
+        let hi = ts.length - 1;
+        while (hi - lo > 1) {
+          const mid = (lo + hi) >> 1;
+          if (ts[mid] <= t) {
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+        if (ts[lo] === t || hi === lo) {
+          return vs[lo];
+        }
+        const w = (t - ts[lo]) / (ts[hi] - ts[lo]);
+        return vs[lo] + w * (vs[hi] - vs[lo]);
+      }
+
+      function monthLabel(t) {
+        const d = new Date(t);
+        return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
+      }
+
+      function toRates(payload) {
+        const rows = sortedRows(payload);
+        if (rows.length < 2) {
+          return { x: [], partial: false };
+        }
+        const tFirst = Date.parse(rows[0].datetime);
+        const tLast = Date.parse(rows[rows.length - 1].datetime);
+        const bounds = monthBoundaries(tFirst, tLast);
+        if (bounds.length === 0) {
+          return { x: [], partial: false };
+        }
+        // Edges between which the change is measured. The trailing edge is the
+        // latest sample unless it falls exactly on a month boundary.
+        const edges = bounds.slice();
+        const partial = tLast > bounds[bounds.length - 1];
+        if (partial) {
+          edges.push(tLast);
+        }
+
+        const rates = {
+          // Bars are centred on the middle of the month they cover.
+          x: [],
+          labels: [],
+          partial: partial,
+        };
+        for (let i = 0; i + 1 < edges.length; i++) {
+          const start = new Date(edges[i]);
+          const monthEnd = Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1);
+          const mid = edges[i] + (monthEnd - edges[i]) / 2;
+          rates.x.push(new Date(mid).toISOString());
+          const isPartial = partial && i + 1 === edges.length - 1;
+          rates.labels.push(monthLabel(edges[i]) + (isPartial ? " (partial)" : ""));
+        }
+
+        ALL_SPECS.forEach(function (spec) {
+          const ts = [];
+          const vs = [];
+          rows.forEach(function (row) {
+            const value = MetricsChart.finiteNumber(row[spec.key]);
+            if (value !== null) {
+              ts.push(Date.parse(row.datetime));
+              vs.push(value);
+            }
+          });
+          const atEdges = edges.map(function (t) {
+            return interpolate(ts, vs, t);
+          });
+          const values = [];
+          for (let i = 0; i + 1 < atEdges.length; i++) {
+            const a = atEdges[i];
+            const b = atEdges[i + 1];
+            values.push(a === null || b === null ? null : Math.round(b - a));
+          }
+          rates[spec.key] = values;
+        });
+        return rates;
+      }
+
+      function hasValues(values) {
+        return (values || []).some(function (value) {
+          return typeof value === "number" && Number.isFinite(value);
+        });
+      }
+
+      function barOpacities(rates) {
+        return rates.x.map(function (_, i) {
+          return rates.partial && i === rates.x.length - 1 ? 0.45 : 0.85;
+        });
+      }
+
+      const HOVER = "%{customdata} %{fullData.name}: %{y:+,}<extra></extra>";
+
+      function traces(theme, rates) {
+        const colors = MetricsChart.themeColors(theme);
+        const palette = colors.palette;
+        const opacities = barOpacities(rates);
+        const result = [];
+
+        PARTITION_SPECS.forEach(function (spec, index) {
+          if (!hasValues(rates[spec.key])) {
+            return;
+          }
+          const color = palette[(index + 1) % palette.length];
+          result.push({
+            type: "bar",
+            name: spec.name,
+            x: rates.x,
+            y: rates[spec.key],
+            customdata: rates.labels,
+            xaxis: "x",
+            yaxis: "y",
+            legendgroup: spec.key,
+            marker: { color: color, opacity: opacities },
+            hovertemplate: HOVER,
+          });
+        });
+
+        if (hasValues(rates[TOTAL_SPEC.key])) {
+          result.push({
+            type: "scatter",
+            mode: "lines+markers",
+            name: TOTAL_SPEC.name,
+            x: rates.x,
+            y: rates[TOTAL_SPEC.key],
+            customdata: rates.labels,
+            xaxis: "x",
+            yaxis: "y",
+            legendgroup: TOTAL_SPEC.key,
+            line: { color: colors.fg, width: 2 },
+            marker: { color: colors.fg, size: 5 },
+            hovertemplate: HOVER,
+          });
+        }
+
+        MODEL_SPECS.forEach(function (spec) {
+          if (!hasValues(rates[spec.key])) {
+            return;
+          }
+          const color = palette[spec.color % palette.length];
+          result.push({
+            type: "scatter",
+            mode: "lines+markers",
+            name: spec.name,
+            x: rates.x,
+            y: rates[spec.key],
+            customdata: rates.labels,
+            xaxis: "x2",
+            yaxis: "y2",
+            legendgroup: spec.key,
+            line: { color: color, width: 2 },
+            marker: { color: color, size: 5 },
+            hovertemplate: HOVER,
+          });
+        });
+
+        return result;
+      }
+
+      function chartLayout(theme) {
+        const colors = MetricsChart.themeColors(theme);
+        const axis = MetricsChart.axisStyle(theme);
+        return {
+          title: {
+            text: "Lines of code: net change per month",
+            font: { color: colors.fg, size: 18 },
+          },
+          margin: { l: 80, r: 24, t: 48, b: 96 },
+          paper_bgcolor: colors.bg,
+          plot_bgcolor: colors.bg,
+          font: { color: colors.fg },
+          barmode: "relative",
+          bargap: 0.15,
+          grid: {
+            rows: 2,
+            columns: 1,
+            pattern: "independent",
+            roworder: "top to bottom",
+            ygap: 0.14,
+          },
+          legend: {
+            orientation: "h",
+            x: 0,
+            y: -0.12,
+            font: { color: colors.fg },
+            bgcolor: "rgba(0,0,0,0)",
+            borderwidth: 0,
+          },
+          xaxis: Object.assign({ type: "date" }, axis),
+          yaxis: Object.assign(
+            {
+              title: { text: "Lines / month (by area)" },
+              tickformat: "+,d",
+              zeroline: true,
+            },
+            axis
+          ),
+          xaxis2: Object.assign(
+            {
+              title: { text: "Month (UTC)" },
+              type: "date",
+              matches: "x",
+            },
+            axis
+          ),
+          yaxis2: Object.assign(
+            {
+              title: { text: "Lines / month (shammodels)" },
+              tickformat: "+,d",
+              zeroline: true,
+            },
+            axis
+          ),
+          hovermode: "x unified",
+        };
+      }
+
+      MetricsChart.mount({
+        urls: MetricsChart.metricsUrls("loc.json"),
+        loading: "Loading lines of code history…",
+        empty: "The lines of code dataset is too short to compute a monthly rate.",
+        error: "Could not load lines of code history.",
+        makePlot: function (payload, theme) {
+          const rates = toRates(payload);
+          if (rates.x.length === 0) {
+            return { traces: [] };
+          }
+          const plotTraces = traces(theme, rates);
+          if (plotTraces.length === 0) {
+            return { traces: [] };
+          }
+          return { traces: plotTraces, layout: chartLayout(theme) };
+        },
+      });
+    </script>
+  </body>
+</html>

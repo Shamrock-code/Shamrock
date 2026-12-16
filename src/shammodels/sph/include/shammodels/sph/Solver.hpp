@@ -30,7 +30,6 @@
 #include "shamrock/scheduler/ShamrockCtx.hpp"
 #include "shamsolvergraph/edge/IDataEdgeSerializable.hpp"
 #include "shamsys/legacy/log.hpp"
-#include "shamtree/TreeTraversalCache.hpp"
 #include <functional>
 #include <limits>
 #include <map>
@@ -358,12 +357,25 @@ namespace shammodels::sph {
          */
         void init_sink_sph_forces_graph();
 
+        /**
+         * @brief Registers the "compute_ext_forces_indep_v" sequence in the solver graph
+         *
+         * Resets axyz_ext, adds the sink <-> SPH particles interaction ("sink sph forces") and
+         * the external forces independent of the velocity. Called from init_solver_graph after
+         * init_sink_sph_forces_graph.
+         */
+        void init_ext_forces_indep_v_graph();
+
+        /**
+         * @brief Registers the "external_forces" sequence in the solver graph
+         *
+         * Adds axyz_ext to axyz, then the velocity dependent external forces. Called from
+         * init_solver_graph.
+         */
+        void init_add_ext_forces_graph();
+
         /// @brief Writes VTK dump file for visualization
         void vtk_do_dump(std::string filename, bool add_patch_world_id);
-
-        void set_debug_dump(bool _do_debug_dump, std::string _debug_dump_filename) {
-            solver_config.set_debug_dump(_do_debug_dump, _debug_dump_filename);
-        }
 
         inline void print_timestep_logs() {
             if (shamcomm::world_rank() == 0) {

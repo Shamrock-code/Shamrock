@@ -100,6 +100,7 @@ namespace shammodels::sph {
         }
 
         inline void set_cfl_cour(Tscal cfl_cour) {
+            solver.solver_config.check_cfl_cour(cfl_cour);
             solver.solver_config.cfl_config.cfl_cour = cfl_cour;
         }
         inline void set_cfl_force(Tscal cfl_force) {
@@ -132,10 +133,6 @@ namespace shammodels::sph {
 
         void do_vtk_dump(std::string filename, bool add_patch_world_id) {
             solver.vtk_do_dump(filename, add_patch_world_id);
-        }
-
-        void set_debug_dump(bool _do_debug_dump, std::string _debug_dump_filename) {
-            solver.set_debug_dump(_do_debug_dump, _debug_dump_filename);
         }
 
         u64 get_total_part_count();
@@ -209,17 +206,17 @@ namespace shammodels::sph {
             resize_sink_accreted_dust_mass();
         }
 
-        /// Number of dust species whose accreted mass is tracked on sinks (monofluid TVA only,
-        /// 0 otherwise)
+        /// Number of dust species whose accreted mass is tracked on sinks (one-fluid dust modes
+        /// evolving s_j only, 0 otherwise)
         inline u32 get_sink_tracked_ndust() {
             auto &dust_config = solver.solver_config.dust_config;
-            return dust_config.is_monofluid_tva() ? dust_config.get_dust_nvar() : 0;
+            return dust_config.has_s_j_field() ? dust_config.get_dust_nvar() : 0;
         }
 
         /**
          * @brief Resize the per species accreted dust mass to the current sink count, zero padding
          * the sinks without an entry yet.
-         * No-op if the edge is not registered (it only is with monofluid TVA dust, see
+         * No-op if the edge is not registered (it only is with one-fluid dust, see
          * Solver::init_solver_graph).
          */
         inline void resize_sink_accreted_dust_mass() {

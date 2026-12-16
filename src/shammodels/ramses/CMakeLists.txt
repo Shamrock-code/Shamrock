@@ -20,6 +20,7 @@ set(Sources
     src/modules/ForwardEulerDust.cpp
     src/modules/AddExtForceConstantGravity.cpp
     src/modules/AddExtForcePointMassGravity.cpp
+    src/modules/AddExtForceVerticalDiscPotential.cpp
     src/modules/AddExtForceField.cpp
     src/modules/ComputeNextRho.cpp
     src/modules/ApplyExtForceGas.cpp
@@ -43,6 +44,7 @@ set(Sources
     src/modules/EulerTimeDerivativeGasBarotropic.cpp
     src/modules/EulerTimeDerivativeDust.cpp
     src/modules/ComputeCellAABB.cpp
+    src/modules/NodeBuildCLBVH.cpp
     src/modules/NodeBuildTrees.cpp
     src/modules/FindBlockNeigh.cpp
     src/modules/BlockNeighToCellNeigh.cpp

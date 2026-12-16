@@ -34,7 +34,6 @@ set(Sources
     src/modules/SinkParticlesAccreteQuantities.cpp
     src/modules/SinkParticlesEvictAccretedParticles.cpp
     src/modules/ConservativeCheck.cpp
-    src/modules/ExternalForces.cpp
     src/modules/ComputeEos.cpp
     src/modules/UpdateDerivs.cpp
     src/modules/ComputeLoadBalanceValue.cpp
@@ -54,6 +53,10 @@ set(Sources
     src/modules/IterateSmoothingLengthDensityBisectingNR.cpp
     src/modules/LoopSmoothingLengthIter.cpp
     src/modules/ComputeNeighStats.cpp
+    src/modules/NodeUpdateDerivsConstantAV.cpp
+    src/modules/NodeUpdateDerivsConstantAVMHD.cpp
+    src/modules/NodeUpdateDerivsConstantDiscAV.cpp
+    src/modules/NodeUpdateDerivsConstantDiscAVMHD.cpp
     src/modules/NodeUpdateDerivsVaryingAlphaAV.cpp
     src/modules/NodeUpdateDerivsVaryingAlphaAVMHD.cpp
     src/modules/NodeUpdateDerivsVaryingAlphaAVDustTVA.cpp

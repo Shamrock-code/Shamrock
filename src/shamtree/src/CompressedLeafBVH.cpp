@@ -100,7 +100,7 @@ void shamtree::CompressedLeafBVH<Tmorton, Tvec, dim>::rebuild_from_position_rang
     sham::DeviceBuffer<Tvec> &min,
     sham::DeviceBuffer<Tvec> &max,
     u32 obj_cnt,
-    shammath::AABB<Tvec> &bounding_box,
+    const shammath::AABB<Tvec> &bounding_box,
     u32 compression_level) {
 
     this->internal_rebuild_from_positions_no_aabb(min, obj_cnt, bounding_box, compression_level);
@@ -127,7 +127,7 @@ template<class Tmorton, class Tvec, u32 dim>
 void shamtree::CompressedLeafBVH<Tmorton, Tvec, dim>::rebuild_from_position_range(
     sham::DeviceBuffer<Tvec> &min,
     sham::DeviceBuffer<Tvec> &max,
-    shammath::AABB<Tvec> &bounding_box,
+    const shammath::AABB<Tvec> &bounding_box,
     u32 compression_level) {
     if (min.get_size() != max.get_size()) {
         throw shambase::make_except_with_loc<std::invalid_argument>(

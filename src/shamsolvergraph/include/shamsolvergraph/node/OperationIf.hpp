@@ -65,6 +65,16 @@ namespace shamrock::solvergraph {
         }
 
         std::string _impl_get_tex() const;
+
+        inline virtual void _impl_for_each_child(
+            const std::function<void(const INode &)> &f) const {
+            if (then_node) {
+                f(*then_node);
+            }
+            if (else_node) {
+                f(*else_node);
+            }
+        }
     };
 
 } // namespace shamrock::solvergraph

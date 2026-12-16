@@ -43,7 +43,6 @@
 #include "shamsys/NodeInstance.hpp"
 #include "shamsys/legacy/log.hpp"
 #include "shamtree/CompressedLeafBVH.hpp"
-#include "shamtree/RadixTree.hpp"
 #include <shamunits/UnitSystem.hpp>
 #include <shamunits/constant_table.hpp>
 #include <stdexcept>
@@ -209,6 +208,47 @@ namespace shammodels::sph {
 
         inline MonofluidTVA &get_monofluid_tva() {
             return shambase::get_check_ref(std::get_if<MonofluidTVA>(&current_mode));
+        }
+
+        // s_j machinery shared by the one-fluid modes evolving s_j (see has_s_j_field())
+
+        /// Use the positivity preserving integration of s_j
+        inline bool s_j_ensure_positivity() {
+            if (is_monofluid_tva()) {
+                return get_monofluid_tva().ensure_s_j_positivity;
+            }
+            throw shambase::make_except_with_loc<std::invalid_argument>(
+                "the current dust mode does not evolve s_j");
+        }
+
+        /// Dust density clamp fraction, nullopt if the clamp is off
+        inline std::optional<Tscal> s_j_clamp_dust_frac() {
+            if (is_monofluid_tva()) {
+                auto &cfg = get_monofluid_tva();
+                return cfg.should_clamp_dust_density()
+                           ? std::optional<Tscal>{cfg.get_clamp_dust_frac()}
+                           : std::nullopt;
+            }
+            throw shambase::make_except_with_loc<std::invalid_argument>(
+                "the current dust mode does not evolve s_j");
+        }
+
+        /// Coefficient of the dust drift CFL
+        inline Tscal dust_drift_C() {
+            if (is_monofluid_tva()) {
+                return get_monofluid_tva().C_drift;
+            }
+            throw shambase::make_except_with_loc<std::invalid_argument>(
+                "the current dust mode does not evolve s_j");
+        }
+
+        /// Density threshold below which the dust drift CFL is ignored
+        inline Tscal dust_cfl_density_threshold() {
+            if (is_monofluid_tva()) {
+                return get_monofluid_tva().cfl_density_threshold;
+            }
+            throw shambase::make_except_with_loc<std::invalid_argument>(
+                "the current dust mode does not evolve s_j");
         }
 
         inline void mode_to_json(nlohmann::json &j) const {
@@ -607,6 +647,20 @@ struct shammodels::sph::SolverConfig {
     inline void set_filter_empty_patch_gz(bool state) { filter_empty_patch_gz = state; }
 
     inline bool has_filter_empty_patch_gz() { return filter_empty_patch_gz; }
+
+    /**
+     * @brief Use the symmetric ghost interaction criterion
+     *
+     * When finding the ghost interfaces, expand the receiver patch box by the max of the sender
+     * and receiver interaction radii instead of the receiver one only, so that the ghost
+     * interaction between two patches is symmetric.
+     */
+    bool ghost_symmetric_interaction_crit = false;
+    inline void set_ghost_symmetric_interaction_crit(bool state) {
+        ghost_symmetric_interaction_crit = state;
+    }
+
+    inline bool has_ghost_symmetric_interaction_crit() { return ghost_symmetric_interaction_crit; }
 
     PatchSchedulerConfig scheduler_conf = {};
 
@@ -1174,25 +1228,6 @@ struct shammodels::sph::SolverConfig {
     // Ext force Config (END)
     //////////////////////////////////////////////////////////////////////////////////////////////
 
-    //////////////////////////////////////////////////////////////////////////////////////////////
-    // Debug dump config
-    //////////////////////////////////////////////////////////////////////////////////////////////
-
-    /// @brief Whether to dump debug information to file
-    bool do_debug_dump = false;
-
-    /// @brief The filename to dump debug information in
-    std::string debug_dump_filename = "";
-
-    /// @brief Set whether to dump debug information to file
-    ///
-    /// @param[in] _do_debug_dump Whether to dump debug information to file
-    /// @param[in] _debug_dump_filename The filename to dump debug information to
-    inline void set_debug_dump(bool _do_debug_dump, std::string _debug_dump_filename) {
-        this->do_debug_dump       = _do_debug_dump;
-        this->debug_dump_filename = _debug_dump_filename;
-    }
-
     /// @brief Whether to add debug fields to the pdl.
     inline constexpr bool do_MHD_debug() { return false; }
 
@@ -1281,9 +1316,23 @@ struct shammodels::sph::SolverConfig {
         logger::raw_ln("------------------------------------");
     }
 
+    /**
+     * @brief Check a Courant number against the MHD configuration
+     *
+     * With MHD, cfl_cour is bounded by 1 as in Phantom: together with sigma_mhd <= 2 this keeps
+     * the psi damping step of the divergence cleaning stable.
+     */
+    inline void check_cfl_cour(Tscal cfl_cour) const {
+        if (mhd_config.has_psi_field() && !(cfl_cour > 0 && cfl_cour <= 1)) {
+            shambase::throw_with_loc<std::invalid_argument>(
+                sham::format("with MHD, cfl_cour must be in (0, 1], got {}", cfl_cour));
+        }
+    }
+
     inline void check_config() {
         dust_config.check_config();
         mhd_config.check_config();
+        check_cfl_cour(cfl_config.cfl_cour);
 
         if (track_particles_id && false /*particle injection when added*/) {
             shamrock::experimental_feature_check(
@@ -1593,8 +1642,6 @@ namespace shammodels::sph {
             {"boundary_config", p.boundary_config},
             {"ext_force_config", p.ext_force_config},
 
-            {"do_debug_dump", p.do_debug_dump},
-            {"debug_dump_filename", p.debug_dump_filename},
             // particle killing config
             {"particle_killing", p.particle_killing},
             // boundary particles config
@@ -1686,8 +1733,6 @@ namespace shammodels::sph {
         _get_to_if_contains("artif_viscosity", p.artif_viscosity);
         _get_to_if_contains("boundary_config", p.boundary_config);
         _get_to_if_contains("ext_force_config", p.ext_force_config);
-        _get_to_if_contains("do_debug_dump", p.do_debug_dump);
-        _get_to_if_contains("debug_dump_filename", p.debug_dump_filename);
         _get_to_if_contains("particle_killing", p.particle_killing);
         _get_to_if_contains("use_boundary_particles", p.use_boundary_particles);
 

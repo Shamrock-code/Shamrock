@@ -17,6 +17,7 @@
  */
 
 #include "shambackends/vec.hpp"
+#include "shammodels/common/amr/GridCoordTransform.hpp"
 #include "shammodels/ramses/SolverConfig.hpp"
 #include "shammodels/ramses/solvegraph/OrientedAMRGraphEdge.hpp"
 #include "shamrock/solvergraph/DistributedBuffers.hpp"
@@ -59,11 +60,12 @@ namespace shammodels::basegodunov::modules {
 
         Tscal threshold;
         Tscal gamma;
-        Tscal dxfact;
+        GridCoordTransform<Tvec, TgridVec> transform;
 
         public:
-        AMRCriterion_Shear(Tscal threshold, Tscal gamma, Tscal dxfact)
-            : threshold(threshold), gamma(gamma), dxfact(dxfact) {}
+        AMRCriterion_Shear(
+            Tscal threshold, Tscal gamma, GridCoordTransform<Tvec, TgridVec> transform)
+            : threshold(threshold), gamma(gamma), transform(transform) {}
 
         EXPAND_NODE_EDGES(NODE_EDGES)
 

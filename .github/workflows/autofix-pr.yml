@@ -1,9 +1,11 @@
 name: autofix-pr
 
 on:
-  push:
-    branches:
-      - main
+  # Weekly on Monday, the same day pre-commit.ci runs its weekly autoupdate,
+  # instead of after every push to main. No PR is opened when nothing changes.
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

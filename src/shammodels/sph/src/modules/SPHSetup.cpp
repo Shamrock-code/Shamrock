@@ -655,6 +655,13 @@ void shammodels::sph::modules::SPHSetup<Tvec, SPHKernel>::apply_setup_new(
         shambase::Timer time_get_index_per_ranks;
         time_get_index_per_ranks.start();
 
+        // Can be skipped if there is nothing to inject
+        if (to_insert.get_obj_cnt() == 0) {
+            time_get_index_per_ranks.stop();
+            timer_result = time_get_index_per_ranks.elapsed_sec();
+            return std::unordered_map<i32, std::vector<u32>>{};
+        }
+
         SerialPatchTree<Tvec> sptree = SerialPatchTree<Tvec>::build(sched);
         sptree.attach_buf();
 

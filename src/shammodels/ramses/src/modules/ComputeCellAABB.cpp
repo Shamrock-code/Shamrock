@@ -36,20 +36,16 @@ namespace {
                 &spans_cell0block_aabb_lower,
             const shambase::DistributedData<u32> &sizes,
             u32 block_nside,
-            Tscal grid_coord_to_pos_fact) {
+            shammodels::GridCoordTransform<Tvec, TgridVec> transform) {
 
             const shambase::DistributedData<u32> &block_counts = sizes;
-
-            Tscal one_over_Nside = 1. / block_nside;
-
-            Tscal dxfact = grid_coord_to_pos_fact;
 
             sham::distributed_data_kernel_call(
                 shamsys::instance::get_compute_scheduler_ptr(),
                 sham::DDMultiRef{spans_block_min, spans_block_max},
                 sham::DDMultiRef{spans_block_cell_sizes, spans_cell0block_aabb_lower},
                 block_counts,
-                [one_over_Nside, dxfact](
+                [block_nside, transform](
                     u32 i,
                     const TgridVec *__restrict acc_block_min,
                     const TgridVec *__restrict acc_block_max,
@@ -58,12 +54,9 @@ namespace {
                     TgridVec lower = acc_block_min[i];
                     TgridVec upper = acc_block_max[i];
 
-                    Tvec lower_flt = lower.template convert<Tscal>() * dxfact;
+                    Tvec lower_flt = transform(lower);
 
-                    // size from the int coords difference, so that it does not depend on the block
-                    // position
-                    Tvec block_cell_size
-                        = (upper - lower).template convert<Tscal>() * (dxfact * one_over_Nside);
+                    Tvec block_cell_size = transform.block_cell_size(lower, upper, block_nside);
 
                     Tscal res = block_cell_size.x();
 
@@ -94,7 +87,7 @@ namespace shammodels::basegodunov::modules {
             edges.spans_cell0block_aabb_lower.get_spans(),
             edges.sizes.indexes,
             block_nside,
-            grid_coord_to_pos_fact);
+            transform);
     }
 
     template<class Tvec, class TgridVec>
@@ -111,9 +104,10 @@ namespace shammodels::basegodunov::modules {
 
             \begin{align}
             {block_cell_sizes}_i &= \mathbf{e}_x \cdot ({block_max}_i - {block_min}_i) (\chi / block_{\rm nside}) \\
-            {cell0block_aabb_lower}_i &= ({block_min}_i) (\chi / block_{\rm nside}) \\
+            {cell0block_aabb_lower}_i &= ({block_min}_i) (\chi / block_{\rm nside}) + \mathbf{x}_0 \\
             i &\in [0,{block_count})\\
             \chi &= {grid_coord_to_pos_fact}\\
+            \mathbf{x}_0 &= {grid_coord_offset}\\
             block_{\rm nside} &= {block_nside}
             \end{align}
         )tex";
@@ -124,8 +118,8 @@ namespace shammodels::basegodunov::modules {
         shambase::replace_all(tex, "{block_cell_sizes}", block_cell_sizes);
         shambase::replace_all(tex, "{cell0block_aabb_lower}", cell0block_aabb_lower);
         shambase::replace_all(tex, "{block_nside}", sham::format("{}", block_nside));
-        shambase::replace_all(
-            tex, "{grid_coord_to_pos_fact}", sham::format("{}", grid_coord_to_pos_fact));
+        shambase::replace_all(tex, "{grid_coord_to_pos_fact}", sham::format("{}", transform.scale));
+        shambase::replace_all(tex, "{grid_coord_offset}", sham::format("{}", transform.offset));
 
         return tex;
     }

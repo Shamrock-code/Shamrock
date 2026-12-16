@@ -106,18 +106,30 @@ namespace shammodels::amr {
             return {};
         }
 
-        inline static std::pair<Tvec, Tvec> utils_get_cell_coords(
+        /**
+         * @brief Integer coordinates of the cell \p lid of a block
+         *
+         * The block extent must be a multiple of side_size, so that the cell bounds are integer
+         * grid coordinates (ensured by the base grid having power of 2 block extents, which is
+         * kept by the refinement).
+         *
+         * @param input the block bounds (min, max) in grid coordinates
+         * @param lid the local index of the cell in the block
+         * @return the cell bounds (min, max) in grid coordinates
+         */
+        inline static std::pair<TgridVec, TgridVec> utils_get_cell_coords(
             std::pair<TgridVec, TgridVec> input, u32 lid) {
-            Tvec block_min  = input.first.template convert<Tscal>();
-            Tvec block_max  = input.second.template convert<Tscal>();
-            Tvec delta_cell = (block_max - block_min) / side_size;
+            using Tgridscal = shambase::VecComponent<TgridVec>;
+
+            TgridVec block_min  = input.first;
+            TgridVec delta_cell = (input.second - block_min) / side_size;
 
             std::array<u32, dim> l_coord = get_coord(lid);
 
-            Tvec cell_offset = Tvec{
-                delta_cell.x() * l_coord[0],
-                delta_cell.y() * l_coord[1],
-                delta_cell.z() * l_coord[2]};
+            TgridVec cell_offset = TgridVec{
+                delta_cell.x() * Tgridscal(l_coord[0]),
+                delta_cell.y() * Tgridscal(l_coord[1]),
+                delta_cell.z() * Tgridscal(l_coord[2])};
 
             return {block_min + cell_offset, block_min + cell_offset + delta_cell};
         }

@@ -39,7 +39,6 @@
 #include "shamrock/scheduler/ShamrockCtx.hpp"
 #include "shamsolvergraph/edge/IDataEdgeSerializable.hpp"
 #include "shamsys/legacy/log.hpp"
-#include "shamtree/TreeTraversalCache.hpp"
 #include <algorithm>
 #include <memory>
 #include <stdexcept>

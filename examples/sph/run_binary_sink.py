@@ -1,3 +1,4 @@
+
 """
 Sink integration test problems
 =======================================
@@ -36,45 +37,67 @@ def build_sink_sph_model(
     accretion_radii,
     box_extent,
     eta_sink=0.01,
-    cfl_force=0.1,
-    cfl_cour=0.1,
+    cfl_force=0.01,
+    cfl_cour=0.01,
 ):
     ctx = shamrock.Context()
     ctx.pdata_layout_new()
 
-    model = shamrock.get_Model_SPH(context=ctx, vector_type="f64_3", sph_kernel="M4")
+    model = shamrock.get_Model_SPH(
+        context=ctx,
+        vector_type="f64_3",
+        sph_kernel="M4",
+    )
 
     # Allow experimental features (required for self-gravity)
     shamrock.enable_experimental_features()
 
     cfg = model.gen_default_config()
-    cfg.set_sink_1pn(True)
-    # Disable direct self-gravity in this simple example; direct mode requires
-    # a single-patch setup which is not prepared here.
+    cfg.set_sink_1pn(False)
+
+    # Disable direct self-gravity in this simple example
     cfg.set_self_gravity_none()
-    cfg.set_artif_viscosity_Constant(alpha_u=1.0, alpha_AV=1.0, beta_AV=2.0)
+
+    cfg.set_artif_viscosity_Constant(
+        alpha_u=1.0,
+        alpha_AV=1.0,
+        beta_AV=2.0,
+    )
     cfg.set_particle_mass(1e-6)
     cfg.set_eos_isothermal(1.0)
     cfg.set_show_cfl_detail(True)
     cfg.set_eta_sink(eta_sink)
     cfg.set_cfl_force(cfl_force)
     cfg.set_cfl_cour(cfl_cour)
-    # Set code units so warnings about unit system disappear
+
+    # Set code units
     cfg.set_units(codeu)
 
     model.set_solver_config(cfg)
 
-    for position, velocity, mass, accretion_radius in zip(
-        positions, velocities, masses, accretion_radii
-    ):
-        model.add_sink(mass, tuple(position), tuple(velocity), accretion_radius)
-
-    # Initialise the scheduler first, then set a simulation box large enough
+    # IMPORTANT:
+    # Initialize the scheduler BEFORE adding sink particles.
     model.init_scheduler(int(1e7), 1)
 
+    # Add sink particles
+    for position, velocity, mass, accretion_radius in zip(
+        positions,
+        velocities,
+        masses,
+        accretion_radii,
+    ):
+        model.add_sink(
+            mass,
+            tuple(position),
+            tuple(velocity),
+            accretion_radius,
+        )
+
+    # Set simulation box
     ext = box_extent
     bmin = (-ext, -ext, -ext)
     bmax = (ext, ext, ext)
+
     model.resize_simulation_box(bmin, bmax)
 
     return ctx, model
@@ -84,8 +107,10 @@ def build_sink_sph_model(
 # Extract sink positions from the model
 def get_sink_positions(model):
     sinks = model.get_sinks()
+
     positions = [tuple(sink["pos"]) for sink in sinks]
     velocities = [tuple(sink["velocity"]) for sink in sinks]
+
     return positions, velocities
 
 
@@ -94,29 +119,48 @@ def correct_sink_velocities_zero_momentum(velocities, masses):
     """Subtract center-of-mass velocity so total momentum vanishes."""
     masses = np.asarray(masses)
     vels = np.asarray(velocities)
-    v_com = np.sum(masses[:, np.newaxis] * vels, axis=0) / np.sum(masses)
+
+    v_com = np.sum(
+        masses[:, np.newaxis] * vels,
+        axis=0,
+    ) / np.sum(masses)
+
     return [tuple(v - v_com) for v in vels]
 
 
 # %%
 # Run a simple orbit evolution and collect sink snapshots
 def run_sim(model, max_time, use_dt=None):
-    """Evolve binary orbit until max_time"""
+    """Evolve binary orbit until max_time."""
+
     snapshots = []
     current_time = 0.0
 
     # Print initial conditions
     initial_sinks = model.get_sinks()
+
     print("\n=== INITIAL CONDITIONS ===")
+
     for i, sink in enumerate(initial_sinks):
-        print(f"Sink {i + 1}: pos={sink['pos']}, vel={sink['velocity']}, mass={sink['mass']}")
+        print(
+            f"Sink {i + 1}: "
+            f"pos={sink['pos']}, "
+            f"vel={sink['velocity']}, "
+            f"mass={sink['mass']}"
+        )
+
     print()
 
     while current_time < max_time:
+
         if use_dt is None:
             model.timestep()
         else:
-            model.evolve_once_override_time(current_time + use_dt, use_dt)
+            model.evolve_once_override_time(
+                current_time + use_dt,
+                use_dt,
+            )
+
         current_time = model.get_time()
 
         positions, velocities = get_sink_positions(model)
@@ -137,14 +181,13 @@ def run_sim(model, max_time, use_dt=None):
 def plot_orbit_trajectory(snapshots, suptitle):
     import matplotlib.pyplot as plt
 
-    sinks_positions = np.array([snap["positions"] for snap in snapshots])
+    sinks_positions = np.array(
+        [snap["positions"] for snap in snapshots]
+    )
 
     nstep, nsink, ndim = sinks_positions.shape
 
     print(sinks_positions.shape)
-
-    # Extract trajectories for both sinks
-    sink2_positions = np.array([snap["positions"][1] for snap in snapshots])
 
     fig = plt.figure(figsize=(12, 5))
     fig.suptitle(suptitle)
@@ -162,6 +205,7 @@ def plot_orbit_trajectory(snapshots, suptitle):
             markersize=3,
             linewidth=1,
         )
+
     ax3d.set_xlabel("x (AU)")
     ax3d.set_ylabel("y (AU)")
     ax3d.set_zlabel("z (AU)")
@@ -194,13 +238,23 @@ def plot_orbit_trajectory(snapshots, suptitle):
 
 
 # %%
-# Circular orbit
-m1 = 1.0
-m2 = 0.2
+# Binary orbit
+m1 = 100.0
+m2 = 10.0
 a = 1.0
+
 _x1, _x2, _v1, _v2 = shamrock.phys.get_binary_rotated(
-    m1=1.0, m2=m2, a=a, e=0.2, nu=0.0, G=G, roll=0.0, pitch=0.0, yaw=0.0
+    m1=m1,
+    m2=m2,
+    a=a,
+    e=0.8,
+    nu=0.0,
+    G=G,
+    roll=0.0,
+    pitch=0.0,
+    yaw=0.0,
 )
+
 ctx, model = build_sink_sph_model(
     positions=[_x1, _x2],
     velocities=[_v1, _v2],
@@ -209,5 +263,14 @@ ctx, model = build_sink_sph_model(
     box_extent=3,
     eta_sink=0.5,
 )
-snapshots = run_sim(model, 100, use_dt=None)
-plot_orbit_trajectory(snapshots, "Circular orbit")
+
+snapshots = run_sim(
+    model,
+    50.0,
+    use_dt=None,
+)
+
+plot_orbit_trajectory(
+    snapshots,
+    "Elliptical orbit",
+)

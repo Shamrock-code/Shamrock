@@ -19,12 +19,16 @@ LZ=96 ./shamrock --sycl-cfg 0:0 --smi --loglevel 1 --rscript ../examples/sph/run
 # Imports
 # ------------------------------------------
 
+import builtins
 import json
 import os
+import types
 
 import matplotlib as mpl
 import matplotlib.colors as mcolors
+import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
+import matplotlib.transforms as mtransforms
 import numpy as np
 from matplotlib import cm
 from matplotlib.animation import PillowWriter
@@ -83,9 +87,12 @@ mpl.rcParams.update(
         "ytick.minor.width": 0.5,
         "axes.grid": True,
         "axes.grid.which": "both",
-        "grid.linestyle": ":",
+        "grid.linestyle": "--",
+        "grid.color": "0.6",
         "grid.alpha": 0.5,
         "grid.linewidth": 0.5,
+        "legend.frameon": True,
+        "hatch.linewidth": 0.5,
     }
 )
 if "legend.linewidth" in mpl.rcParams:  # only in matplotlib >= 3.11
@@ -116,7 +123,7 @@ box_H_count = 8  # box size in number of H
 random_vel_pert = True  # add a small vecolity pertubation to fasten the setup
 
 # Dust
-ndust = 5  # not below 20 in prod otherwise the rate is too low
+ndust = int(os.environ.get("NDUST", "5"))  # not below 20 in prod otherwise the rate is too low
 mrn_pow = 3.5
 mrn_cutoff_si = 250e-9  # like standard MRN
 epsilon_base = 0.01
@@ -127,8 +134,13 @@ grain_size_si_edges = np.logspace(-9, -2, ndust + 1)
 use_coala = True
 dv_max = 1000000 * codeu.get("m") / codeu.get("s")
 Q = 5  # number of points for the Gauss-Legendre quadrature
-rhodust_eps = 1e-17  # dust density floor
+rhodust_eps_si = 1e-23  # dust density floor [kg/m^3], same as run_dustydisc.py
+rhodust_eps = rhodust_eps_si * codeu.get("kg") * codeu.get("m") ** -3
 tau_frac = 10.0  # the source term step moves at least tau_frac * rhodust_eps
+
+# Dust (monofluid TVA), same as run_dustydisc.py
+cfl_density_threshold = 1e-22 * codeu.get("kg") * codeu.get("m") ** -3  # 1e-22 kg/m^3
+clamp_dust_frac = 0.95
 K0_multiplier = 1
 
 # Resolution (lattice size)
@@ -174,6 +186,26 @@ St_levels = [1e-3, 1e-2, 1e-1, 1.0]  # Stokes number contours on the rho_d(z, s)
 # the density plot ranges were set for rho_i = 1e-6 (code units), scale them with rho_i
 rho_plot_scale = rho_i / 1e-6
 dpi = 250
+
+# Validity masks: hatch the regions where the model is not valid
+St_tva_max = 0.3  # terminal velocity approximation (TVA) requires St < St_tva_max
+last_bin_frac_max = 0.01  # mass fraction of the last dust bin (pile-up at the grid edge)
+dv_frag_si = 1.0  # [m/s] collision velocity above which fragmentation (not modelled) matters
+mask_styles = {
+    "tva": dict(
+        color="0.25",
+        hatch="////",
+    ),
+    "last_bin": dict(
+        color="tab:red",
+        hatch=r"\\\\",
+    ),
+    "frag": dict(
+        color="tab:blue",
+        hatch="....",
+    ),
+}
+
 SINGLE_COLUMN_WIDTH = 88 / 25.4  # in, A&A single column
 
 # %%
@@ -338,6 +370,81 @@ def get_max_v():
     return vnorms.max()
 
 
+# %%
+# Analysis: everything the plots need is gathered in a single dict, saved to a .npz per
+# snapshot, and the plots are made from that dict only (see ``analyse_and_plot``)
+# ------------------------------------------
+
+
+def analyse_sim(j):
+    """Collect everything needed by ``analyse_and_plot`` in a dict of numpy arrays and scalars
+
+    Fields are in code units, plus the conversion factors to SI needed by the plots.
+    """
+    data = ctx.collect_data()
+
+    dust_mass = analysis_dust_mass.get_dust_mass()
+    # if all dust mass is zero replace by nans
+    if np.max(dust_mass) == 0:
+        print("all dust mass is zero, replacing by nans")
+        dust_mass = [np.nan for _ in range(ndust)]
+    save_analysis_data("dust_mass.json", "dust_mass", dust_mass, j)
+
+    return {
+        # snapshot
+        "j": j,
+        "t": model.get_time(),
+        "tinject": tinject,
+        "dust_mass": np.array(dust_mass, dtype=float),
+        # particles
+        "pmass": model.get_particle_mass(),
+        "hfact": model.get_hfact(),
+        "z": np.array(data["xyz"])[:, 2],  # x and y are not used by the plots
+        "hpart": np.array(data["hpart"]),
+        "soundspeed": np.array(data["soundspeed"]),
+        "s_j": np.array(data["s_j"]).reshape(-1, ndust),
+        "ds_j_dt": np.array(data["ds_j_dt"]).reshape(-1, ndust),
+        "delta_v": np.array(data["delta_v"]).reshape(-1, ndust, 3),
+        # setup
+        "H": H,
+        "lz": lz,
+        "gamma": gamma,
+        "omega_k": omega_k(R0),
+        "rhodust_eps": rhodust_eps,
+        "grain_size_si_edges": grain_size_si_edges,
+        "grain_size_si": mrn_distribution.grain_size_si,
+        "grain_size": mrn_distribution.grain_size,
+        "rho_grains": mrn_distribution.rho_grains,
+        # units
+        "m_to_code": codeu.get("m"),
+        "to_dens": codeu.to("kg") * codeu.to("m") ** -3,
+        "to_speed": codeu.to("m") / codeu.to("s"),
+        # plot settings that depend on the setup
+        "rho_plot_scale": rho_plot_scale,
+        "St_levels": np.array(St_levels),
+        # validity masks
+        "St_tva_max": St_tva_max,
+        "last_bin_frac_max": last_bin_frac_max,
+        "dv_frag_si": dv_frag_si,
+    }
+
+
+def save_analysis_dic(dic, filename):
+    if shamrock.sys.world_rank() == 0:
+        np.savez_compressed(filename, **dic)
+
+
+def load_analysis_dic(filename):
+    """Inverse of ``save_analysis_dic``: 0-d arrays back to scalars"""
+    with np.load(filename) as f:
+        return {k: (f[k].item() if f[k].ndim == 0 else f[k]) for k in f.files}
+
+
+# %%
+# Plotting, from the analysis dict only
+# ------------------------------------------
+
+
 def compute_delta_v_eff(s_j, delta_v):
     """Effective collision speed between the dust bins (same as in run_dustydisc.py)
 
@@ -350,8 +457,8 @@ def compute_delta_v_eff(s_j, delta_v):
 
     # dv_ii == 0 and dv_ij == dv_ji, so only the i<j pairs are needed, each counted twice
     numer = np.zeros(rho_d.shape[0])
-    for i in range(ndust):
-        for j in range(i + 1, ndust):
+    for i in range(rho_d.shape[1]):
+        for j in range(i + 1, rho_d.shape[1]):
             dv_ij = np.linalg.norm(delta_v[:, i, :] - delta_v[:, j, :], axis=-1)
             numer += 2 * rho_d[:, i] * rho_d[:, j] * dv_ij
 
@@ -360,63 +467,170 @@ def compute_delta_v_eff(s_j, delta_v):
         return numer / denom
 
 
-# %%
-# Plotting
-# ------------------------------------------
+def nearest_filled(count_z):
+    """Index of the closest non empty slice of each slice (itself if not empty)"""
+    filled = np.flatnonzero(count_z > 0)
+    if len(filled) == 0:
+        return np.arange(len(count_z))
+    return filled[np.argmin(np.abs(np.arange(len(count_z))[:, None] - filled), axis=1)]
 
 
-def analyse_and_plot(j):
+def stokes_number(dic, rho_grain, s_grain, rho_g, cs):
+    """Epstein St = t_s Omega_K, all in code units"""
+    ts = shamrock.phys.epstein_stopping_time(
+        rho_grain=rho_grain, s_grain=s_grain, rho=rho_g, cs=cs, gamma=dic["gamma"]
+    )
+    return ts * dic["omega_k"]
 
-    pmass = model.get_particle_mass()
-    hfact = model.get_hfact()
 
-    dic = ctx.collect_data()
-    print(dic["s_j"])
+def compute_validity_masks_z(dic, z_edges, z, rho, rho_d_j, cs, delta_v_eff):
+    """Where the model is not valid, in each z slice (False in the empty slices)
 
-    print(dic["xyz"].shape)
+    * ``tva``: St above ``St_tva_max`` in any bin whose dust density is above the floor
+      ``rhodust_eps``, the terminal velocity approximation no longer holds there
+    * ``last_bin``: more than ``last_bin_frac_max`` of the dust mass in the last bin,
+      the size grid is too short and the mass piles up at its edge
+    * ``frag``: mass weighted effective collision velocity above ``dv_frag_si``,
+      fragmentation (not modelled) can no longer be neglected
+    """
+    ndust = rho_d_j.shape[1]
+    rho_d = np.sum(rho_d_j, axis=1)
 
-    x = dic["xyz"][:, 0]
-    y = dic["xyz"][:, 1]
-    z = dic["xyz"][:, 2]
-    s_j = dic["s_j"].reshape(-1, ndust)
-    ds_j_dt = dic["ds_j_dt"].reshape(-1, ndust)
+    def slice_sum(w):
+        return np.histogram(z, bins=z_edges, weights=w)[0]
+
+    count_z = np.histogram(z, bins=z_edges)[0]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        rho_d_z = slice_sum(rho_d)
+        rho_d_j_z = np.stack([slice_sum(rho_d_j[:, i]) for i in range(ndust)], axis=1)
+        rho_d_j_z /= count_z[:, None]
+        last_bin_frac_z = slice_sum(rho_d_j[:, -1]) / rho_d_z
+        dv_eff_z = slice_sum(rho_d * np.nan_to_num(delta_v_eff)) / rho_d_z * dic["to_speed"]
+        rho_g_z = slice_sum(rho - rho_d) / count_z
+        cs_z = slice_sum(cs) / count_z
+
+    # St of each bin in each slice, nan where the bin is at the dust density floor
+    St_j_z = np.full((len(count_z), ndust), np.nan)
+    for iz in np.flatnonzero(count_z > 0):
+        for i in np.flatnonzero(rho_d_j_z[iz] > dic["rhodust_eps"]):
+            St_j_z[iz, i] = stokes_number(
+                dic, dic["rho_grains"][i], dic["grain_size"][i], rho_g_z[iz], cs_z[iz]
+            )
+
+    # nan (no dust) compares to False, i.e. not masked
+    with np.errstate(invalid="ignore"):
+        masks = {
+            "tva": np.any(St_j_z > dic["St_tva_max"], axis=1),
+            "last_bin": last_bin_frac_z > dic["last_bin_frac_max"],
+            "frag": dv_eff_z > dic["dv_frag_si"],
+        }
+
+    # the slices without particles (low density regions) take the mask of the closest
+    # non empty slice, to avoid holes in the masked regions
+    nearest = nearest_filled(count_z)
+    return {k: m[nearest] for k, m in masks.items()}
+
+
+def shade_invalid_z(ax, z_edges, masks):
+    """Hatch the z ranges where the model is not valid"""
+    for key, mask in masks.items():
+        style = mask_styles[key]
+        # contiguous runs of masked slices
+        padded = np.concatenate([[False], mask, [False]]).astype(int)
+        starts = np.flatnonzero(np.diff(padded) == 1)
+        stops = np.flatnonzero(np.diff(padded) == -1)
+        for i0, i1 in zip(starts, stops):
+            ax.axvspan(
+                z_edges[i0],
+                z_edges[i1],
+                facecolor=mcolors.to_rgba(style["color"], 0.12),
+                edgecolor=style["color"],
+                hatch=style["hatch"],
+                linewidth=0,
+                zorder=2.5,
+            )
+
+
+def mask_labels(dic):
+    return {
+        "tva": rf"St$\,>{dic['St_tva_max']:g}$ in a bin above $\rho_\epsilon$ (TVA invalid)",
+        "last_bin": rf"last bin $> {100 * dic['last_bin_frac_max']:g}\%$ of dust mass",
+        "frag": rf"$\Delta v_{{\rm eff}} > {dic['dv_frag_si']:g}$ m/s (no fragmentation)",
+    }
+
+
+def add_mask_legend(dic, fig, ax, keys=("tva", "last_bin", "frag")):
+    """Boxed legend of the validity masks, below the bottom axes ``ax`` and its x label"""
+    labels = mask_labels(dic)
+    # offset below the tick labels and x label, in inches, as the layout leaves no padding
+    fig.draw_without_rendering()
+    renderer = fig.canvas.get_renderer()
+    dy = (ax.get_window_extent(renderer).y0 - ax.get_tightbbox(renderer).y0) / fig.dpi + 0.03
+    handles = [
+        mpatches.Patch(
+            facecolor=mcolors.to_rgba(mask_styles[k]["color"], 0.12),
+            edgecolor=mask_styles[k]["color"],
+            hatch=mask_styles[k]["hatch"],
+            linewidth=0.5,
+            label=labels[k],
+        )
+        for k in keys
+    ]
+    ax.legend(
+        handles=handles,
+        loc="upper center",
+        bbox_to_anchor=(0.5, 0),
+        bbox_transform=ax.transAxes + mtransforms.ScaledTranslation(0, -dy, fig.dpi_scale_trans),
+        borderaxespad=0,
+        frameon=True,
+    )
+
+
+def save_figure(fig, filename_no_ext):
+    for ext in ("png", "pdf"):
+        fig.savefig(f"{filename_no_ext}.{ext}", dpi=dpi)
+    plt.close(fig)
+
+
+def analyse_and_plot(dic, plot_folder):
+    """Plots of one snapshot, from the analysis dict ``dic`` only (written to ``plot_folder``)
+
+    To redo the plots of a snapshot without the simulation:
+    ``analyse_and_plot(load_analysis_dic(".../analysis/analysis_0042.npz"), "replot/")``
+    """
+
+    j = dic["j"]
+    ndust = dic["s_j"].shape[1]
+    lz = dic["lz"]
+    H = dic["H"]
+    to_dens = dic["to_dens"]
+    to_speed = dic["to_speed"]
+    grain_size_si_edges = dic["grain_size_si_edges"]
+    grain_size_si = dic["grain_size_si"]
+    rho_plot_scale = dic["rho_plot_scale"]
+    St_levels = list(dic["St_levels"])
+
+    z = dic["z"]
+    s_j = dic["s_j"]
+    ds_j_dt = dic["ds_j_dt"]
     cs = dic["soundspeed"]
-    delta_v = dic["delta_v"].reshape(-1, ndust, 3)
-
-    print(s_j)
-
-    hpart = dic["hpart"]
-    rho = pmass * (hfact / np.array(hpart)) ** 3
-
-    print("compute original rho")
-    estimated_rho = [func_rho_t(dic["xyz"][kk]) for kk in range(len(dic["xyz"]))]
+    delta_v = dic["delta_v"]
+    rho = dic["pmass"] * (dic["hfact"] / dic["hpart"]) ** 3
 
     sz = 1
-
-    to_dens = codeu.to("kg") * codeu.to("m") ** -3
-    to_speed = codeu.to("m") / codeu.to("s")
 
     dust_cmap = plt.colormaps[cmap]
     # same range as the grain size axis of the rho_d(z, s) map
     dust_norm = mcolors.LogNorm(vmin=grain_size_si_edges[0], vmax=grain_size_si_edges[-1])
-    dust_colors = dust_cmap(dust_norm(mrn_distribution.grain_size_si))
-
-    dust_mass = analysis_dust_mass.get_dust_mass()
-
-    # if all dust mass is zero replace by nans
-    if np.max(dust_mass) == 0:
-        print("all dust mass is zero, replacing by nans")
-        dust_mass = [np.nan for _ in range(ndust)]
-
-    save_analysis_data("dust_mass.json", "dust_mass", dust_mass, j)
+    dust_colors = dust_cmap(dust_norm(grain_size_si))
 
     range_plot = 2.5 * H
     # rounded outwards to powers of 10
     rho_plot_min = 10 ** np.floor(np.log10(1e-20 * rho_plot_scale))
     rho_plot_max = 10 ** np.ceil(np.log10(1e-8 * rho_plot_scale))
 
-    time = model.get_time() - tinject
-    os.makedirs(f"{dump_folder}/plots", exist_ok=True)
+    time = dic["t"] - dic["tinject"]
+    os.makedirs(plot_folder, exist_ok=True)
 
     rho_d_j = s_j**2
     rho_d = np.sum(rho_d_j, axis=1)
@@ -443,14 +657,20 @@ def analyse_and_plot(j):
     St_z_s = np.full((len(s_St_si), lz), np.nan)
     for iz in np.flatnonzero(count_z > 0):
         for i_s, s_si in enumerate(s_St_si):
-            ts = shamrock.phys.epstein_stopping_time(
-                rho_grain=mrn_distribution.rho_grains[0],  # same grain density in all bins
-                s_grain=s_si * codeu.get("m"),
-                rho=rho_g_z[iz],
-                cs=cs_z[iz],
-                gamma=gamma,
+            St_z_s[i_s, iz] = stokes_number(
+                dic,
+                dic["rho_grains"][0],  # same grain density in all bins
+                s_si * dic["m_to_code"],
+                rho_g_z[iz],
+                cs_z[iz],
             )
-            St_z_s[i_s, iz] = ts * omega_k(R0)
+    # the slices without particles (low density regions, beyond the last particles) take St of
+    # the closest non empty slice, so the St contours and the TVA region span the whole z range
+    St_z_s = St_z_s[:, nearest_filled(count_z)]
+
+    # where the model is not valid, in the same z slices
+    delta_v_eff = compute_delta_v_eff(s_j, delta_v)
+    masks_z = compute_validity_masks_z(dic, z_edges, z, rho, rho_d_j, cs, delta_v_eff)
 
     # rho(z) of each particle over <rho_d>(z, s), stacked
     fig = plt.figure(figsize=(SINGLE_COLUMN_WIDTH, 5), layout="constrained", dpi=dpi)
@@ -459,9 +679,20 @@ def analyse_and_plot(j):
     fig.suptitle(f"t = {time:.2f} [yr]")
 
     for i in range(ndust):
-        ax_rho.scatter(z, rho_d_j[:, i] * to_dens, s=sz, color=dust_colors[i], edgecolors="none")
-    ax_rho.scatter(z, (rho - rho_d) * to_dens, s=sz, color="0.0", edgecolors="none")
-    ax_rho.scatter(z, rho_d * to_dens, s=sz, color="0.5", edgecolors="none")
+        ax_rho.scatter(
+            z,
+            rho_d_j[:, i] * to_dens,
+            s=sz,
+            color=dust_colors[i],
+            edgecolors="none",
+            rasterized=True,
+        )
+    ax_rho.scatter(
+        z, (rho - rho_d) * to_dens, s=sz, color="0.0", edgecolors="none", rasterized=True
+    )
+    ax_rho.scatter(z, rho_d * to_dens, s=sz, color="0.5", edgecolors="none", rasterized=True)
+
+    shade_invalid_z(ax_rho, z_edges, masks_z)
 
     ax_rho.set_ylabel(r"$\rho$ [kg/m$^3$]")
     ax_rho.set_yscale("log")
@@ -492,7 +723,6 @@ def analyse_and_plot(j):
         cmap=dust_cmap,
         norm=rho_norm,
         shading="auto",
-        rasterized=True,
     )
     St_contours = ax_rho_s.contour(
         z_centers, s_St_si, St_z_s, levels=St_levels, colors="white", linewidths=0.6
@@ -515,6 +745,30 @@ def analyse_and_plot(j):
     )
     for label in St_labels:
         label.set_rotation(0)
+    # TVA validity per grain size on the map (St(z, s) > St_tva_max greyed out), the other
+    # masks per z slice. St is known at the slice centres: repeat the outer slices up to the
+    # plot edges, otherwise the region stops half a slice short of them
+    z_St_pad = np.concatenate([[z_edges[0]], z_centers, [z_edges[-1]]])
+    St_z_s_pad = np.pad(St_z_s, ((0, 0), (1, 1)), mode="edge")
+    ax_rho_s.contourf(
+        z_St_pad,
+        s_St_si,
+        np.nan_to_num(St_z_s_pad, nan=0.0),
+        levels=[dic["St_tva_max"], np.inf],
+        colors=[mcolors.to_rgba("white", 0.15)],
+        hatches=[mask_styles["tva"]["hatch"]],
+        zorder=2.6,  # above the z masks
+    ).set_edgecolor("white")
+    ax_rho_s.contour(
+        z_St_pad,
+        s_St_si,
+        St_z_s_pad,
+        levels=[dic["St_tva_max"]],
+        colors="white",
+        linewidths=0.6,
+        linestyles="--",
+    )
+    shade_invalid_z(ax_rho_s, z_edges, {k: masks_z[k] for k in ("last_bin", "frag")})
     ax_rho_s.grid(False, which="both")
     ax_rho_s.set_ylabel(r"grain size $s$ [m]")
     ax_rho_s.set_xlabel(r"$z$")
@@ -526,13 +780,12 @@ def analyse_and_plot(j):
     cbar.set_label(r"$\langle \rho_{\rm d}(z, s) \rangle$ [kg/m$^3$]")
 
     fig.align_ylabels()
+    add_mask_legend(dic, fig, ax_rho_s)
 
-    plt.savefig(f"{dump_folder}/plots/vert_slice_dens_{j:04d}.png")
-    plt.close()
+    save_figure(fig, f"{plot_folder}/vert_slice_dens_{j:04d}")
 
     # <s>(z) and its growth rate (as compute_s_mean_field and
     # compute_dlog_s_mean_dt_field in run_dustydisc.py), nan without dust
-    grain_size_si = mrn_distribution.grain_size_si
     drho_d_j_dt = 2 * s_j * ds_j_dt
     with np.errstate(invalid="ignore", divide="ignore"):
         s_mean = np.sum(rho_d_j * grain_size_si, axis=1) / rho_d
@@ -550,10 +803,16 @@ def analyse_and_plot(j):
     for i in range(ndust):
         c = dust_colors[i]
         # null where the bin is below the dust density floor
-        resolved = rho_d_j[:, i] > rhodust_eps
-        ax_dv.scatter(z, delta_v[:, i, 2] * resolved * to_speed, s=sz, color=c, edgecolors="none")
+        resolved = rho_d_j[:, i] > dic["rhodust_eps"]
+        ax_dv.scatter(
+            z,
+            delta_v[:, i, 2] * resolved * to_speed,
+            s=sz,
+            color=c,
+            edgecolors="none",
+            rasterized=True,
+        )
 
-    delta_v_eff = compute_delta_v_eff(s_j, delta_v)
     isort = np.argsort(z)
     ax_dv.plot(
         z[isort],
@@ -561,6 +820,9 @@ def analyse_and_plot(j):
         color="0.0",
         linewidth=1,
         label=r"$\Delta v_{\rm eff}$",
+    )
+    ax_dv.axhline(
+        dic["dv_frag_si"], color=mask_styles["frag"]["color"], linestyle="--", linewidth=0.6
     )
     ax_dv.legend(loc="upper right")
 
@@ -571,23 +833,26 @@ def analyse_and_plot(j):
     cbar = fig.colorbar(dust_sm, ax=ax_dv)
     cbar.set_label(r"grain size $s$ [m]")
 
-    ax_s_mean.scatter(z, s_mean, s=sz, color="0.0", edgecolors="none")
+    ax_s_mean.scatter(z, s_mean, s=sz, color="0.0", edgecolors="none", rasterized=True)
     ax_s_mean.set_ylabel(r"$\langle s \rangle$ [m]")
     ax_s_mean.set_yscale("log")
     # 1.1 to avoid the ticks at the junctions
     ax_s_mean.set_ylim(1.1 * grain_size_si_edges[0], grain_size_si_edges[-1] / 1.1)
 
-    ax_s_evol.scatter(z, dlog_s_mean_dt, s=sz, color="0.0", edgecolors="none")
+    ax_s_evol.scatter(z, dlog_s_mean_dt, s=sz, color="0.0", edgecolors="none", rasterized=True)
     ax_s_evol.set_ylabel(r"$\partial_t \langle s \rangle / \langle s \rangle$ [yr$^{-1}$]")
     ax_s_evol.set_xlabel(r"$z$")
     ax_s_evol.set_xlim(-range_plot, range_plot)
     ax_s_evol.set_yscale("symlog", linthresh=1e-5)
     ax_s_evol.set_ylim(-1e-2, 1e-2)
 
-    fig.align_ylabels()
+    for ax in (ax_dv, ax_s_mean, ax_s_evol):
+        shade_invalid_z(ax, z_edges, masks_z)
 
-    plt.savefig(f"{dump_folder}/plots/vert_slice_dv_{j:04d}.png")
-    plt.close()
+    fig.align_ylabels()
+    add_mask_legend(dic, fig, ax_s_evol)
+
+    save_figure(fig, f"{plot_folder}/vert_slice_dv_{j:04d}")
 
     fig = plt.figure(figsize=(SINGLE_COLUMN_WIDTH, 5), layout="constrained", dpi=dpi)
     fig.get_layout_engine().set(w_pad=0.02, h_pad=0, hspace=0)
@@ -596,8 +861,8 @@ def analyse_and_plot(j):
 
     for i in range(ndust):
         c = dust_colors[i]
-        axs[0].scatter(z, s_j[:, i], s=sz, color=c, edgecolors="none")
-        axs[1].scatter(z, ds_j_dt[:, i], s=sz, color=c, edgecolors="none")
+        axs[0].scatter(z, s_j[:, i], s=sz, color=c, edgecolors="none", rasterized=True)
+        axs[1].scatter(z, ds_j_dt[:, i], s=sz, color=c, edgecolors="none", rasterized=True)
 
     axs[0].set_ylabel(r"$s_j$")
     axs[0].set_xlim(-4 * H, 4 * H)
@@ -608,13 +873,76 @@ def analyse_and_plot(j):
     axs[1].set_xlabel(r"$z$")
     axs[1].set_yscale("symlog", linthresh=1e-10 * rho_plot_scale**0.5)
 
+    for ax in axs:
+        shade_invalid_z(ax, z_edges, masks_z)
+
     fig.align_ylabels()
 
     cbar = fig.colorbar(dust_sm, ax=axs)
+    add_mask_legend(dic, fig, axs[1])
     cbar.set_label(r"grain size $s$ [m]")
 
-    plt.savefig(f"{dump_folder}/plots/vert_slice_s_{j:04d}.png")
-    plt.close()
+    save_figure(fig, f"{plot_folder}/vert_slice_s_{j:04d}")
+
+
+def _restrict_globals(funcs, allowed):
+    """Rebind ``funcs`` so that the only globals they can see are ``allowed`` and each other
+
+    Any other module level name (the model, the context, the setup parameters...) raises a
+    NameError: the plots can only use the analysis dict, which is then guaranteed to be
+    enough to reproduce them from the saved .npz.
+    """
+    namespace = {"__builtins__": builtins, **allowed}
+    for f in funcs:
+        g = types.FunctionType(f.__code__, namespace, f.__name__, f.__defaults__, f.__closure__)
+        g.__kwdefaults__ = f.__kwdefaults__
+        g.__doc__ = f.__doc__
+        namespace[f.__name__] = g
+    return [namespace[f.__name__] for f in funcs]
+
+
+# plotting libraries and plot style only
+analyse_and_plot = _restrict_globals(
+    [
+        compute_delta_v_eff,
+        nearest_filled,
+        stokes_number,
+        compute_validity_masks_z,
+        shade_invalid_z,
+        mask_labels,
+        add_mask_legend,
+        save_figure,
+        analyse_and_plot,
+    ],
+    {
+        "os": os,
+        "np": np,
+        "mpl": mpl,
+        "plt": plt,
+        "cm": cm,
+        "mcolors": mcolors,
+        "mpatches": mpatches,
+        "mtransforms": mtransforms,
+        "Line2D": Line2D,
+        "shamrock": shamrock,  # shamrock.phys and shamrock.matplotlib, not the simulation
+        "cmap": cmap,
+        "dpi": dpi,
+        "SINGLE_COLUMN_WIDTH": SINGLE_COLUMN_WIDTH,
+        "mask_styles": mask_styles,
+    },
+)[-1]
+
+
+def analyse_save_and_plot(j):
+    analysis_folder = f"{dump_folder}/analysis"
+    if shamrock.sys.world_rank() == 0:
+        os.makedirs(analysis_folder, exist_ok=True)
+    filename = f"{analysis_folder}/analysis_{j:04d}.npz"
+
+    dic = analyse_sim(j)
+    save_analysis_dic(dic, filename)
+    if shamrock.sys.world_rank() == 0:
+        analyse_and_plot(dic, f"{dump_folder}/plots")
 
 
 # %%
@@ -646,7 +974,11 @@ def setup_model():
     )
 
     cfg.set_dust_mode_monofluid_tva(
-        nvar=ndust, C_1_fluid=0.1, C_drift=1.0, cfl_density_threshold=1e-50
+        nvar=ndust,
+        C_1_fluid=0.1,
+        C_drift=1.0,
+        cfl_density_threshold=cfl_density_threshold,
+        clamp_dust_frac=clamp_dust_frac,
     )
     cfg.set_dust_drag_epstein(gamma, mrn_distribution.grain_size, mrn_distribution.rho_grains)
     if use_coala:
@@ -742,7 +1074,7 @@ class Simulation(SimulationRunner):
 
     @callback(tsim_interval=dt_analysis)
     def analysis_plots(self, j):
-        analyse_and_plot(j)
+        analyse_save_and_plot(j)
 
     @callback(walltime_interval=30.0)  # Checkpoint the simulation every 30 seconds
     def checkpoint(self, icheckpoint):

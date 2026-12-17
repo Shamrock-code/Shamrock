@@ -637,6 +637,11 @@ struct shammodels::sph::SolverConfig {
 
     inline void set_particle_tracking(bool state) { track_particles_id = state; }
 
+    /// Enable first post-Newtonian corrections for pairwise sink gravity.
+    bool enable_sink_1pn = false;
+
+    inline void set_sink_1pn(bool state) { enable_sink_1pn = state; }
+
     /// Skip the ghost interfaces whose sender or receiver patch is empty
     bool filter_empty_patch_gz = false;
     inline void set_filter_empty_patch_gz(bool state) { filter_empty_patch_gz = state; }

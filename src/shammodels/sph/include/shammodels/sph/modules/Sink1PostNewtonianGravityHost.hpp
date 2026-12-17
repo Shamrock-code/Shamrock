@@ -37,7 +37,7 @@ namespace shammodels::sph::modules {
     /**
      * @brief Adds 1PN correction to the gravitational acceleration of sink particles due to other sink particles.
      *
-     * Performs acc_ext[i] = -sum_j G*mass[j]*rij / (|rij|^3 + epsilon) for every sink.
+     * Performs acc_ext[i] += -sum_j aij_1PN
      *
      * @tparam Tvec The sink position/velocity vector type
      */

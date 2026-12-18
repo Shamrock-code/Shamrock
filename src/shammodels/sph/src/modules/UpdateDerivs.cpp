@@ -1547,6 +1547,12 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_dust
         auto dt_hydro_edge  = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("", "");
         dt_hydro_edge->data = dt_hydro;
 
+        // last global CFL dt, synchronized edge registered by the solver (Solver::cfl_dt_edge_name)
+        auto last_dt_cfl_edge
+            = scheduler()
+                  .synchronized_data.template get_edge_ptr<shamrock::solvergraph::IDataEdge<Tscal>>(
+                      "cfl_dt");
+
         std::shared_ptr<shamrock::solvergraph::Field<Tvec>> grad_P_on_rho
             = std::make_shared<shamrock::solvergraph::Field<Tvec>>(1, "grad P/rho", "grad P/rho");
 
@@ -1586,7 +1592,14 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_dust
             S_coag);
 
         node_add_source_term->set_edges(
-            part_counts, rhodust_eps, tau_frac, dt_hydro_edge, S_coag, s_j_refs, ds_j_dt_refs);
+            part_counts,
+            rhodust_eps,
+            tau_frac,
+            dt_hydro_edge,
+            last_dt_cfl_edge,
+            S_coag,
+            s_j_refs,
+            ds_j_dt_refs);
 
         press_grad_node->evaluate();
         delta_v_node->evaluate();

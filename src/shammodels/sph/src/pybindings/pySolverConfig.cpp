@@ -367,7 +367,8 @@ receiver radius only (default: False).
                bool smooth_s_positivity_limiter,
                bool dust_corrected_av,
                std::optional<Tscal> clamp_dust_frac,
-               bool pair_gate_s_positivity_limiter) {
+               bool pair_gate_s_positivity_limiter,
+               bool disable_dust_fluid_derivatives) {
                 self.dust_config.set_monofluid_tva(
                     nvar,
                     pure_diffusion_mode,
@@ -378,7 +379,8 @@ receiver radius only (default: False).
                     smooth_s_positivity_limiter,
                     dust_corrected_av,
                     clamp_dust_frac,
-                    pair_gate_s_positivity_limiter);
+                    pair_gate_s_positivity_limiter,
+                    disable_dust_fluid_derivatives);
             },
             py::kw_only(),
             py::arg("nvar"),
@@ -390,7 +392,8 @@ receiver radius only (default: False).
             py::arg("smooth_s_positivity_limiter")    = false,
             py::arg("dust_corrected_av")              = false,
             py::arg("clamp_dust_frac")                = std::nullopt,
-            py::arg("pair_gate_s_positivity_limiter") = false);
+            py::arg("pair_gate_s_positivity_limiter") = false,
+            py::arg("disable_dust_fluid_derivatives") = false);
         config_cls.def(
             "set_dust_mode_monofluid_complete",
             [](TConfig &self, u32 ndust) {

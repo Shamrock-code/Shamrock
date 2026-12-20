@@ -1,34 +1,39 @@
 """
-Production run: Black hole disc & lense thirring effect
-=======================================================
+Binary black hole dynamics with post-Newtonian corrections
+=========================================================
 
-This example demonstrates how to the dynamics of a binary (stars, black holes...)
+This example demonstrates the orbital dynamics of a binary system
+consisting of two stars or black holes represented by sink particles.
 
-The simulation models:
+The simulation allows the user to investigate the effects of
+post-Newtonian (PN) corrections on the binary dynamics.
 
-- two stars or black holes (sink particles)
-- Possibility to activate or note the Post Newtonian effects (1PN, SO, SS, 2PN, RR)
+The following effects can be enabled in the solver configuration:
 
-Entrée:
-a, e, i, m1, m2, t_simul, 
-Sortie:
-plot de la la trajectoires des sinks particles durant t_simul
+- 1PN: first-order post-Newtonian correction
+- SO: spin-orbit coupling
+- SS: spin-spin coupling
+- 2PN: second-order post-Newtonian correction
+- RR: radiation reaction
 
+Input parameters:
+a, e, i, m1, m2, t_simul
 
-On a cluster or laptop, one can run the code as follows:
+Output:
+Orbital trajectories of the sink particles over the simulation time.
+
+The simulation can be run on a cluster or a laptop using:
 
 .. code-block:: bash
 
     mpirun <your parameters> ./shamrock --smi --sycl-cfg 0:0 --rscript ~/run_binary_sink.py
 
-
-
-then after the run is done (or while it is running), one can run the following to generate the plots:
+Once the simulation is complete (or while it is running), the
+trajectories can be plotted using:
 
 .. code-block:: bash
 
     python make_plots.py
-
 
 """
 

@@ -1169,9 +1169,11 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_G"),
                     solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_c"),
                     solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_epsilon"),
+                    sync_data.get_edge_ptr<IDataEdge<Tscal>>("dt"),
                     sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_pos"),
                     sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_vel"),
                     sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tscal>>>("sink_mass"),
+                    sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>("sink_acc_sph"),
                     sync_data.get_edge_ptr<IDataEdgeSerializable<std::vector<Tvec>>>(
                         "sink_acc_ext"));
             ext_force_sequence.push_back(sink_1pn);

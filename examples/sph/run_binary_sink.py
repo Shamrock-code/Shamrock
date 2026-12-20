@@ -1,14 +1,40 @@
-
 """
-Sink integration test problems
-=======================================
+Production run: Black hole disc & lense thirring effect
+=======================================================
 
-This example shows how to use the sink integration test problems.
+This example demonstrates how to the dynamics of a binary (stars, black holes...)
+
+The simulation models:
+
+- two stars or black holes (sink particles)
+- Possibility to activate or note the Post Newtonian effects (1PN, SO, SS, 2PN, RR)
+
+Entrée:
+a, e, i, m1, m2, t_simul, 
+Sortie:
+plot de la la trajectoires des sinks particles durant t_simul
+
+
+On a cluster or laptop, one can run the code as follows:
+
+.. code-block:: bash
+
+    mpirun <your parameters> ./shamrock --smi --sycl-cfg 0:0 --rscript ~/run_binary_sink.py
+
+
+
+then after the run is done (or while it is running), one can run the following to generate the plots:
+
+.. code-block:: bash
+
+    python make_plots.py
+
+
 """
 
 import numpy as np
-
 import shamrock
+import matplotlib.pyplot as plt
 
 # %%
 # Use shamrock documentation style for matplotlib
@@ -26,6 +52,19 @@ codeu = shamrock.UnitSystem(
 )
 ucte = shamrock.Constants(codeu)
 G = ucte.G()
+eta_sink = 0.5  # Sink accretion radius factor
+
+# %%
+# Define the parameters of the binary
+m1 = 100.0
+m2 = 100.0
+a = 1.0
+e=0.9
+N_period=100 #Number of the Newtonian periods for the simulation
+
+
+T=2 * np.pi * np.sqrt(a**3 / (G * (m1 + m2))) #periodof the binary
+t_simul=N_period*T
 
 
 # %%
@@ -36,10 +75,39 @@ def build_sink_sph_model(
     masses,
     accretion_radii,
     box_extent,
-    eta_sink=0.01,
+    eta_sink=eta_sink,
     cfl_force=0.01,
     cfl_cour=0.01,
 ):
+    """
+    
+Build an SPH model with sink particles.
+
+Parameters
+
+positions, velocities : array-like
+    Initial positions and velocities of the sink particles.
+masses : array-like
+    Masses of the sink particles.
+accretion_radii : array-like
+    Accretion radii of the sink particles.
+box_extent : float
+    Half-size of the cubic simulation box.
+eta_sink : float
+    Sink interaction parameter.
+cfl_force, cfl_cour : float
+    Timestep control parameters.
+
+Returns
+
+ctx : shamrock.Context
+    SHAMROCK simulation context.
+model : shamrock.Model
+    Configured SPH model.
+    
+    """
+
+
     ctx = shamrock.Context()
     ctx.pdata_layout_new()
 
@@ -51,18 +119,12 @@ def build_sink_sph_model(
 
     # Allow experimental features (required for self-gravity)
     shamrock.enable_experimental_features()
-
     cfg = model.gen_default_config()
-    cfg.set_sink_1pn(False)
+    cfg.set_sink_1pn(True)
 
     # Disable direct self-gravity in this simple example
     cfg.set_self_gravity_none()
-
-    cfg.set_artif_viscosity_Constant(
-        alpha_u=1.0,
-        alpha_AV=1.0,
-        beta_AV=2.0,
-    )
+    cfg.set_artif_viscosity_Constant(alpha_u=1.0, alpha_AV=1.0, beta_AV=2.0)
     cfg.set_particle_mass(1e-6)
     cfg.set_eos_isothermal(1.0)
     cfg.set_show_cfl_detail(True)
@@ -75,7 +137,6 @@ def build_sink_sph_model(
 
     model.set_solver_config(cfg)
 
-    # IMPORTANT:
     # Initialize the scheduler BEFORE adding sink particles.
     model.init_scheduler(int(1e7), 1)
 
@@ -106,6 +167,24 @@ def build_sink_sph_model(
 # %%
 # Extract sink positions from the model
 def get_sink_positions(model):
+    """
+
+Retrieve the positions and velocities of sink particles.
+
+Parameters
+
+model : shamrock.Model
+    SHAMROCK model containing the sink particles.
+
+Returns
+
+positions : list of tuple
+    Positions of the sink particles.
+velocities : list of tuple
+    Velocities of the sink particles.
+
+    """
+    
     sinks = model.get_sinks()
 
     positions = [tuple(sink["pos"]) for sink in sinks]
@@ -115,8 +194,24 @@ def get_sink_positions(model):
 
 
 # %%
-def correct_sink_velocities_zero_momentum(velocities, masses):
-    """Subtract center-of-mass velocity so total momentum vanishes."""
+def to_com_frame(velocities, masses):
+    """
+
+Correct sink velocities to ensure zero total momentum.
+
+Parameters
+
+velocities : array-like
+    Velocities of the sink particles.
+masses : array-like
+    Masses of the sink particles.
+
+Returns
+
+list of tuple
+    Corrected velocities with zero total momentum.
+    
+    """
     masses = np.asarray(masses)
     vels = np.asarray(velocities)
 
@@ -131,27 +226,29 @@ def correct_sink_velocities_zero_momentum(velocities, masses):
 # %%
 # Run a simple orbit evolution and collect sink snapshots
 def run_sim(model, max_time, use_dt=None):
-    """Evolve binary orbit until max_time."""
+    """
+    Run the simulation and record sink particle snapshots.
 
+    Parameters
+    ----------
+    model : shamrock.Model
+        SHAMROCK simulation model.
+    max_time : float
+        Maximum simulation time.
+    use_dt : float, optional
+        Fixed timestep. If None, the model uses its default timestep.
+
+    Returns
+    -------
+    list of dict
+        Snapshots containing the simulation time, sink positions
+        and sink velocities.
+    """
     snapshots = []
-    current_time = 0.0
 
-    # Print initial conditions
-    initial_sinks = model.get_sinks()
+    while model.get_time() < max_time:
 
-    print("\n=== INITIAL CONDITIONS ===")
-
-    for i, sink in enumerate(initial_sinks):
-        print(
-            f"Sink {i + 1}: "
-            f"pos={sink['pos']}, "
-            f"vel={sink['velocity']}, "
-            f"mass={sink['mass']}"
-        )
-
-    print()
-
-    while current_time < max_time:
+        current_time = model.get_time()
 
         if use_dt is None:
             model.timestep()
@@ -161,17 +258,13 @@ def run_sim(model, max_time, use_dt=None):
                 use_dt,
             )
 
-        current_time = model.get_time()
-
         positions, velocities = get_sink_positions(model)
 
-        snapshots.append(
-            {
-                "time": current_time,
-                "positions": positions,
-                "velocities": velocities,
-            }
-        )
+        snapshots.append({
+            "time": model.get_time(),
+            "positions": positions,
+            "velocities": velocities,
+        })
 
     return snapshots
 
@@ -179,7 +272,6 @@ def run_sim(model, max_time, use_dt=None):
 # %%
 # Plot complete orbital trajectories
 def plot_orbit_trajectory(snapshots, suptitle):
-    import matplotlib.pyplot as plt
 
     sinks_positions = np.array(
         [snap["positions"] for snap in snapshots]
@@ -236,18 +328,11 @@ def plot_orbit_trajectory(snapshots, suptitle):
     fig.tight_layout()
     plt.show()
 
-
-# %%
-# Binary orbit
-m1 = 100.0
-m2 = 10.0
-a = 1.0
-
 _x1, _x2, _v1, _v2 = shamrock.phys.get_binary_rotated(
     m1=m1,
     m2=m2,
     a=a,
-    e=0.8,
+    e=e,
     nu=0.0,
     G=G,
     roll=0.0,
@@ -261,12 +346,12 @@ ctx, model = build_sink_sph_model(
     masses=[m1, m2],
     accretion_radii=[1, 1],
     box_extent=3,
-    eta_sink=0.5,
+    eta_sink=eta_sink,
 )
 
 snapshots = run_sim(
     model,
-    50.0,
+    t_simul,
     use_dt=None,
 )
 

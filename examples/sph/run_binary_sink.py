@@ -254,7 +254,7 @@ def run_sim(model, max_time, use_dt=None):
             model.timestep()
         else:
             model.evolve_once_override_time(
-                current_time + use_dt,
+                current_time,
                 use_dt,
             )
 
@@ -272,6 +272,20 @@ def run_sim(model, max_time, use_dt=None):
 # %%
 # Plot complete orbital trajectories
 def plot_orbit_trajectory(snapshots, suptitle):
+    """
+    Plot the orbital trajectories of sink particles.
+
+    Parameters
+    
+    snapshots : list of dict
+        Simulation snapshots containing the time, sink positions and velocities.
+    suptitle : str
+        Title for the entire figure.
+
+    Returns
+    
+    None
+    """
 
     sinks_positions = np.array(
         [snap["positions"] for snap in snapshots]
@@ -327,6 +341,9 @@ def plot_orbit_trajectory(snapshots, suptitle):
 
     fig.tight_layout()
     plt.show()
+
+
+
 
 _x1, _x2, _v1, _v2 = shamrock.phys.get_binary_rotated(
     m1=m1,

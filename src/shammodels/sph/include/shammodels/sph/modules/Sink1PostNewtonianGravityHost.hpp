@@ -72,11 +72,15 @@ namespace shammodels::sph::modules {
                         continue;
                     }
 
+                    Tscal m2 = mass[j];
+                    if (m2 == Tscal{0}) {
+                        continue;
+                    }
+
                     Tvec rij = pos[i] - pos[j];
                     Tvec vij = vel[i] - vel[j];
                     
                     Tscal rij_scal = sycl::length(rij);
-                    Tscal m2 = mass[j];
                     Tscal m1 = mass[i];
                     Tscal M = m1 + m2;
                     Tscal eta = (m1 * m2) / (M * M);

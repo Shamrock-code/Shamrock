@@ -1601,6 +1601,7 @@ namespace shammodels::sph {
             // used for type checking
             {"kernel_id", kernel_id},
             {"type_id", type_id},
+            {"enable_sink_1pn", p.enable_sink_1pn},
             // scheduler config
             {"scheduler_config", p.scheduler_conf},
             // actual data stored in the json
@@ -1700,6 +1701,7 @@ namespace shammodels::sph {
         _get_to_if_contains("scheduler_config", p.scheduler_conf);
 
         // actual data stored in the json
+        p.enable_sink_1pn = j.value("enable_sink_1pn", false);
         _get_to_if_contains("gpart_mass", p.gpart_mass);
         _get_to_if_contains("cfl_config", p.cfl_config);
         _get_to_if_contains("unit_sys", p.unit_sys);

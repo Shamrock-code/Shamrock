@@ -13,7 +13,8 @@
  * @file Sink1PostNewtonianGravityHost.hpp
  * @author Timothée David--Cléris (tim.shamrock@proton.me)
  * @author Augustin Dartencet (augustin.dartencet@gmail.com)
- * @brief Adds 1PN correction to the gravitational acceleration of sink particles due to other sink particles.
+ * @brief Adds 1PN correction to the gravitational acceleration of sink particles due to other sink
+ * particles.
  */
 
 #include "shambase/stacktrace.hpp"
@@ -37,7 +38,8 @@
 namespace shammodels::sph::modules {
 
     /**
-     * @brief Adds 1PN correction to the gravitational acceleration of sink particles due to other sink particles.
+     * @brief Adds 1PN correction to the gravitational acceleration of sink particles due to other
+     * sink particles.
      *
      * Performs acc_ext[i] += -sum_j aij_1PN
      *
@@ -58,15 +60,15 @@ namespace shammodels::sph::modules {
 
             auto edges = get_edges();
 
-            Tscal G                        = edges.G.data;
-            Tscal c                        = edges.c.data;
-            Tscal epsilon                  = edges.epsilon.data;
-            Tscal dt                       = edges.dt.data;
-            const std::vector<Tvec> &pos   = edges.positions.data;
-            const std::vector<Tvec> &vel  = edges.velocities.data;
-            const std::vector<Tscal> &mass = edges.masses.data;
+            Tscal G                          = edges.G.data;
+            Tscal c                          = edges.c.data;
+            Tscal epsilon                    = edges.epsilon.data;
+            Tscal dt                         = edges.dt.data;
+            const std::vector<Tvec> &pos     = edges.positions.data;
+            const std::vector<Tvec> &vel     = edges.velocities.data;
+            const std::vector<Tscal> &mass   = edges.masses.data;
             const std::vector<Tvec> &acc_sph = edges.acc_sph.data;
-            std::vector<Tvec> &acc_ext     = edges.acc_ext.data;
+            std::vector<Tvec> &acc_ext       = edges.acc_ext.data;
 
             auto compute_acceleration = [&](const std::vector<Tvec> &velocities) {
                 std::vector<Tvec> acceleration(pos.size());
@@ -86,18 +88,18 @@ namespace shammodels::sph::modules {
                         Tvec vij = velocities[i] - velocities[j];
 
                         Tscal rij_scal = sycl::length(rij);
-                        Tscal m1 = mass[i];
-                        Tscal M = m1 + m2;
-                        Tscal eta = (m1 * m2) / (M * M);
-                        Tscal vij_nij = sycl::dot(vij, rij) / (rij_scal + epsilon);
-                        Tvec nij = rij / (rij_scal + epsilon);
-                        Tscal v2 = sycl::dot(vij, vij);
+                        Tscal m1       = mass[i];
+                        Tscal M        = m1 + m2;
+                        Tscal eta      = (m1 * m2) / (M * M);
+                        Tscal vij_nij  = sycl::dot(vij, rij) / (rij_scal + epsilon);
+                        Tvec nij       = rij / (rij_scal + epsilon);
+                        Tscal v2       = sycl::dot(vij, vij);
 
                         sum -= G * m2 / (c * c * (rij_scal * rij_scal + epsilon))
-                            * (((1 + 3 * eta) * v2 * nij)
-                               - 2.0 * (2 + eta) * G * M / (rij_scal + epsilon) * nij
-                               - 1.5 * eta * vij_nij * vij_nij * nij
-                               - 2.0 * (2 - eta) * vij_nij * vij);
+                               * (((1 + 3 * eta) * v2 * nij)
+                                  - 2.0 * (2 + eta) * G * M / (rij_scal + epsilon) * nij
+                                  - 1.5 * eta * vij_nij * vij_nij * nij
+                                  - 2.0 * (2 - eta) * vij_nij * vij);
                     }
                     acceleration[i] = sum;
                 }
@@ -117,7 +119,9 @@ namespace shammodels::sph::modules {
             }
         }
 
-        inline virtual std::string _impl_get_label() const { return "Sink1PostNewtonianGravityHost"; }
+        inline virtual std::string _impl_get_label() const {
+            return "Sink1PostNewtonianGravityHost";
+        }
 
         inline virtual std::string _impl_get_tex() const { return "TODO"; }
     };

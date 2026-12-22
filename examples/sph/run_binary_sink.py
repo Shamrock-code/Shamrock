@@ -1,5 +1,5 @@
 """
-Binary black hole dynamics with post-Newtonian corrections
+Binary sink dynamics with 1PN corrections
 =========================================================
 
 This example demonstrates the orbital dynamics of a binary system
@@ -10,14 +10,17 @@ post-Newtonian (PN) corrections on the binary dynamics.
 
 The following effects can be enabled in the solver configuration:
 
+Implemented:
 - 1PN: first-order post-Newtonian correction
+
+Not yet implemented:
 - SO: spin-orbit coupling
 - SS: spin-spin coupling
 - 2PN: second-order post-Newtonian correction
-- RR: radiation reaction
+- RR: radiation reaction            
 
 Input parameters:
-a, e, i, m1, m2, t_simul
+a, e, pitch, roll, yaw, m1, m2, t_simul
 
 Output:
 Orbital trajectories of the sink particles over the simulation time.
@@ -39,8 +42,8 @@ trajectories can be plotted using:
 
 import matplotlib.pyplot as plt
 import numpy as np
-
 import shamrock
+
 
 # %%
 # Use shamrock documentation style for matplotlib
@@ -69,7 +72,7 @@ e = 0.9
 N_period = 100  # Number of the Newtonian periods for the simulation
 
 
-T = 2 * np.pi * np.sqrt(a**3 / (G * (m1 + m2)))  # periodof the binary
+T = 2 * np.pi * np.sqrt(a**3 / (G * (m1 + m2)))  # period of the binary
 t_simul = N_period * T
 
 
@@ -197,37 +200,6 @@ def get_sink_positions(model):
 
     return positions, velocities
 
-
-# %%
-def to_com_frame(velocities, masses):
-    """
-
-    Correct sink velocities to ensure zero total momentum.
-
-    Parameters
-    ----------
-    velocities : array-like
-        Velocities of the sink particles.
-    masses : array-like
-        Masses of the sink particles.
-
-    Returns
-    -------
-    list of tuple
-        Corrected velocities with zero total momentum.
-
-    """
-    masses = np.asarray(masses)
-    vels = np.asarray(velocities)
-
-    v_com = np.sum(
-        masses[:, np.newaxis] * vels,
-        axis=0,
-    ) / np.sum(masses)
-
-    return [tuple(v - v_com) for v in vels]
-
-
 # %%
 # Run a simple orbit evolution and collect sink snapshots
 def run_sim(model, max_time, use_dt=None):
@@ -296,8 +268,6 @@ def plot_orbit_trajectory(snapshots, suptitle):
     sinks_positions = np.array([snap["positions"] for snap in snapshots])
 
     nstep, nsink, ndim = sinks_positions.shape
-
-    print(sinks_positions.shape)
 
     fig = plt.figure(figsize=(12, 5))
     fig.suptitle(suptitle)

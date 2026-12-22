@@ -637,6 +637,11 @@ struct shammodels::sph::SolverConfig {
 
     inline void set_particle_tracking(bool state) { track_particles_id = state; }
 
+    /// Enable first post-Newtonian corrections for pairwise sink gravity.
+    bool enable_sink_1pn = false;
+
+    inline void set_sink_1pn(bool state) { enable_sink_1pn = state; }
+
     /// Skip the ghost interfaces whose sender or receiver patch is empty
     bool filter_empty_patch_gz = false;
     inline void set_filter_empty_patch_gz(bool state) { filter_empty_patch_gz = state; }
@@ -1596,6 +1601,7 @@ namespace shammodels::sph {
             // used for type checking
             {"kernel_id", kernel_id},
             {"type_id", type_id},
+            {"enable_sink_1pn", p.enable_sink_1pn},
             // scheduler config
             {"scheduler_config", p.scheduler_conf},
             // actual data stored in the json
@@ -1695,6 +1701,7 @@ namespace shammodels::sph {
         _get_to_if_contains("scheduler_config", p.scheduler_conf);
 
         // actual data stored in the json
+        p.enable_sink_1pn = j.value("enable_sink_1pn", false);
         _get_to_if_contains("gpart_mass", p.gpart_mass);
         _get_to_if_contains("cfl_config", p.cfl_config);
         _get_to_if_contains("unit_sys", p.unit_sys);

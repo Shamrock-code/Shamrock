@@ -26,10 +26,10 @@
 #include "shammodels/common/amr/NeighGraphLinkField.hpp"
 #include "shammodels/ramses/GhostZoneData.hpp"
 #include "shammodels/ramses/modules/FindGhostLayerCandidates.hpp"
-#include "shammodels/ramses/modules/NodeBuildTrees.hpp"
+#include "shammodels/ramses/modules/NodeBuildCLBVH.hpp"
+#include "shammodels/ramses/solvegraph/CLBVHTreeEdge.hpp"
 #include "shammodels/ramses/solvegraph/NeighGraphLinkFieldEdge.hpp"
 #include "shammodels/ramses/solvegraph/OrientedAMRGraphEdge.hpp"
-#include "shammodels/ramses/solvegraph/TreeEdge.hpp"
 #include "shamrock/scheduler/ComputeField.hpp"
 #include "shamrock/scheduler/InterfacesUtility.hpp"
 #include "shamrock/scheduler/SerialPatchTree.hpp"
@@ -139,7 +139,7 @@ namespace shammodels::basegodunov {
 
         Component<shambase::DistributedData<shammath::AABB<TgridVec>>> merge_patch_bounds;
 
-        std::shared_ptr<solvergraph::TreeEdge<Tmorton, TgridVec>> trees;
+        std::shared_ptr<solvergraph::CLBVHTreeEdge<Tmorton, TgridVec>> trees;
 
         std::shared_ptr<shammodels::basegodunov::solvergraph::OrientedAMRGraphEdge<Tvec, TgridVec>>
             block_graph_edge;
@@ -156,7 +156,7 @@ namespace shammodels::basegodunov {
         std::shared_ptr<shamrock::solvergraph::INode> amr_criterion_sequence;
 
         std::shared_ptr<shamrock::solvergraph::OperationSequence> node_cons_to_prim;
-        std::shared_ptr<modules::NodeBuildTrees<Tmorton, TgridVec>> build_trees;
+        std::shared_ptr<modules::NodeBuildCLBVH<Tmorton, TgridVec>> build_trees;
 
         Component<SerialPatchTree<TgridVec>> serial_patch_tree;
 

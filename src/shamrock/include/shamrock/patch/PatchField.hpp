@@ -33,7 +33,7 @@ namespace shamrock::patch {
     };
 
     template<class T>
-    class PatchtreeField {
+    class PatchtreeFieldLegacy {
         public:
         std::unique_ptr<sycl::buffer<T>> internal_buf;
 

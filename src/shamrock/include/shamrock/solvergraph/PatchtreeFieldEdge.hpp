@@ -35,7 +35,7 @@ namespace shamrock::solvergraph {
         using IEdgeNamed::IEdgeNamed;
 
         /// The field on the patch tree nodes
-        shamrock::patch::PatchtreeField<T> patchtree_field;
+        shamrock::patch::PatchtreeFieldLegacy<T> patchtree_field;
 
         /// Get the underlying tree field buffer, throws if it is not allocated
         inline sycl::buffer<T> &get_buf() const {

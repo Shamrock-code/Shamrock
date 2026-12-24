@@ -61,7 +61,7 @@ condensed steps it runs:
 # toolchain, see below — and ccache)
 apt-get install -y libboost-context-dev libboost-fiber-dev llvm-20-dev \
   libclang-20-dev libomp-20-dev libopenmpi-dev openmpi-bin pre-commit \
-  clang-20 clangd-20 clang-tidy-20 ccache
+  clang-20 clangd-20 clang-tidy-20 ccache zstd
 
 # Submodules
 git submodule update --init --recursive
@@ -118,3 +118,34 @@ every session started from the snapshot; finish it with
 from the snapshot skip the pre-build even when it is incomplete (only the
 cache-building run is snapshotted, so redoing it there would only block
 session start); whatever is missing is built when first needed.
+
+## Claude Code in a Claude project: shared ccache
+
+Applies only when `/mnt/project-files` exists (a folder shared by all threads
+of a Claude project); otherwise skip this section and build as usual. A cold
+`shammake` takes ~40 min, a restored one ~1 min, so before the first build:
+
+```bash
+cd <repo root>
+# Needed in project threads: they start outside the repo, so the SessionStart
+# hook doesn't fire by itself. Installs packages, sets up build/, restores the
+# archive (~1 min; use a 10 min timeout). Safe to rerun.
+CLAUDE_CODE_REMOTE=true .claude/hooks/session-start.sh
+```
+
+Then build normally in `build/`, and after a **full** successful `shammake` run:
+
+```bash
+.claude/tools/shared-ccache.sh save
+```
+
+Always call `save`; the script decides whether to write. It replaces the
+archive only from a clean, up-to-date `main`, or from any branch when no
+archive matches the current clang and `ACPP_VERSION`. Otherwise it says why it
+skipped, which is not an error.
+
+- Keep the repo path and the `build` directory name unchanged: absolute paths
+  are part of the ccache key, so another path probably misses.
+- Never point `CCACHE_DIR` at `/mnt/project-files` (slow network mount, shared
+  by parallel threads), and don't write the archive by hand.
+- Each project has its own folder, so the first build in a project is cold.

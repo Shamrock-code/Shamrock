@@ -23,6 +23,7 @@
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -55,11 +56,14 @@ namespace shammodels::basegodunov {
         f64 threshold;
     };
 
+    /// Any of the refinement criteria
+    using AMRCrit
+        = std::variant<AMRCrit_Density, AMRCrit_PseudoGradient, AMRCrit_JeansLength, AMRCrit_Shear>;
+
     template<class Tvec, class TgridVec>
     struct AMRConfig {
 
-        using mode = std::
-            variant<AMRCrit_Density, AMRCrit_PseudoGradient, AMRCrit_JeansLength, AMRCrit_Shear>;
+        using mode = AMRCrit;
 
         /// Refinement criteria, no refinement if empty
         std::vector<mode> config = {};
@@ -107,64 +111,89 @@ namespace shammodels::basegodunov {
         }
     };
 
-    template<class Tvec, class TgridVec>
-    inline void amr_config_to_json(nlohmann::json &j, const AMRConfig<Tvec, TgridVec> &p) {
-        // composition of several criteria is not serialized yet
-        if (p.config.size() > 1) {
-            shambase::throw_unimplemented("serialization of several AMR criteria");
-        }
-
-        if (p.config.empty()) {
-            j = {{"type", "none"}};
-        } else if (const auto *cfg = std::get_if<AMRCrit_Density>(&p.config[0])) {
+    /// Dump a single refinement criterion, as an object tagged by its "type"
+    inline void amr_crit_to_json(nlohmann::json &j, const AMRCrit &crit) {
+        if (const auto *cfg = std::get_if<AMRCrit_Density>(&crit)) {
             j = {{"type", "density_based"}, {"crit_mass", cfg->crit_mass}};
-        } else if (const auto *cfg = std::get_if<AMRCrit_PseudoGradient>(&p.config[0])) {
+        } else if (const auto *cfg = std::get_if<AMRCrit_PseudoGradient>(&crit)) {
             j
                 = {{"type", "pseudo_gradient_based"},
                    {"error_min", cfg->error_min},
                    {"error_max", cfg->error_max}};
-        } else if (const auto *cfg = std::get_if<AMRCrit_JeansLength>(&p.config[0])) {
+        } else if (const auto *cfg = std::get_if<AMRCrit_JeansLength>(&crit)) {
             j = {{"type", "jeans_length_based"}, {"N_J", cfg->N_J}};
-        } else if (const auto *cfg = std::get_if<AMRCrit_Shear>(&p.config[0])) {
+        } else if (const auto *cfg = std::get_if<AMRCrit_Shear>(&crit)) {
             j = {{"type", "shear_based"}, {"threshold", cfg->threshold}};
         } else {
             shambase::throw_unimplemented();
         }
     }
 
-    template<class Tvec, class TgridVec>
-    inline void amr_config_from_json(const nlohmann::json &j, AMRConfig<Tvec, TgridVec> &p) {
+    /// Load a single refinement criterion dumped by amr_crit_to_json
+    inline AMRCrit amr_crit_from_json(const nlohmann::json &j) {
         const std::string type = j.at("type").get<std::string>();
-        p.clear_refine_crits();
-        if (type == "none") {
-            // no refinement criterion
-        } else if (type == "density_based") {
-            p.add_refine_crit(AMRCrit_Density{j.at("crit_mass").get<f64>()});
+        if (type == "density_based") {
+            return AMRCrit_Density{j.at("crit_mass").get<f64>()};
         } else if (type == "pseudo_gradient_based") {
-            p.add_refine_crit(
-                AMRCrit_PseudoGradient{
-                    .error_min = j.at("error_min").get<f64>(),
-                    .error_max = j.at("error_max").get<f64>()});
+            return AMRCrit_PseudoGradient{
+                .error_min = j.at("error_min").get<f64>(),
+                .error_max = j.at("error_max").get<f64>()};
         } else if (type == "jeans_length_based") {
-            p.add_refine_crit(AMRCrit_JeansLength{j.at("N_J").get<u32>()});
+            return AMRCrit_JeansLength{j.at("N_J").get<u32>()};
         } else if (type == "shear_based") {
-            p.add_refine_crit(AMRCrit_Shear{j.at("threshold").get<f64>()});
-        } else {
-            shambase::throw_with_loc<std::runtime_error>("Invalid AMR mode type: " + type);
+            return AMRCrit_Shear{j.at("threshold").get<f64>()};
         }
+        throw shambase::make_except_with_loc<std::runtime_error>("Invalid AMR mode type: " + type);
+    }
+
+    /// Dump the refinement criteria as an array (empty without refinement), in order
+    inline void amr_config_to_json(nlohmann::json &j, const std::vector<AMRCrit> &config) {
+        j = nlohmann::json::array();
+        for (const AMRCrit &crit : config) {
+            nlohmann::json crit_j;
+            amr_crit_to_json(crit_j, crit);
+            j.push_back(std::move(crit_j));
+        }
+    }
+
+    /**
+     * @brief Load the refinement criteria
+     *
+     * Configs dumped before the support of several criteria stored a single object instead of an
+     * array: either the only criterion, or {"type": "none"} without refinement. They are
+     * recognized by the "type" key, which an array can not have.
+     */
+    inline std::vector<AMRCrit> amr_config_from_json(const nlohmann::json &j) {
+        if (j.contains("type")) { // legacy format
+            if (j.at("type") == "none") {
+                return {};
+            }
+            return {amr_crit_from_json(j)};
+        }
+
+        if (!j.is_array()) {
+            shambase::throw_with_loc<std::runtime_error>(
+                "Invalid AMR config, expected an array of refinement criteria, got: " + j.dump());
+        }
+
+        std::vector<AMRCrit> config;
+        for (const nlohmann::json &crit_j : j) {
+            config.push_back(amr_crit_from_json(crit_j));
+        }
+        return config;
     }
 
     template<class Tvec, class TgridVec>
     inline void to_json(nlohmann::json &j, const AMRConfig<Tvec, TgridVec> &p) {
         nlohmann::json config_j;
-        amr_config_to_json(config_j, p);
+        amr_config_to_json(config_j, p.config);
         j = nlohmann::json{{"old_amr", p.old_amr}, {"config", config_j}};
     }
 
     template<class Tvec, class TgridVec>
     inline void from_json(const nlohmann::json &j, AMRConfig<Tvec, TgridVec> &p) {
         j.at("old_amr").get_to(p.old_amr);
-        amr_config_from_json(j.at("config"), p);
+        p.config = amr_config_from_json(j.at("config"));
     }
 
 } // namespace shammodels::basegodunov

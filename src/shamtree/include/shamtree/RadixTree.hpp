@@ -27,6 +27,7 @@
 #include "shamtree/TreeMortonCodes.hpp"
 #include "shamtree/TreeReducedMortonCodes.hpp"
 #include "shamtree/TreeStructure.hpp"
+#include "shamtree/interaction_crit.hpp"
 #include "shamtree/kernels/compute_ranges.hpp"
 #include "shamtree/kernels/convert_ranges.hpp"
 #include "shamtree/kernels/geometry_utils.hpp"
@@ -786,44 +787,6 @@ namespace tree_comm {
 // TODO move h iter thing + multipoles to a tree field class
 
 namespace walker {
-
-    namespace interaction_crit {
-        template<class vec3, class flt>
-        inline bool sph_radix_cell_crit(
-            vec3 xyz_a,
-            vec3 part_a_box_min,
-            vec3 part_a_box_max,
-            vec3 cur_cell_box_min,
-            vec3 cur_cell_box_max,
-            flt box_int_sz) {
-
-            vec3 inter_box_b_min = cur_cell_box_min - box_int_sz;
-            vec3 inter_box_b_max = cur_cell_box_max + box_int_sz;
-
-            return BBAA::cella_neigh_b(
-                       part_a_box_min, part_a_box_max, cur_cell_box_min, cur_cell_box_max)
-                   || BBAA::cella_neigh_b(xyz_a, xyz_a, inter_box_b_min, inter_box_b_max);
-        }
-
-        template<class vec3, class flt>
-        inline bool sph_cell_cell_crit(
-            vec3 cella_min,
-            vec3 cella_max,
-            vec3 cellb_min,
-            vec3 cellb_max,
-            flt rint_a,
-            flt rint_b) {
-
-            vec3 inter_box_a_min = cella_min - rint_a;
-            vec3 inter_box_a_max = cella_max + rint_a;
-
-            vec3 inter_box_b_min = cellb_min - rint_b;
-            vec3 inter_box_b_max = cellb_max + rint_b;
-
-            return BBAA::cella_neigh_b(inter_box_a_min, inter_box_a_max, cellb_min, cellb_max)
-                   || BBAA::cella_neigh_b(inter_box_b_min, inter_box_b_max, cella_min, cella_max);
-        }
-    } // namespace interaction_crit
 
     template<class u_morton, class vec3>
     class Radix_tree_accessor {

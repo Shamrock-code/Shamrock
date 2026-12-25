@@ -16,8 +16,13 @@
  */
 
 #include "shammodels/sph/modules/ParticleReordering.hpp"
+#include "shambackends/math.hpp"
+#include "shammath/AABB.hpp"
 #include "shammath/sphkernels.hpp"
-#include "shamtree/TreeMortonCodes.hpp"
+#include "shamsys/NodeInstance.hpp"
+#include "shamtree/MortonCodeSet.hpp"
+#include "shamtree/MortonCodeSortedSet.hpp"
+#include <stdexcept>
 
 template<class Tvec, class Tmorton, template<class> class SPHKernel>
 void shammodels::sph::modules::ParticleReordering<Tvec, Tmorton, SPHKernel>::reorder_particles() {
@@ -36,14 +41,29 @@ void shammodels::sph::modules::ParticleReordering<Tvec, Tmorton, SPHKernel>::reo
 
             shammath::CoordRange<Tvec> box = transf.to_obj_coord(cur_p);
 
-            shamrock::tree::TreeMortonCodes<Tmorton> builder;
-            builder.build(
-                shamsys::instance::get_compute_scheduler_ptr(),
-                box,
-                obj_count,
-                pos_field.get_buf());
+            if (obj_count > i32_max - 1) {
+                throw shambase::make_except_with_loc<std::invalid_argument>(
+                    "number of element in patch above i32_max-1");
+            }
 
-            pdat.index_remap(shambase::get_check_ref(builder.buf_particle_index_map), obj_count);
+            auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
+
+            // the sort requires a power of 2 length
+            u32 morton_count = sham::roundup_pow2_clz(obj_count);
+
+            shamtree::MortonCodeSortedSet<Tmorton, Tvec, dim> sorted_set
+                = shamtree::sort_morton_set(
+                    dev_sched,
+                    shamtree::morton_code_set_from_positions<Tmorton, Tvec, dim>(
+                        dev_sched,
+                        shammath::AABB<Tvec>{box.lower, box.upper},
+                        pos_field.get_buf(),
+                        obj_count,
+                        morton_count));
+
+            pdat.for_each_field_any([&](auto &field) {
+                field.index_remap(sorted_set.map_morton_id_to_obj_id, obj_count);
+            });
         }
     });
 }

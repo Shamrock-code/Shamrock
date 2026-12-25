@@ -12,8 +12,8 @@
  * @brief Check CompressedLeafBVH<u64, i64_3, 3> built on integer AMR blocks against the legacy
  * RadixTree, as used by the Ramses and Zeus solvers.
  *
- * The legacy path mirrors the Ramses `NodeBuildTrees` node: a `RadixTree<u64, i64_3>` built on
- * the block minimums, followed by `compute_cell_ibounding_box`, `convert_bounding_box` and a
+ * The legacy path mirrors the former Ramses `NodeBuildTrees` node: a `RadixTree<u64, i64_3>` built
+ * on the block minimums, followed by `compute_cell_ibounding_box`, `convert_bounding_box` and a
  * correction setting every cell AABB to the union of the `[block_min, block_max]` of the blocks
  * it contains. The new path is `CompressedLeafBVH::rebuild_from_position_range`. Both trees are
  * then traversed like the Ramses `FindBlockNeigh` node (one query per face direction) and the
@@ -122,7 +122,7 @@ namespace {
         return shuffled;
     }
 
-    /// Same bounding box as the Ramses NodeBuildTrees node (extent rounded up to a power of 2)
+    /// Same bounding box as the Ramses NodeBuildCLBVH node (extent rounded up to a power of 2)
     shammath::AABB<Tvec> get_tree_box(const BlockSet &blocks) {
         Tvec bmin = blocks.min[0];
         Tvec bmax = blocks.max[0];
@@ -164,8 +164,8 @@ namespace {
     /**
      * @brief Set the legacy tree cell AABBs to the union of the block ranges they contain
      *
-     * Host side equivalent of `__internal_correct_tree_bb` in Ramses `NodeBuildTrees.cpp` and of
-     * `AMRTree::correct_bounding_box` in Zeus: leaf AABB = union of its blocks `[min, max]`
+     * Host side equivalent of `__internal_correct_tree_bb` in the former Ramses `NodeBuildTrees`
+     * and of `AMRTree::correct_bounding_box` in Zeus: leaf AABB = union of its blocks `[min, max]`
      * (starting from the empty box [max_val, min_val], which an empty leaf keeps), internal
      * cells = union of their children.
      */
@@ -229,7 +229,7 @@ namespace {
         }
     }
 
-    /// Build the legacy tree the way the Ramses NodeBuildTrees node does
+    /// Build the legacy tree the way the former Ramses NodeBuildTrees node did
     RTree build_legacy_tree(
         const BlockSet &blocks,
         sham::DeviceBuffer<Tvec> &block_min,

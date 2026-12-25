@@ -24,8 +24,6 @@ namespace shammodels::basegodunov::solvergraph {
 
     /**
      * @brief Edge holding the AMR block trees, one CompressedLeafBVH per merged patch
-     *
-     * Same role as TreeEdge, using shamtree::CompressedLeafBVH instead of the legacy RadixTree.
      */
     template<class Umorton, class TgridVec>
     class CLBVHTreeEdge : public shamrock::solvergraph::IEdgeNamed {

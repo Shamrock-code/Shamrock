@@ -71,6 +71,9 @@ cfg.set_artif_viscosity_VaryingCD10(
 )
 cfg.set_boundary_periodic()
 cfg.set_eos_adiabatic(gamma)
+# The reference files were generated without particle reordering, and the comparison
+# is done particle by particle in memory order, which reordering would permute.
+cfg.set_enable_particle_reordering(False)
 cfg.print_status()
 model.set_solver_config(cfg)
 

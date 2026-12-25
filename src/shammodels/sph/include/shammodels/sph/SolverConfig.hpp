@@ -876,8 +876,11 @@ struct shammodels::sph::SolverConfig {
         smoothing_length_config.set_density_based_bisecting_nr();
     }
 
-    bool enable_particle_reordering = false;
+    // Reorder the particles every particle_reordering_step_freq steps if enabled
+
+    bool enable_particle_reordering = true;
     inline void set_enable_particle_reordering(bool enable) { enable_particle_reordering = enable; }
+
     u64 particle_reordering_step_freq = 1000;
     inline void set_particle_reordering_step_freq(u64 freq) {
         if (freq == 0) {

@@ -45,15 +45,14 @@ namespace shammodels::basegodunov::modules {
 
                   u32 obj_cnt = field_min.get_obj_cnt();
 
-                  // same as the legacy NodeBuildTrees: a merged patch without blocks has no
-                  // valid bounding box, and the CLBVH cannot be built on 0 objects
+                  // a merged patch without blocks has no valid bounding box, and the CLBVH
+                  // cannot be built on 0 objects
                   if (obj_cnt == 0) {
                       throw shambase::make_except_with_loc<std::invalid_argument>(sham::format(
                           "merged patch {} has no AMR block, cannot build its CLBVH", id));
                   }
 
-                  // same box as the legacy NodeBuildTrees: block range, extent rounded up to
-                  // a power of 2 on each axis
+                  // block range, extent rounded up to a power of 2 on each axis
                   TgridVec bmin = field_min.compute_min();
                   TgridVec bmax = field_max.compute_max();
 

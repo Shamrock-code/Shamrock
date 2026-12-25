@@ -1693,7 +1693,7 @@ void shammodels::sph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
             }
         });
 
-    PatchtreeField<Tscal> interactR_mpi_tree = sptree.make_patch_tree_field(
+    PatchtreeFieldLegacy<Tscal> interactR_mpi_tree = sptree.make_patch_tree_field_legacy(
         sched,
         shamsys::instance::get_compute_queue(),
         interactR_patch,

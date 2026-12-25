@@ -180,14 +180,14 @@ class SerialPatchTree {
     }
 
     template<class T, class Func>
-    inline shamrock::patch::PatchtreeField<T> make_patch_tree_field(
+    inline shamrock::patch::PatchtreeFieldLegacy<T> make_patch_tree_field_legacy(
         PatchScheduler &sched,
         sycl::queue &queue,
         const shamrock::patch::PatchField<T> &pfield,
         Func &&reducer) {
         __shamrock_stack_entry();
 
-        shamrock::patch::PatchtreeField<T> ptfield;
+        shamrock::patch::PatchtreeFieldLegacy<T> ptfield;
         ptfield.allocate(get_element_count());
 
         {

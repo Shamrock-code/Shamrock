@@ -218,7 +218,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             74.899,
@@ -244,6 +245,7 @@
             34.102,
             26.231,
             48.738,
+            null,
             null,
             null,
             null,
@@ -1500,6 +1502,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -1722,7 +1729,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             46.863,
@@ -1937,7 +1945,8 @@
             13.424,
             19.024,
             26.332,
-            15.352
+            15.352,
+            27.202
          ],
          "customdata": [
             [
@@ -3004,6 +3013,11 @@
                "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, hipsycl::sycl::vec&lt;$&gt;)",
                529,
                29
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, hipsycl::sycl::vec&lt;$&gt;)",
+               529,
+               51
             ]
          ],
          "connectgaps": false,
@@ -3226,7 +3240,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             34.783,
@@ -3252,6 +3267,7 @@
             16.457,
             13.086,
             23.414,
+            null,
             null,
             null,
             null,
@@ -4508,6 +4524,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -4730,7 +4751,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             26.429,
@@ -4945,7 +4967,8 @@
             7.183,
             10.292,
             14.285,
-            10.141
+            10.141,
+            16.121
          ],
          "customdata": [
             [
@@ -6012,6 +6035,11 @@
                "void validate_kernel_3d&lt;$&gt;(shammath::SPHKernelGen&lt;$&gt;::Tscal, shammath::SPHKernelGen&lt;$&gt;::Tscal, shammath::SPHKernelGen&lt;$&gt;::Tscal)",
                40,
                253
+            ],
+            [
+               "void validate_kernel_3d&lt;$&gt;(shammath::SPHKernelGen&lt;$&gt;::Tscal, shammath::SPHKernelGen&lt;$&gt;::Tscal, shammath::SPHKernelGen&lt;$&gt;::Tscal)",
+               40,
+               403
             ]
          ],
          "connectgaps": false,
@@ -6234,7 +6262,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             25.75,
@@ -6260,6 +6289,7 @@
             12.257,
             9.67,
             17.41,
+            null,
             null,
             null,
             null,
@@ -7516,6 +7546,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -7738,7 +7773,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             17.951,
@@ -7764,6 +7800,7 @@
             8.311,
             6.518,
             11.778,
+            null,
             null,
             null,
             null,
@@ -9020,6 +9057,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -9242,7 +9284,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             17.067,
@@ -9457,7 +9500,8 @@
             4.634,
             6.729,
             9.403,
-            5.222
+            5.222,
+            9.715
          ],
          "customdata": [
             [
@@ -10524,6 +10568,1522 @@
                "hipsycl::sycl::accessor&lt;$&gt;::init_host_buffer(hipsycl::rt::runtime*, bool)",
                216,
                24
+            ],
+            [
+               "hipsycl::sycl::accessor&lt;$&gt;::init_host_buffer(hipsycl::rt::runtime*, bool)",
+               216,
+               44
+            ]
+         ],
+         "connectgaps": false,
+         "hovertemplate": "%{customdata[0]}<br>%{x|%Y-%m-%d %H:%M UTC}<br>time: %{y:.1f} s (%{customdata[1]} times, avg %{customdata[2]} ms)<extra></extra>"
+      },
+      {
+         "type": "scatter",
+         "mode": "lines+markers",
+         "name": "shammodels::sph::Solver<$>::init_solver_graph",
+         "x": [
+            "2026-08-15T12:17:37Z",
+            "2026-08-15T18:30:03Z",
+            "2026-08-15T23:38:59Z",
+            "2026-08-16T17:04:41Z",
+            "2026-08-16T19:02:01Z",
+            "2026-08-17T00:34:05Z",
+            "2026-08-17T03:58:48Z",
+            "2026-08-17T08:05:26Z",
+            "2026-08-17T18:42:41Z",
+            "2026-08-17T23:57:01Z",
+            "2026-08-18T03:05:25Z",
+            "2026-08-18T12:55:21Z",
+            "2026-08-18T20:08:58Z",
+            "2026-08-18T22:10:05Z",
+            "2026-08-19T01:44:00Z",
+            "2026-08-19T15:21:03Z",
+            "2026-08-19T22:28:50Z",
+            "2026-08-20T04:05:51Z",
+            "2026-08-20T09:52:59Z",
+            "2026-08-20T14:48:57Z",
+            "2026-08-21T02:30:02Z",
+            "2026-08-21T05:04:21Z",
+            "2026-08-21T10:39:25Z",
+            "2026-08-21T14:23:46Z",
+            "2026-08-21T17:58:42Z",
+            "2026-08-21T20:40:23Z",
+            "2026-08-22T00:21:56Z",
+            "2026-08-23T00:50:58Z",
+            "2026-08-23T04:26:36Z",
+            "2026-08-23T16:02:39Z",
+            "2026-08-24T09:05:49Z",
+            "2026-08-24T17:28:50Z",
+            "2026-08-25T03:52:18Z",
+            "2026-08-25T16:43:29Z",
+            "2026-08-26T15:25:46Z",
+            "2026-08-27T08:11:30Z",
+            "2026-08-27T13:55:27Z",
+            "2026-08-27T19:36:52Z",
+            "2026-08-28T01:37:10Z",
+            "2026-08-28T09:38:19Z",
+            "2026-08-28T16:50:29Z",
+            "2026-08-28T22:30:12Z",
+            "2026-08-29T04:44:35Z",
+            "2026-08-29T06:50:42Z",
+            "2026-08-29T15:16:08Z",
+            "2026-08-29T19:59:56Z",
+            "2026-08-30T00:36:26Z",
+            "2026-08-30T09:01:29Z",
+            "2026-08-31T18:23:48Z",
+            "2026-08-31T21:36:51Z",
+            "2026-09-01T00:44:08Z",
+            "2026-09-01T02:32:48Z",
+            "2026-09-03T07:02:33Z",
+            "2026-09-03T12:47:06Z",
+            "2026-09-04T13:13:29Z",
+            "2026-09-04T16:39:08Z",
+            "2026-09-04T19:51:27Z",
+            "2026-09-04T22:10:58Z",
+            "2026-09-05T12:33:05Z",
+            "2026-09-08T01:35:45Z",
+            "2026-09-09T18:47:06Z",
+            "2026-09-10T18:12:48Z",
+            "2026-09-10T23:11:15Z",
+            "2026-09-11T18:20:59Z",
+            "2026-09-12T00:56:29Z",
+            "2026-09-12T12:42:31Z",
+            "2026-09-12T23:19:38Z",
+            "2026-09-15T10:20:11Z",
+            "2026-09-15T17:45:33Z",
+            "2026-09-15T21:28:52Z",
+            "2026-09-16T02:06:28Z",
+            "2026-09-16T04:38:18Z",
+            "2026-09-16T12:55:22Z",
+            "2026-09-17T19:41:09Z",
+            "2026-09-17T22:54:22Z",
+            "2026-09-18T01:55:04Z",
+            "2026-09-18T03:39:54Z",
+            "2026-09-18T09:08:49Z",
+            "2026-09-19T00:54:22Z",
+            "2026-09-19T04:19:09Z",
+            "2026-09-20T04:05:17Z",
+            "2026-09-20T09:59:22Z",
+            "2026-09-20T13:17:16Z",
+            "2026-09-20T23:54:04Z",
+            "2026-09-22T03:27:49Z",
+            "2026-09-23T07:14:24Z",
+            "2026-09-23T12:52:23Z",
+            "2026-09-23T19:27:32Z",
+            "2026-09-23T22:51:56Z",
+            "2026-09-24T02:07:52Z",
+            "2026-09-25T00:32:40Z",
+            "2026-09-25T09:22:52Z",
+            "2026-09-28T09:21:27Z",
+            "2026-09-28T23:56:02Z",
+            "2026-09-29T03:09:38Z",
+            "2026-09-29T05:09:20Z",
+            "2026-09-29T20:08:10Z",
+            "2026-09-30T01:33:50Z",
+            "2026-09-30T05:00:44Z",
+            "2026-09-30T16:16:14Z",
+            "2026-10-01T00:08:55Z",
+            "2026-10-01T15:48:23Z",
+            "2026-10-01T23:04:34Z",
+            "2026-10-02T22:44:34Z",
+            "2026-10-04T17:55:32Z",
+            "2026-10-04T22:22:38Z",
+            "2026-10-05T01:03:37Z",
+            "2026-10-06T04:11:11Z",
+            "2026-10-06T06:04:22Z",
+            "2026-10-06T11:24:26Z",
+            "2026-10-06T15:38:03Z",
+            "2026-10-06T22:27:37Z",
+            "2026-10-07T09:26:20Z",
+            "2026-10-08T12:12:47Z",
+            "2026-10-08T17:56:07Z",
+            "2026-10-09T00:50:06Z",
+            "2026-10-09T03:41:47Z",
+            "2026-10-09T05:49:59Z",
+            "2026-10-09T12:09:11Z",
+            "2026-10-10T16:41:27Z",
+            "2026-10-10T19:06:22Z",
+            "2026-10-11T16:57:13Z",
+            "2026-10-12T00:20:09Z",
+            "2026-10-12T20:11:47Z",
+            "2026-10-13T12:04:09Z",
+            "2026-10-13T16:40:21Z",
+            "2026-10-13T21:53:20Z",
+            "2026-10-14T09:15:17Z",
+            "2026-10-15T14:22:23Z",
+            "2026-10-15T19:18:20Z",
+            "2026-10-16T03:15:46Z",
+            "2026-10-16T05:27:37Z",
+            "2026-10-16T13:30:52Z",
+            "2026-10-16T20:15:55Z",
+            "2026-10-16T22:31:14Z",
+            "2026-10-20T02:41:24Z",
+            "2026-10-20T05:56:10Z",
+            "2026-10-20T18:48:19Z",
+            "2026-10-20T23:22:22Z",
+            "2026-10-21T02:21:12Z",
+            "2026-10-22T01:21:44Z",
+            "2026-10-22T12:59:19Z",
+            "2026-10-22T23:00:04Z",
+            "2026-10-23T01:08:55Z",
+            "2026-10-23T13:58:31Z",
+            "2026-10-23T20:09:39Z",
+            "2026-10-23T22:28:13Z",
+            "2026-10-24T15:31:38Z",
+            "2026-10-25T01:27:55Z",
+            "2026-10-25T14:06:07Z",
+            "2026-10-25T22:51:03Z",
+            "2026-10-26T01:09:17Z",
+            "2026-10-26T09:08:35Z",
+            "2026-10-26T15:09:19Z",
+            "2026-10-27T20:45:22Z",
+            "2026-10-27T23:13:47Z",
+            "2026-10-29T15:30:34Z",
+            "2026-10-30T23:02:34Z",
+            "2026-10-31T18:56:22Z",
+            "2026-11-01T03:16:01Z",
+            "2026-11-01T05:15:02Z",
+            "2026-11-01T17:52:43Z",
+            "2026-11-01T21:02:28Z",
+            "2026-11-02T01:18:34Z",
+            "2026-11-02T03:38:24Z",
+            "2026-11-02T15:42:11Z",
+            "2026-11-03T18:39:33Z",
+            "2026-11-03T21:30:46Z",
+            "2026-11-04T16:17:16Z",
+            "2026-11-05T21:39:54Z",
+            "2026-11-07T11:09:55Z",
+            "2026-11-08T02:59:24Z",
+            "2026-11-08T19:49:23Z",
+            "2026-11-09T01:10:50Z",
+            "2026-11-09T17:15:09Z",
+            "2026-11-10T22:25:33Z",
+            "2026-11-11T05:50:00Z",
+            "2026-11-11T13:09:06Z",
+            "2026-11-13T14:31:24Z",
+            "2026-11-14T22:02:01Z",
+            "2026-11-17T07:50:00Z",
+            "2026-11-17T21:57:14Z",
+            "2026-11-18T00:04:12Z",
+            "2026-11-20T20:16:59Z",
+            "2026-11-21T17:34:04Z",
+            "2026-11-22T01:39:11Z",
+            "2026-11-22T17:51:10Z",
+            "2026-11-23T00:19:24Z",
+            "2026-11-25T03:35:41Z",
+            "2026-11-25T07:11:07Z",
+            "2026-11-25T11:08:22Z",
+            "2026-11-26T01:56:59Z",
+            "2026-11-26T12:47:58Z",
+            "2026-11-27T19:08:50Z",
+            "2026-11-28T00:49:25Z",
+            "2026-11-29T19:37:14Z",
+            "2026-12-03T19:15:09Z",
+            "2026-12-04T09:51:32Z",
+            "2026-12-04T15:56:42Z",
+            "2026-12-04T19:43:46Z",
+            "2026-12-09T20:59:23Z",
+            "2026-12-09T23:18:30Z",
+            "2026-12-11T01:25:38Z",
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z",
+            "2026-12-12T17:50:48Z",
+            "2026-12-13T12:46:31Z",
+            "2026-12-14T01:47:05Z",
+            "2026-12-14T04:09:27Z",
+            "2026-12-15T16:03:10Z",
+            "2026-12-16T10:11:16Z",
+            "2026-12-17T11:21:40Z",
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
+         ],
+         "y": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            8.276,
+            7.142,
+            7.427,
+            5.884,
+            6.245,
+            6.659,
+            4.874,
+            6.386,
+            6.907,
+            9.054,
+            5.955,
+            7.22,
+            7.373,
+            7.924,
+            7.238,
+            7.383,
+            8.536,
+            6.573,
+            7.296,
+            7.703,
+            6.385,
+            6.53,
+            9.229,
+            7.105,
+            8.036,
+            5.069,
+            7.889,
+            4.826,
+            7.794,
+            7.794,
+            7.333,
+            8.017,
+            7.819,
+            9.005,
+            8.46,
+            9.466,
+            5.54,
+            7.506,
+            7.817,
+            7.421,
+            5.157,
+            8.451,
+            7.681,
+            7.82,
+            9.072,
+            7.059,
+            10.426,
+            6.679,
+            9.673,
+            11.708,
+            11.086,
+            9.702,
+            10.939,
+            9.382,
+            9.97,
+            10.037,
+            11.847,
+            12.592,
+            12.72,
+            11.891,
+            12.171,
+            11.422,
+            11.499,
+            9.139,
+            11.658,
+            10.636,
+            11.384,
+            11.47,
+            11.097,
+            8.007,
+            8.069,
+            11.391,
+            12.113,
+            9.262,
+            10.642,
+            10.215,
+            11.384,
+            8.356,
+            10.272,
+            11.553,
+            8.378,
+            11.524,
+            8.848,
+            9.737,
+            12.304,
+            10.216,
+            12.294,
+            16.253,
+            7.804,
+            11.656,
+            11.677,
+            11.458,
+            12.006,
+            6.636,
+            11.374,
+            9.796,
+            11.934,
+            12.432,
+            11.57,
+            13.096,
+            12.372,
+            12.067,
+            11.87,
+            11.438,
+            11.916,
+            12.943,
+            11.01,
+            12.214,
+            11.432,
+            11.455,
+            8.876,
+            12.152,
+            10.643,
+            12.357,
+            9.475,
+            12.493,
+            9.523,
+            10.155,
+            8.818,
+            14.362,
+            9.075,
+            12.593,
+            7.331,
+            11.381,
+            10.485,
+            10.078,
+            12.336,
+            10.969,
+            12.55,
+            12.45,
+            12.746,
+            11.802,
+            12.619,
+            13.168,
+            8.306,
+            13.147,
+            8.969,
+            12.829,
+            6.896,
+            12.359,
+            9.559,
+            7.469,
+            10.681,
+            11.041,
+            9.43,
+            11.636,
+            9.44,
+            8.425,
+            10.241,
+            7.749,
+            12.273,
+            12.709,
+            9.951,
+            10.198,
+            10.877,
+            13.759,
+            9.465,
+            9.029,
+            12.632,
+            10.924,
+            9.887,
+            14.688,
+            14.098,
+            13.576,
+            13.382,
+            9.291,
+            8.192,
+            9.201,
+            10.697,
+            11.917,
+            10.592,
+            9.451,
+            14.859,
+            15.406,
+            10.774,
+            15.151,
+            14.678,
+            11.431,
+            10.84,
+            16.021,
+            8.875,
+            14.148,
+            8.571,
+            13.121,
+            15.158,
+            10.781,
+            17.127
+         ],
+         "customdata": [
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1379
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1190
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1237
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               980
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1040
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1109
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               812
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1064
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1151
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1509
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               992
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1203
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1228
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1320
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1206
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1230
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1422
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1095
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1216
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1283
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1064
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1088
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1538
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1184
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1339
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               844
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1314
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               804
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1299
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1299
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1222
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1336
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1303
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1500
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1410
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1577
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               923
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1251
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1302
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1236
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               859
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1408
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1280
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1303
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1512
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1176
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1737
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1113
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1612
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1951
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1847
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1617
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1823
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1563
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1661
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1672
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1974
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2098
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2120
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1981
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2028
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1903
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1916
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1523
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1943
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1772
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1897
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1911
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1849
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1334
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1344
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1898
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2018
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1543
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1773
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1702
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1897
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1392
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1712
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1925
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1396
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1920
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1474
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1622
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2050
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1702
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2049
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2708
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1300
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1942
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1946
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1909
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2001
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1106
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1895
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1632
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1989
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2072
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1928
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2182
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2062
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2011
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1978
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1906
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1986
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2157
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1835
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2035
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1905
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1909
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1479
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2025
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1773
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2059
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1579
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2082
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1587
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1692
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1469
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2393
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1512
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2098
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1221
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1896
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1747
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1679
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2056
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1828
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2091
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2075
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2124
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1967
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2103
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2194
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1384
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2191
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1494
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2138
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1149
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2059
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1593
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1244
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1780
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1840
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1571
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1939
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1573
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1404
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1706
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1291
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2045
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2118
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1658
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1699
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1812
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2293
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1577
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1504
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2105
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1820
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1647
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2448
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2349
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2262
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2230
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1548
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1365
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1533
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1782
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1986
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1765
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1575
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2476
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2567
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1795
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2525
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2446
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1905
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1806
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2670
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1479
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2358
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1428
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2186
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2526
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               1796
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2854
             ]
          ],
          "connectgaps": false,
@@ -10746,7 +12306,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             16.012,
@@ -10776,6 +12337,7 @@
             7.3,
             7.094,
             7.456,
+            null,
             null,
             null,
             null,
@@ -12028,1510 +13590,11 @@
                null,
                null,
                null
-            ]
-         ],
-         "connectgaps": false,
-         "hovertemplate": "%{customdata[0]}<br>%{x|%Y-%m-%d %H:%M UTC}<br>time: %{y:.1f} s (%{customdata[1]} times, avg %{customdata[2]} ms)<extra></extra>"
-      },
-      {
-         "type": "scatter",
-         "mode": "lines+markers",
-         "name": "shammodels::sph::Solver<$>::init_solver_graph",
-         "x": [
-            "2026-08-15T12:17:37Z",
-            "2026-08-15T18:30:03Z",
-            "2026-08-15T23:38:59Z",
-            "2026-08-16T17:04:41Z",
-            "2026-08-16T19:02:01Z",
-            "2026-08-17T00:34:05Z",
-            "2026-08-17T03:58:48Z",
-            "2026-08-17T08:05:26Z",
-            "2026-08-17T18:42:41Z",
-            "2026-08-17T23:57:01Z",
-            "2026-08-18T03:05:25Z",
-            "2026-08-18T12:55:21Z",
-            "2026-08-18T20:08:58Z",
-            "2026-08-18T22:10:05Z",
-            "2026-08-19T01:44:00Z",
-            "2026-08-19T15:21:03Z",
-            "2026-08-19T22:28:50Z",
-            "2026-08-20T04:05:51Z",
-            "2026-08-20T09:52:59Z",
-            "2026-08-20T14:48:57Z",
-            "2026-08-21T02:30:02Z",
-            "2026-08-21T05:04:21Z",
-            "2026-08-21T10:39:25Z",
-            "2026-08-21T14:23:46Z",
-            "2026-08-21T17:58:42Z",
-            "2026-08-21T20:40:23Z",
-            "2026-08-22T00:21:56Z",
-            "2026-08-23T00:50:58Z",
-            "2026-08-23T04:26:36Z",
-            "2026-08-23T16:02:39Z",
-            "2026-08-24T09:05:49Z",
-            "2026-08-24T17:28:50Z",
-            "2026-08-25T03:52:18Z",
-            "2026-08-25T16:43:29Z",
-            "2026-08-26T15:25:46Z",
-            "2026-08-27T08:11:30Z",
-            "2026-08-27T13:55:27Z",
-            "2026-08-27T19:36:52Z",
-            "2026-08-28T01:37:10Z",
-            "2026-08-28T09:38:19Z",
-            "2026-08-28T16:50:29Z",
-            "2026-08-28T22:30:12Z",
-            "2026-08-29T04:44:35Z",
-            "2026-08-29T06:50:42Z",
-            "2026-08-29T15:16:08Z",
-            "2026-08-29T19:59:56Z",
-            "2026-08-30T00:36:26Z",
-            "2026-08-30T09:01:29Z",
-            "2026-08-31T18:23:48Z",
-            "2026-08-31T21:36:51Z",
-            "2026-09-01T00:44:08Z",
-            "2026-09-01T02:32:48Z",
-            "2026-09-03T07:02:33Z",
-            "2026-09-03T12:47:06Z",
-            "2026-09-04T13:13:29Z",
-            "2026-09-04T16:39:08Z",
-            "2026-09-04T19:51:27Z",
-            "2026-09-04T22:10:58Z",
-            "2026-09-05T12:33:05Z",
-            "2026-09-08T01:35:45Z",
-            "2026-09-09T18:47:06Z",
-            "2026-09-10T18:12:48Z",
-            "2026-09-10T23:11:15Z",
-            "2026-09-11T18:20:59Z",
-            "2026-09-12T00:56:29Z",
-            "2026-09-12T12:42:31Z",
-            "2026-09-12T23:19:38Z",
-            "2026-09-15T10:20:11Z",
-            "2026-09-15T17:45:33Z",
-            "2026-09-15T21:28:52Z",
-            "2026-09-16T02:06:28Z",
-            "2026-09-16T04:38:18Z",
-            "2026-09-16T12:55:22Z",
-            "2026-09-17T19:41:09Z",
-            "2026-09-17T22:54:22Z",
-            "2026-09-18T01:55:04Z",
-            "2026-09-18T03:39:54Z",
-            "2026-09-18T09:08:49Z",
-            "2026-09-19T00:54:22Z",
-            "2026-09-19T04:19:09Z",
-            "2026-09-20T04:05:17Z",
-            "2026-09-20T09:59:22Z",
-            "2026-09-20T13:17:16Z",
-            "2026-09-20T23:54:04Z",
-            "2026-09-22T03:27:49Z",
-            "2026-09-23T07:14:24Z",
-            "2026-09-23T12:52:23Z",
-            "2026-09-23T19:27:32Z",
-            "2026-09-23T22:51:56Z",
-            "2026-09-24T02:07:52Z",
-            "2026-09-25T00:32:40Z",
-            "2026-09-25T09:22:52Z",
-            "2026-09-28T09:21:27Z",
-            "2026-09-28T23:56:02Z",
-            "2026-09-29T03:09:38Z",
-            "2026-09-29T05:09:20Z",
-            "2026-09-29T20:08:10Z",
-            "2026-09-30T01:33:50Z",
-            "2026-09-30T05:00:44Z",
-            "2026-09-30T16:16:14Z",
-            "2026-10-01T00:08:55Z",
-            "2026-10-01T15:48:23Z",
-            "2026-10-01T23:04:34Z",
-            "2026-10-02T22:44:34Z",
-            "2026-10-04T17:55:32Z",
-            "2026-10-04T22:22:38Z",
-            "2026-10-05T01:03:37Z",
-            "2026-10-06T04:11:11Z",
-            "2026-10-06T06:04:22Z",
-            "2026-10-06T11:24:26Z",
-            "2026-10-06T15:38:03Z",
-            "2026-10-06T22:27:37Z",
-            "2026-10-07T09:26:20Z",
-            "2026-10-08T12:12:47Z",
-            "2026-10-08T17:56:07Z",
-            "2026-10-09T00:50:06Z",
-            "2026-10-09T03:41:47Z",
-            "2026-10-09T05:49:59Z",
-            "2026-10-09T12:09:11Z",
-            "2026-10-10T16:41:27Z",
-            "2026-10-10T19:06:22Z",
-            "2026-10-11T16:57:13Z",
-            "2026-10-12T00:20:09Z",
-            "2026-10-12T20:11:47Z",
-            "2026-10-13T12:04:09Z",
-            "2026-10-13T16:40:21Z",
-            "2026-10-13T21:53:20Z",
-            "2026-10-14T09:15:17Z",
-            "2026-10-15T14:22:23Z",
-            "2026-10-15T19:18:20Z",
-            "2026-10-16T03:15:46Z",
-            "2026-10-16T05:27:37Z",
-            "2026-10-16T13:30:52Z",
-            "2026-10-16T20:15:55Z",
-            "2026-10-16T22:31:14Z",
-            "2026-10-20T02:41:24Z",
-            "2026-10-20T05:56:10Z",
-            "2026-10-20T18:48:19Z",
-            "2026-10-20T23:22:22Z",
-            "2026-10-21T02:21:12Z",
-            "2026-10-22T01:21:44Z",
-            "2026-10-22T12:59:19Z",
-            "2026-10-22T23:00:04Z",
-            "2026-10-23T01:08:55Z",
-            "2026-10-23T13:58:31Z",
-            "2026-10-23T20:09:39Z",
-            "2026-10-23T22:28:13Z",
-            "2026-10-24T15:31:38Z",
-            "2026-10-25T01:27:55Z",
-            "2026-10-25T14:06:07Z",
-            "2026-10-25T22:51:03Z",
-            "2026-10-26T01:09:17Z",
-            "2026-10-26T09:08:35Z",
-            "2026-10-26T15:09:19Z",
-            "2026-10-27T20:45:22Z",
-            "2026-10-27T23:13:47Z",
-            "2026-10-29T15:30:34Z",
-            "2026-10-30T23:02:34Z",
-            "2026-10-31T18:56:22Z",
-            "2026-11-01T03:16:01Z",
-            "2026-11-01T05:15:02Z",
-            "2026-11-01T17:52:43Z",
-            "2026-11-01T21:02:28Z",
-            "2026-11-02T01:18:34Z",
-            "2026-11-02T03:38:24Z",
-            "2026-11-02T15:42:11Z",
-            "2026-11-03T18:39:33Z",
-            "2026-11-03T21:30:46Z",
-            "2026-11-04T16:17:16Z",
-            "2026-11-05T21:39:54Z",
-            "2026-11-07T11:09:55Z",
-            "2026-11-08T02:59:24Z",
-            "2026-11-08T19:49:23Z",
-            "2026-11-09T01:10:50Z",
-            "2026-11-09T17:15:09Z",
-            "2026-11-10T22:25:33Z",
-            "2026-11-11T05:50:00Z",
-            "2026-11-11T13:09:06Z",
-            "2026-11-13T14:31:24Z",
-            "2026-11-14T22:02:01Z",
-            "2026-11-17T07:50:00Z",
-            "2026-11-17T21:57:14Z",
-            "2026-11-18T00:04:12Z",
-            "2026-11-20T20:16:59Z",
-            "2026-11-21T17:34:04Z",
-            "2026-11-22T01:39:11Z",
-            "2026-11-22T17:51:10Z",
-            "2026-11-23T00:19:24Z",
-            "2026-11-25T03:35:41Z",
-            "2026-11-25T07:11:07Z",
-            "2026-11-25T11:08:22Z",
-            "2026-11-26T01:56:59Z",
-            "2026-11-26T12:47:58Z",
-            "2026-11-27T19:08:50Z",
-            "2026-11-28T00:49:25Z",
-            "2026-11-29T19:37:14Z",
-            "2026-12-03T19:15:09Z",
-            "2026-12-04T09:51:32Z",
-            "2026-12-04T15:56:42Z",
-            "2026-12-04T19:43:46Z",
-            "2026-12-09T20:59:23Z",
-            "2026-12-09T23:18:30Z",
-            "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z",
-            "2026-12-12T01:22:02Z",
-            "2026-12-12T17:50:48Z",
-            "2026-12-13T12:46:31Z",
-            "2026-12-14T01:47:05Z",
-            "2026-12-14T04:09:27Z",
-            "2026-12-15T16:03:10Z",
-            "2026-12-16T10:11:16Z",
-            "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
-         ],
-         "y": [
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            8.276,
-            7.142,
-            7.427,
-            5.884,
-            6.245,
-            6.659,
-            4.874,
-            6.386,
-            6.907,
-            9.054,
-            5.955,
-            7.22,
-            7.373,
-            7.924,
-            7.238,
-            7.383,
-            8.536,
-            6.573,
-            7.296,
-            7.703,
-            6.385,
-            6.53,
-            9.229,
-            7.105,
-            8.036,
-            5.069,
-            7.889,
-            4.826,
-            7.794,
-            7.794,
-            7.333,
-            8.017,
-            7.819,
-            9.005,
-            8.46,
-            9.466,
-            5.54,
-            7.506,
-            7.817,
-            7.421,
-            5.157,
-            8.451,
-            7.681,
-            7.82,
-            9.072,
-            7.059,
-            10.426,
-            6.679,
-            9.673,
-            11.708,
-            11.086,
-            9.702,
-            10.939,
-            9.382,
-            9.97,
-            10.037,
-            11.847,
-            12.592,
-            12.72,
-            11.891,
-            12.171,
-            11.422,
-            11.499,
-            9.139,
-            11.658,
-            10.636,
-            11.384,
-            11.47,
-            11.097,
-            8.007,
-            8.069,
-            11.391,
-            12.113,
-            9.262,
-            10.642,
-            10.215,
-            11.384,
-            8.356,
-            10.272,
-            11.553,
-            8.378,
-            11.524,
-            8.848,
-            9.737,
-            12.304,
-            10.216,
-            12.294,
-            16.253,
-            7.804,
-            11.656,
-            11.677,
-            11.458,
-            12.006,
-            6.636,
-            11.374,
-            9.796,
-            11.934,
-            12.432,
-            11.57,
-            13.096,
-            12.372,
-            12.067,
-            11.87,
-            11.438,
-            11.916,
-            12.943,
-            11.01,
-            12.214,
-            11.432,
-            11.455,
-            8.876,
-            12.152,
-            10.643,
-            12.357,
-            9.475,
-            12.493,
-            9.523,
-            10.155,
-            8.818,
-            14.362,
-            9.075,
-            12.593,
-            7.331,
-            11.381,
-            10.485,
-            10.078,
-            12.336,
-            10.969,
-            12.55,
-            12.45,
-            12.746,
-            11.802,
-            12.619,
-            13.168,
-            8.306,
-            13.147,
-            8.969,
-            12.829,
-            6.896,
-            12.359,
-            9.559,
-            7.469,
-            10.681,
-            11.041,
-            9.43,
-            11.636,
-            9.44,
-            8.425,
-            10.241,
-            7.749,
-            12.273,
-            12.709,
-            9.951,
-            10.198,
-            10.877,
-            13.759,
-            9.465,
-            9.029,
-            12.632,
-            10.924,
-            9.887,
-            14.688,
-            14.098,
-            13.576,
-            13.382,
-            9.291,
-            8.192,
-            9.201,
-            10.697,
-            11.917,
-            10.592,
-            9.451,
-            14.859,
-            15.406,
-            10.774,
-            15.151,
-            14.678,
-            11.431,
-            10.84,
-            16.021,
-            8.875,
-            14.148,
-            8.571,
-            13.121,
-            15.158,
-            10.781
-         ],
-         "customdata": [
-            [
-               null,
-               null,
-               null
             ],
             [
                null,
                null,
                null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1379
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1190
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1237
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               980
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1040
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1109
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               812
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1064
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1151
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1509
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               992
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1203
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1228
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1320
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1206
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1230
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1422
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1095
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1216
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1283
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1064
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1088
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1538
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1184
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1339
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               844
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1314
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               804
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1299
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1299
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1222
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1336
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1303
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1500
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1410
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1577
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               923
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1251
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1302
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1236
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               859
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1408
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1280
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1303
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1512
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1176
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1737
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1113
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1612
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1951
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1847
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1617
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1823
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1563
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1661
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1672
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1974
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2098
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2120
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1981
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2028
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1903
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1916
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1523
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1943
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1772
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1897
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1911
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1849
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1334
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1344
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1898
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2018
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1543
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1773
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1702
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1897
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1392
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1712
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1925
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1396
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1920
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1474
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1622
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2050
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1702
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2049
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2708
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1300
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1942
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1946
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1909
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2001
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1106
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1895
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1632
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1989
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2072
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1928
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2182
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2062
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2011
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1978
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1906
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1986
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2157
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1835
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2035
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1905
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1909
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1479
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2025
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1773
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2059
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1579
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2082
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1587
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1692
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1469
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2393
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1512
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2098
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1221
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1896
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1747
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1679
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2056
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1828
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2091
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2075
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2124
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1967
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2103
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2194
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1384
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2191
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1494
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2138
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1149
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2059
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1593
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1244
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1780
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1840
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1571
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1939
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1573
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1404
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1706
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1291
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2045
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2118
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1658
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1699
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1812
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2293
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1577
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1504
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2105
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1820
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1647
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2448
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2349
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2262
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2230
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1548
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1365
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1533
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1782
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1986
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1765
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1575
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2476
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2567
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1795
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2525
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2446
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1905
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1806
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2670
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1479
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2358
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1428
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2186
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               2526
-            ],
-            [
-               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
-               6,
-               1796
             ]
          ],
          "connectgaps": false,
@@ -13754,7 +13817,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             16.251,
@@ -13780,6 +13844,7 @@
             7.601,
             6.061,
             10.922,
+            null,
             null,
             null,
             null,
@@ -15036,6 +15101,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -15258,7 +15328,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             16.172,
@@ -15473,7 +15544,8 @@
             4.991,
             7.264,
             8.175,
-            7.039
+            7.039,
+            10.21
          ],
          "customdata": [
             [
@@ -16540,6 +16612,11 @@
                "void test_karras_alg&lt;$&gt;()",
                2,
                3519
+            ],
+            [
+               "void test_karras_alg&lt;$&gt;()",
+               2,
+               5105
             ]
          ],
          "connectgaps": false,
@@ -16762,7 +16839,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             null,
@@ -16977,7 +17055,8 @@
             6.612,
             8.956,
             12.488,
-            7.772
+            7.772,
+            13.476
          ],
          "customdata": [
             [
@@ -18044,6 +18123,11 @@
                "decltype(fp0.out()) fmt::v11::range_formatter&lt;$&gt;::format&lt;$&gt;(std::vector&lt;$&gt; const&amp;, fmt::v11::context&amp;) const",
                340,
                22
+            ],
+            [
+               "decltype(fp0.out()) fmt::v11::range_formatter&lt;$&gt;::format&lt;$&gt;(std::vector&lt;$&gt; const&amp;, fmt::v11::context&amp;) const",
+               340,
+               39
             ]
          ],
          "connectgaps": false,
@@ -18266,7 +18350,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             null,
@@ -18481,7 +18566,8 @@
             6.449,
             9.432,
             12.069,
-            7.463
+            7.463,
+            12.887
          ],
          "customdata": [
             [
@@ -19548,6 +19634,11 @@
                "shammodels::sph::Solver&lt;$&gt;::evolve_once()",
                6,
                1243
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::evolve_once()",
+               6,
+               2147
             ]
          ],
          "connectgaps": false,
@@ -19770,7 +19861,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             null,
@@ -19985,7 +20077,8 @@
             5.189,
             7.325,
             10.385,
-            6.301
+            6.301,
+            10.615
          ],
          "customdata": [
             [
@@ -21052,6 +21145,11 @@
                "void validate_f3d_integ_z_symmetric&lt;$&gt;()",
                160,
                39
+            ],
+            [
+               "void validate_f3d_integ_z_symmetric&lt;$&gt;()",
+               160,
+               66
             ]
          ],
          "connectgaps": false,
@@ -21274,13 +21372,15 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             null,
             null,
             null,
             10.013,
+            null,
             null,
             null,
             null,
@@ -22556,6 +22656,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -22778,7 +22883,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             null,
@@ -22993,7 +23099,8 @@
             4.765,
             6.619,
             9.266,
-            5.37
+            5.37,
+            9.624
          ],
          "customdata": [
             [
@@ -24060,6 +24167,11 @@
                "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, unsigned int)",
                189,
                28
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, unsigned int)",
+               189,
+               50
             ]
          ],
          "connectgaps": false,
@@ -24282,7 +24394,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             null,
@@ -24302,6 +24415,7 @@
             null,
             null,
             9.176,
+            null,
             null,
             null,
             null,
@@ -25564,6 +25678,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -25786,7 +25905,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             null,
@@ -26001,7 +26121,8 @@
             4.349,
             6.013,
             8.488,
-            4.984
+            4.984,
+            8.721
          ],
          "customdata": [
             [
@@ -27068,6 +27189,11 @@
                "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
                169,
                29
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               169,
+               51
             ]
          ],
          "connectgaps": false,
@@ -27290,7 +27416,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             null,
@@ -27471,6 +27598,7 @@
             null,
             null,
             7.672,
+            null,
             null,
             null,
             null,
@@ -28572,6 +28700,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -28794,7 +28927,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             null,
@@ -28848,6 +28982,7 @@
             null,
             null,
             6.154,
+            null,
             null,
             null,
             null,
@@ -30076,6 +30211,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -30298,7 +30438,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             null,
@@ -30507,6 +30648,7 @@
             null,
             null,
             6.053,
+            null,
             null,
             null,
             null,
@@ -31580,6 +31722,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -31802,7 +31949,8 @@
             "2026-12-15T16:03:10Z",
             "2026-12-16T10:11:16Z",
             "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z"
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z"
          ],
          "y": [
             null,
@@ -31839,6 +31987,7 @@
             null,
             null,
             4.865,
+            null,
             null,
             null,
             null,
@@ -32189,6 +32338,11 @@
                "pybind11::cpp_function::initialize_generic(std::unique_ptr&lt;$&gt;&amp;&amp;, char const*, std::type_info const* const*, unsigned long)",
                39,
                124
+            ],
+            [
+               null,
+               null,
+               null
             ],
             [
                null,

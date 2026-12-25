@@ -465,8 +465,8 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
             AMRBlock::block_size * ndust, "vel_dust", "{\\mathbf{v}_{\\rm dust}}");
     }
 
-    storage.trees
-        = std::make_shared<solvergraph::TreeEdge<u_morton, TgridVec>>("trees", "\\text{trees}");
+    storage.trees = std::make_shared<solvergraph::CLBVHTreeEdge<u_morton, TgridVec>>(
+        "trees", "\\text{trees}");
 
     storage.block_graph_edge = std::make_shared<
         shammodels::basegodunov::solvergraph::OrientedAMRGraphEdge<Tvec, TgridVec>>(
@@ -980,7 +980,7 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::init_solver_graph() {
 
     { // build trees
 
-        modules::NodeBuildTrees<u_morton, TgridVec> node{};
+        modules::NodeBuildCLBVH<u_morton, TgridVec> node{};
         node.set_edges(
             storage.block_counts_with_ghost,
             storage.refs_block_min,

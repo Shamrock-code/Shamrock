@@ -15,63 +15,82 @@
  */
 
 #include "shambase/stacktrace.hpp"
-#include "shamalgs/details/numeric/numeric.hpp"
+#include "shambackends/DeviceBuffer.hpp"
+#include "shambackends/EventList.hpp"
 #include "shammath/AABB.hpp"
 #include "shammodels/ramses/modules/FindBlockNeigh.hpp"
 #include "shammodels/ramses/modules/details/compute_neigh_graph.hpp"
 #include "shamrock/patch/PatchDataField.hpp"
-#include "shamtree/TreeTraversal.hpp"
+#include "shamtree/CLBVHObjectIterator.hpp"
 
 namespace shammodels::basegodunov::modules {
 
     template<class Tvec, class TgridVec, class Tmorton>
     class FindBlockNeigh<Tvec, TgridVec, Tmorton>::AMRBlockFinder {
         public:
-        shamrock::tree::ObjectIterator<Tmorton, TgridVec> block_looper;
-
-        sycl::accessor<TgridVec, 1, sycl::access::mode::read, sycl::target::device> acc_block_min;
-        sycl::accessor<TgridVec, 1, sycl::access::mode::read, sycl::target::device> acc_block_max;
-
+        shamtree::CLBVHObjectIterator<Tmorton, TgridVec, 3> block_looper;
+        const sham::DeviceBuffer<TgridVec> &buf_block_min;
+        const sham::DeviceBuffer<TgridVec> &buf_block_max;
         TgridVec dir_offset;
 
         AMRBlockFinder(
-            sycl::handler &cgh,
             const RTree &tree,
-            sycl::buffer<TgridVec> &buf_block_min,
-            sycl::buffer<TgridVec> &buf_block_max,
+            const sham::DeviceBuffer<TgridVec> &buf_block_min,
+            const sham::DeviceBuffer<TgridVec> &buf_block_max,
             TgridVec dir_offset)
-            : block_looper(tree, cgh), acc_block_min{buf_block_min, cgh, sycl::read_only},
-              acc_block_max{buf_block_max, cgh, sycl::read_only},
-              dir_offset(std::move(dir_offset)) {}
+            : block_looper(tree.get_object_iterator()), buf_block_min(buf_block_min),
+              buf_block_max(buf_block_max), dir_offset(dir_offset) {}
 
-        template<class IndexFunctor>
-        void for_each_other_index(u32 id_a, IndexFunctor &&fct) const {
-
-            // current block AABB
-            shammath::AABB<TgridVec> block_aabb{acc_block_min[id_a], acc_block_max[id_a]};
-
-            // The wanted AABB (the block we look for)
-            shammath::AABB<TgridVec> check_aabb{
-                block_aabb.lower + dir_offset, block_aabb.upper + dir_offset};
-
-            block_looper.rtree_for(
-                [&](u32 node_id, TgridVec bmin, TgridVec bmax) -> bool {
-                    return shammath::AABB<TgridVec>{bmin, bmax}
-                        .get_intersect(check_aabb)
-                        .is_volume_not_null();
-                },
-                [&](u32 id_b) {
-                    bool interact
-                        = shammath::AABB<TgridVec>{acc_block_min[id_b], acc_block_max[id_b]}
-                              .get_intersect(check_aabb)
-                              .is_volume_not_null()
-                          && id_b != id_a;
-
-                    if (interact) {
-                        fct(id_b);
-                    }
-                });
+        struct ro_access;
+        inline ro_access get_read_access(sham::EventList &deps) const {
+            return {
+                block_looper.get_read_access(deps),
+                buf_block_min.get_read_access(deps),
+                buf_block_max.get_read_access(deps),
+                dir_offset};
         }
+
+        inline void complete_event_state(sycl::event e) const {
+            block_looper.complete_event_state(e);
+            buf_block_min.complete_event_state(e);
+            buf_block_max.complete_event_state(e);
+        }
+
+        struct ro_access {
+            typename shamtree::CLBVHObjectIterator<Tmorton, TgridVec, 3>::acc block_looper;
+
+            const TgridVec *acc_block_min;
+            const TgridVec *acc_block_max;
+
+            TgridVec dir_offset;
+
+            template<class IndexFunctor>
+            void for_each_other_index(u32 id_a, IndexFunctor &&fct) const {
+
+                // current block AABB
+                shammath::AABB<TgridVec> block_aabb{acc_block_min[id_a], acc_block_max[id_a]};
+
+                // The wanted AABB (the block we look for)
+                shammath::AABB<TgridVec> check_aabb{
+                    block_aabb.lower + dir_offset, block_aabb.upper + dir_offset};
+
+                block_looper.rtree_for(
+                    [&](u32 node_id, shammath::AABB<TgridVec> node_aabb) -> bool {
+                        return node_aabb.get_intersect(check_aabb).is_volume_not_null();
+                    },
+                    [&](u32 id_b) {
+                        bool interact
+                            = shammath::AABB<TgridVec>{acc_block_min[id_b], acc_block_max[id_b]}
+                                  .get_intersect(check_aabb)
+                                  .is_volume_not_null()
+                              && id_b != id_a;
+
+                        if (interact) {
+                            fct(id_b);
+                        }
+                    });
+            }
+        };
     };
 
     template<class Tvec, class TgridVec, class Tmorton>
@@ -86,35 +105,21 @@ namespace shammodels::basegodunov::modules {
         shambase::DistributedData<OrientedAMRGraph> graph;
 
         edges.trees.trees.for_each([&](u64 id, const RTree &tree) {
-            u32 leaf_count          = tree.tree_reduced_morton_codes.tree_leaf_count;
-            u32 internal_cell_count = tree.tree_struct.internal_cell_count;
-            u32 tot_count           = leaf_count + internal_cell_count;
-
             OrientedAMRGraph result;
-
-            sham::DeviceQueue &q = shamsys::instance::get_compute_scheduler().get_queue();
-
-            sycl::buffer<TgridVec> &tree_bmin
-                = shambase::get_check_ref(tree.tree_cell_ranges.buf_pos_min_cell_flt);
-            sycl::buffer<TgridVec> &tree_bmax
-                = shambase::get_check_ref(tree.tree_cell_ranges.buf_pos_max_cell_flt);
 
             PatchDataField<TgridVec> &block_min = edges.spans_block_min.get_refs().get(id);
             PatchDataField<TgridVec> &block_max = edges.spans_block_max.get_refs().get(id);
-
-            sycl::buffer<TgridVec> buf_block_min_sycl = block_min.get_buf().copy_to_sycl_buffer();
-            sycl::buffer<TgridVec> buf_block_max_sycl = block_max.get_buf().copy_to_sycl_buffer();
 
             for (u32 dir = 0; dir < 6; dir++) {
 
                 TgridVec dir_offset = result.offset_check[dir];
 
-                AMRGraph rslt = details::compute_neigh_graph_deprecated<AMRBlockFinder>(
+                AMRGraph rslt = details::compute_neigh_graph<AMRBlockFinder>(
                     shamsys::instance::get_compute_scheduler_ptr(),
                     edges.sizes.indexes.get(id),
                     tree,
-                    buf_block_min_sycl,
-                    buf_block_max_sycl,
+                    block_min.get_buf(),
+                    block_max.get_buf(),
                     dir_offset);
 
                 shamlog_debug_ln(

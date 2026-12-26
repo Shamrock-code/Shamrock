@@ -171,8 +171,13 @@ jobs:
     # run always except for cancel, and only when full CI ran
     if: ${{ always() && !cancelled() && (contains(github.event.pull_request.labels.*.name, 'full-ci') || startsWith(github.head_ref, 'mergify/merge-queue/') || contains(github.head_ref, 'merge-queue')) }}
     runs-on: ubuntu-latest
+    permissions:
+      actions: read # list the jobs of this run
+      checks: read # read their annotations
     steps:
     - name: Status summary
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         if [ "${{ needs.check_skip_ci.result }}" != "success" ]; then
           echo "[skip-ci] check did not succeed (result: ${{ needs.check_skip_ci.result }})."
@@ -183,8 +188,22 @@ jobs:
           exit 0
         fi
         if [ "${{ needs.main_workflow.result }}" != "success" ]; then
-          echo "CI did not succeed (result: ${{ needs.main_workflow.result }})."
-          exit 1
+          # Tolerate macOS jobs that GitHub never gave a runner; anything else fails.
+          bad="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '
+            .jobs[] | select(.name | startswith("CI / "))
+            | select(.conclusion != "success" and .conclusion != "skipped") | "\(.id) \(.name)"')"
+          failed=0
+          while read -r id name; do
+            if [[ "$name" != "CI / Tests / MacOS"* ]] ||
+              ! gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message' | grep "not acquired by Runner"; then
+              echo "CI did not succeed (result: ${{ needs.main_workflow.result }}, job: $name)."
+              failed=1
+            else
+              echo "::warning::Ignored, no runner available: $name"
+            fi
+          done <<<"$bad"
+          # upload_metrics_history is skipped in this case, so do not check it.
+          exit "$failed"
         fi
         if [ "${{ needs.upload_metrics_history.result }}" != "success" ]; then
           echo "Upload metrics history did not succeed (result: ${{ needs.upload_metrics_history.result }})."

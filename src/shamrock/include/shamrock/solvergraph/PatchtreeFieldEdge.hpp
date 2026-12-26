@@ -17,9 +17,13 @@
  */
 
 #include "shambase/exception.hpp"
+#include "shambackends/DeviceBuffer.hpp"
+#include "shambackends/DeviceScheduler.hpp"
 #include "shamrock/patch/PatchField.hpp"
 #include "shamsolvergraph/edge/IEdgeNamed.hpp"
 #include <stdexcept>
+#include <string>
+#include <utility>
 
 namespace shamrock::solvergraph {
 
@@ -32,17 +36,21 @@ namespace shamrock::solvergraph {
     template<class T>
     class PatchtreeFieldEdge : public IEdgeNamed {
         public:
-        using IEdgeNamed::IEdgeNamed;
+        /// Make an edge holding an empty field, whose buffer lives on the device of `dev_sched`
+        PatchtreeFieldEdge(
+            std::string name, std::string texsymbol, sham::DeviceScheduler_ptr dev_sched)
+            : IEdgeNamed(std::move(name), std::move(texsymbol)),
+              patchtree_field(std::move(dev_sched)) {}
 
         /// The field on the patch tree nodes
-        shamrock::patch::PatchtreeFieldLegacy<T> patchtree_field;
+        shamrock::patch::PatchtreeField<T> patchtree_field;
 
         /// Get the underlying tree field buffer, throws if it is not allocated
-        inline sycl::buffer<T> &get_buf() const {
-            if (!bool(patchtree_field.internal_buf)) {
+        inline const sham::DeviceBuffer<T> &get_buf() const {
+            if (patchtree_field.internal_buf.is_empty()) {
                 shambase::throw_with_loc<std::runtime_error>("Patch tree field not set");
             }
-            return *patchtree_field.internal_buf;
+            return patchtree_field.internal_buf;
         }
 
         inline void free_alloc() { patchtree_field.reset(); };

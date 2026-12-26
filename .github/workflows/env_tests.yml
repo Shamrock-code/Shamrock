@@ -229,6 +229,7 @@ jobs:
       options: ${{ matrix.docker_options }}
 
     strategy:
+      fail-fast: false
       matrix: ${{ fromJSON(needs.set_matrix.outputs.matrix) }}
 
     # In docker containers GitHub Actions defaults to sh, so set bash here.

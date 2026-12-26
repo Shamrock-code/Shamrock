@@ -21,6 +21,8 @@
 
 #include "shambase/memory.hpp"
 #include "shambase/stacktrace.hpp"
+#include "shambackends/DeviceBuffer.hpp"
+#include "shambackends/kernel_call.hpp"
 #include "shamrock/patch/PatchField.hpp"
 #include "shamrock/scheduler/PatchScheduler.hpp"
 #include "shamrock/scheduler/PatchTree.hpp"
@@ -227,6 +229,81 @@ class SerialPatchTree {
                 });
             });
         }
+        return ptfield;
+    }
+
+    /**
+     * @brief Make a field on the tree nodes from a field on the patches
+     *
+     * The leaves get the value of their patch, and every other node the reduction of the values
+     * of its 8 childs. The tree buffers must be attached (see attach_buf).
+     *
+     * @param dev_sched device scheduler on which the field is allocated and computed
+     * @param pfield value of every (global) patch
+     * @param reducer functor returning the value of a node from the ones of its 8 childs (in order)
+     * @return the field, indexed like the serial tree
+     */
+    template<class T, class Func>
+    inline shamrock::patch::PatchtreeField<T> make_patch_tree_field(
+        const sham::DeviceScheduler_ptr &dev_sched,
+        const shamrock::patch::PatchField<T> &pfield,
+        Func &&reducer) {
+        __shamrock_stack_entry();
+
+        const u32 node_count = get_element_count();
+
+        // init reduction
+        std::vector<T> init_values(node_count);
+        {
+            __shamrock_stack_entry();
+            sycl::host_accessor lpid{
+                shambase::get_check_ref(linked_patch_ids_buf), sycl::read_only};
+
+#pragma omp parallel for
+            for (u64 idx = 0; idx < node_count; idx++) {
+                init_values[idx] = (lpid[idx] != u64_max) ? pfield.get(lpid[idx]) : T();
+            }
+        }
+
+        shamrock::patch::PatchtreeField<T> ptfield(dev_sched);
+        ptfield.allocate(node_count);
+        ptfield.internal_buf.copy_from_stdvec(init_values);
+
+        // each pass makes one more level final, starting from the deepest one, so that after
+        // get_level_count() passes the roots are final
+        const u32 end_loop = get_level_count();
+        for (u32 level = 0; level < end_loop; level++) {
+            sham::kernel_call_hndl(
+                dev_sched->get_queue(),
+                sham::MultiRef{},
+                sham::MultiRef{ptfield.internal_buf},
+                node_count,
+                [&](u32 n, T *f) {
+                    return [&, n, f](sycl::handler &cgh) {
+                        sycl::accessor tree{
+                            shambase::get_check_ref(serial_tree_buf), cgh, sycl::read_only};
+
+                        cgh.parallel_for(sycl::range<1>{n}, [=](sycl::item<1> item) {
+                            u64 i = (u64) item.get_id(0);
+
+                            std::array<u64, 8> c = tree[i].childs_id;
+
+                            if (c[0] != u64_max) {
+                                f[i] = reducer(
+                                    f[c[0]],
+                                    f[c[1]],
+                                    f[c[2]],
+                                    f[c[3]],
+                                    f[c[4]],
+                                    f[c[5]],
+                                    f[c[6]],
+                                    f[c[7]]);
+                            }
+                        });
+                    };
+                });
+        }
+
         return ptfield;
     }
 

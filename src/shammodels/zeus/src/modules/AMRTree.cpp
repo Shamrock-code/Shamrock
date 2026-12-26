@@ -15,6 +15,7 @@
  */
 
 #include "shammodels/zeus/modules/AMRTree.hpp"
+#include "shambackends/kernel_call.hpp"
 
 template<class Tvec, class TgridVec>
 void shammodels::zeus::modules::AMRTree<Tvec, TgridVec>::build_trees() {
@@ -271,7 +272,7 @@ template<class Tvec, class TgridVec>
 void shammodels::zeus::modules::AMRTree<Tvec, TgridVec>::build_neigh_cache() {
 
     using MergedPDat = shamrock::MergedPatchData;
-    using RTree      = typename Storage::RTree;
+    using CLBVH      = typename Storage::CLBVH;
 
     shambase::Timer time_neigh;
     time_neigh.start();
@@ -289,7 +290,8 @@ void shammodels::zeus::modules::AMRTree<Tvec, TgridVec>::build_neigh_cache() {
         sham::DeviceBuffer<TgridVec> &buf_cell_min = mfield.pdat.get_field_buf_ref<TgridVec>(0);
         sham::DeviceBuffer<TgridVec> &buf_cell_max = mfield.pdat.get_field_buf_ref<TgridVec>(1);
 
-        RTree &tree = storage.trees.get().get(patch_id);
+        CLBVH &tree = storage.trees_clbvh.get().get(patch_id);
+        auto obj_it = tree.get_object_iterator();
 
         u32 obj_cnt = mfield.total_elements;
 
@@ -300,106 +302,73 @@ void shammodels::zeus::modules::AMRTree<Tvec, TgridVec>::build_neigh_cache() {
         sham::DeviceBuffer<u32> neigh_count(
             obj_cnt, shamsys::instance::get_compute_scheduler_ptr());
 
-        shamsys::instance::get_compute_queue().wait_and_throw();
-
         shamlog_debug_sycl_ln("Cache", "generate cache for N=", obj_cnt);
 
         sham::DeviceQueue &q = shamsys::instance::get_compute_scheduler().get_queue();
-        {
-            sham::EventList depends_list;
-            auto cell_min  = buf_cell_min.get_read_access(depends_list);
-            auto cell_max  = buf_cell_max.get_read_access(depends_list);
-            auto neigh_cnt = neigh_count.get_write_access(depends_list);
 
-            auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-                tree::ObjectIterator cell_looper(tree, cgh);
+        sham::kernel_call(
+            q,
+            sham::MultiRef{buf_cell_min, buf_cell_max, obj_it},
+            sham::MultiRef{neigh_count},
+            obj_cnt,
+            [](u32 id_a,
+               const TgridVec *__restrict cell_min,
+               const TgridVec *__restrict cell_max,
+               auto cell_looper,
+               u32 *__restrict neigh_cnt) {
+                shammath::AABB<TgridVec> cell_aabb{cell_min[id_a], cell_max[id_a]};
 
-                // tree::LeafCacheObjectIterator particle_looper(tree,*xyz_cell_id,leaf_cache,cgh);
+                u32 cnt = 0;
 
-                shambase::parallel_for(cgh, obj_cnt, "compute neigh cache 1", [=](u64 gid) {
-                    u32 id_a = (u32) gid;
+                cell_looper.rtree_for(
+                    [&](u32 node_id, shammath::AABB<TgridVec> node_aabb) -> bool {
+                        return node_aabb.get_intersect(cell_aabb).is_surface_or_volume();
+                    },
+                    [&](u32 id_b) {
+                        bool no_interact = !shammath::AABB<TgridVec>{cell_min[id_b], cell_max[id_b]}
+                                                .get_intersect(cell_aabb)
+                                                .is_surface();
 
-                    shammath::AABB<TgridVec> cell_aabb{cell_min[id_a], cell_max[id_a]};
+                        cnt += (no_interact) ? 0 : 1;
+                    });
 
-                    u32 cnt = 0;
-
-                    cell_looper.rtree_for(
-                        [&](u32 node_id, TgridVec bmin, TgridVec bmax) -> bool {
-                            return shammath::AABB<TgridVec>{bmin, bmax}
-                                .get_intersect(cell_aabb)
-                                .is_surface_or_volume();
-                        },
-                        [&](u32 id_b) {
-                            bool no_interact
-                                = !shammath::AABB<TgridVec>{cell_min[id_b], cell_max[id_b]}
-                                       .get_intersect(cell_aabb)
-                                       .is_surface();
-
-                            cnt += (no_interact) ? 0 : 1;
-                        });
-
-                    // if(cell_aabb.lower.x() < 0 && cell_aabb.lower.y() == 10){
-                    //     sycl::ext::oneapi::experimental::printf("%d (%ld %ld %ld) : %d\n", id_a,
-                    //     cell_aabb.lower.x(),cell_aabb.lower.y(),cell_aabb.lower.z()
-                    //     ,cnt);
-                    // }
-
-                    neigh_cnt[id_a] = cnt;
-                });
+                neigh_cnt[id_a] = cnt;
             });
 
-            buf_cell_min.complete_event_state(e);
-            buf_cell_max.complete_event_state(e);
-            neigh_count.complete_event_state(e);
-        }
         tree::ObjectCache pcache = tree::prepare_object_cache(std::move(neigh_count), obj_cnt);
 
         NamedStackEntry stack_loc2{"fill cache"};
 
-        {
+        sham::kernel_call(
+            q,
+            sham::MultiRef{buf_cell_min, buf_cell_max, pcache.scanned_cnt, obj_it},
+            sham::MultiRef{pcache.index_neigh_map},
+            obj_cnt,
+            [](u32 id_a,
+               const TgridVec *__restrict cell_min,
+               const TgridVec *__restrict cell_max,
+               const u32 *__restrict scanned_neigh_cnt,
+               auto cell_looper,
+               u32 *__restrict neigh) {
+                shammath::AABB<TgridVec> cell_aabb{cell_min[id_a], cell_max[id_a]};
 
-            sham::EventList depends_list;
-            auto cell_min          = buf_cell_min.get_read_access(depends_list);
-            auto cell_max          = buf_cell_max.get_read_access(depends_list);
-            auto scanned_neigh_cnt = pcache.scanned_cnt.get_read_access(depends_list);
-            auto neigh             = pcache.index_neigh_map.get_write_access(depends_list);
+                u32 cnt = scanned_neigh_cnt[id_a];
 
-            auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-                tree::ObjectIterator cell_looper(tree, cgh);
+                cell_looper.rtree_for(
+                    [&](u32 node_id, shammath::AABB<TgridVec> node_aabb) -> bool {
+                        return node_aabb.get_intersect(cell_aabb).is_surface_or_volume();
+                    },
+                    [&](u32 id_b) {
+                        bool no_interact = !shammath::AABB<TgridVec>{cell_min[id_b], cell_max[id_b]}
+                                                .get_intersect(cell_aabb)
+                                                .is_surface();
 
-                // tree::LeafCacheObjectIterator particle_looper(tree,*xyz_cell_id,leaf_cache,cgh);
-                shambase::parallel_for(cgh, obj_cnt, "compute neigh cache 2", [=](u64 gid) {
-                    u32 id_a = (u32) gid;
-
-                    shammath::AABB<TgridVec> cell_aabb{cell_min[id_a], cell_max[id_a]};
-
-                    u32 cnt = scanned_neigh_cnt[id_a];
-
-                    cell_looper.rtree_for(
-                        [&](u32 node_id, TgridVec bmin, TgridVec bmax) -> bool {
-                            return shammath::AABB<TgridVec>{bmin, bmax}
-                                .get_intersect(cell_aabb)
-                                .is_surface_or_volume();
-                        },
-                        [&](u32 id_b) {
-                            bool no_interact
-                                = !shammath::AABB<TgridVec>{cell_min[id_b], cell_max[id_b]}
-                                       .get_intersect(cell_aabb)
-                                       .is_surface();
-
-                            if (!no_interact) {
-                                neigh[cnt] = id_b;
-                            }
-                            cnt += (no_interact) ? 0 : 1;
-                        });
-                });
+                        if (!no_interact) {
+                            neigh[cnt] = id_b;
+                        }
+                        cnt += (no_interact) ? 0 : 1;
+                    });
             });
-
-            buf_cell_min.complete_event_state(e);
-            buf_cell_max.complete_event_state(e);
-            pcache.scanned_cnt.complete_event_state(e);
-            pcache.index_neigh_map.complete_event_state(e);
-        }
 
         return pcache;
     }));

@@ -64,9 +64,7 @@ auto shammodels::zeus::Solver<Tvec, TgridVec>::evolve_once(Tscal t_current, Tsca
     // round to next pow of 2
     // build radix trees
     modules::AMRTree amrtree(context, solver_config, storage);
-    amrtree.build_trees();
-
-    amrtree.correct_bounding_box();
+    amrtree.build_trees_clbvh();
 
     // build neigh table
     amrtree.build_neigh_cache();
@@ -544,8 +542,7 @@ auto shammodels::zeus::Solver<Tvec, TgridVec>::evolve_once(Tscal t_current, Tsca
 
     storage.face_lists.reset();
     storage.pressure.reset();
-    storage.trees.reset();
-    storage.merge_patch_bounds.reset();
+    storage.trees_clbvh.reset();
     storage.merged_patchdata_ghost.reset();
     storage.ghost_layout.reset();
     storage.ghost_zone_infos.reset();

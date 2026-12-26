@@ -21,10 +21,8 @@
 #include "shambase/stacktrace.hpp"
 #include "shambackends/vec.hpp"
 #include "shammodels/common/amr/AMRCellInfos.hpp"
-#include "shammodels/common/amr/AMRStencilCache.hpp"
 #include "shammodels/common/amr/NeighGraph.hpp"
 #include "shammodels/common/amr/NeighGraphLinkField.hpp"
-#include "shammodels/ramses/GhostZoneData.hpp"
 #include "shammodels/ramses/modules/FindGhostLayerCandidates.hpp"
 #include "shammodels/ramses/modules/NodeBuildCLBVH.hpp"
 #include "shammodels/ramses/solvegraph/CLBVHTreeEdge.hpp"
@@ -159,8 +157,6 @@ namespace shammodels::basegodunov {
         std::shared_ptr<modules::NodeBuildCLBVH<Tmorton, TgridVec>> build_trees;
 
         Component<SerialPatchTree<TgridVec>> serial_patch_tree;
-
-        Component<GhostZonesData<Tvec, TgridVec>> ghost_zone_infos;
 
         std::shared_ptr<shamrock::patch::PatchDataLayerLayout> ghost_layout;
 

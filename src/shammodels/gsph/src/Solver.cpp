@@ -73,7 +73,7 @@
 #include "shamsys/legacy/log.hpp"
 #include "shamtree/KarrasRadixTreeField.hpp"
 #include "shamtree/ObjectCache.hpp"
-#include "shamtree/RadixTree.hpp"
+#include "shamtree/interaction_crit.hpp"
 #include "shamtree/kernels/geometry_utils.hpp"
 #include <memory>
 #include <stdexcept>

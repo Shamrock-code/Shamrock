@@ -39,19 +39,15 @@ namespace shammodels::zeus::modules {
         AMRTree(ShamrockCtx &context, Config &solver_config, Storage &storage)
             : context(context), solver_config(solver_config), storage(storage) {}
 
-        void build_trees();
-
         /**
          * @brief Build a CLBVH per merged patch into `storage.trees_clbvh`
          *
-         * Replaces `build_trees` followed by `correct_bounding_box`: the tree is built on the
-         * cell min (field 0) in the merged patch box (extent rounded up to a power of 2), and the
-         * cell AABBs enclose the full cell ranges [field 0, field 1]. A merged patch without
-         * cells gets an empty tree.
+         * The tree is built on the cell min (field 0) in the merged patch box (extent rounded up
+         * to a power of 2), and the cell AABBs enclose the full cell ranges [field 0, field 1]. A
+         * merged patch without cells gets an empty tree.
          */
         void build_trees_clbvh();
         void build_neigh_cache();
-        void correct_bounding_box();
 
         private:
         inline PatchScheduler &scheduler() { return shambase::get_check_ref(context.sched); }

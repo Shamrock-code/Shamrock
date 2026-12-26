@@ -18,7 +18,7 @@
 
 #include "shambackends/sycl.hpp"
 #include "shambackends/typeAliasVec.hpp"
-#include "shamtree/TreeTraversal.hpp"
+#include "shamtree/ObjectCache.hpp"
 #include <array>
 
 namespace shammodels::zeus {

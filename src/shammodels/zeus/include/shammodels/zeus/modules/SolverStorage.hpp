@@ -18,6 +18,7 @@
 
 #include "shambase/StorageComponent.hpp"
 #include "shambase/stacktrace.hpp"
+#include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/vec.hpp"
 #include "shammodels/zeus/GhostZoneData.hpp"
 #include "shammodels/zeus/NeighFaceList.hpp"
@@ -70,7 +71,7 @@ namespace shammodels::zeus {
          * 5 = z+
          *
          */
-        Component<shambase::DistributedData<sycl::buffer<u8>>> face_normals_lookup;
+        Component<shambase::DistributedData<sham::DeviceBuffer<u8>>> face_normals_lookup;
 
         Component<shambase::DistributedData<NeighFaceList<Tvec>>> face_lists;
 

@@ -2633,8 +2633,6 @@ void shammodels::basegodunov::Solver<Tvec, TgridVec>::evolve_once() {
 
     storage.merge_patch_bounds.reset();
 
-    storage.ghost_zone_infos.reset();
-
     storage.serial_patch_tree.reset();
 
     shambase::get_check_ref(storage.source_patches).free_alloc();

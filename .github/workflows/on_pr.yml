@@ -171,10 +171,10 @@ jobs:
     # run always except for cancel, and only when full CI ran
     if: ${{ always() && !cancelled() && (contains(github.event.pull_request.labels.*.name, 'full-ci') || startsWith(github.head_ref, 'mergify/merge-queue/') || contains(github.head_ref, 'merge-queue')) }}
     runs-on: ubuntu-latest
-    permissions:
+    permissions: &gate_permissions
       actions: read # list the jobs of this run
       checks: read # read their annotations
-    steps:
+    steps: &gate_steps # shared with all_light
     - name: Status summary
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -218,22 +218,5 @@ jobs:
     # run always except for cancel
     if: ${{ always() && !cancelled() }}
     runs-on: ubuntu-latest
-    steps:
-    - name: Status summary
-      run: |
-        if [ "${{ needs.check_skip_ci.result }}" != "success" ]; then
-          echo "[skip-ci] check did not succeed (result: ${{ needs.check_skip_ci.result }})."
-          exit 1
-        fi
-        if [ "${{ needs.check_skip_ci.outputs.skip }}" == "true" ]; then
-          echo "CI skipped: head commit contains [skip-ci]."
-          exit 0
-        fi
-        if [ "${{ needs.main_workflow.result }}" != "success" ]; then
-          echo "CI did not succeed (result: ${{ needs.main_workflow.result }})."
-          exit 1
-        fi
-        if [ "${{ needs.upload_metrics_history.result }}" != "success" ]; then
-          echo "Upload metrics history did not succeed (result: ${{ needs.upload_metrics_history.result }})."
-          exit 1
-        fi
+    permissions: *gate_permissions
+    steps: *gate_steps

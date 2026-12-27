@@ -18,7 +18,7 @@
 #include "shammodels/zeus/NeighFaceList.hpp"
 #include "shammodels/zeus/modules/FaceFlagger.hpp"
 #include "shamrock/scheduler/SchedulerUtility.hpp"
-#include "shamtree/TreeTraversal.hpp"
+#include "shamtree/ObjectCache.hpp"
 
 template<class Tvec, class TgridVec>
 void shammodels::zeus::modules::DiffOperator<Tvec, TgridVec>::compute_gradu() {

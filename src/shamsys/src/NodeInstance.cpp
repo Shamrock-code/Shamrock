@@ -42,7 +42,6 @@
 #include "shamsys/device_select.hpp"
 #include "shamsys/for_each_device.hpp"
 #include "shamsys/legacy/log.hpp"
-#include "shamsys/legacy/sycl_mpi_interop.hpp"
 #include <memory>
 #include <optional>
 #include <stdexcept>

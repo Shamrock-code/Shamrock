@@ -8,7 +8,6 @@
 // -------------------------------------------------------//
 
 #include "shamrock/patch/PatchDataField.hpp"
-#include "shamsys/legacy/sycl_mpi_interop.hpp"
 #include "shamtest/shamtest.hpp"
 #include <random>
 

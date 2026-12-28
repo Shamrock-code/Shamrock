@@ -429,12 +429,6 @@ namespace shamalgs::algorithm::details {
     template void sort_by_key_bitonic_updated<u64, u32, 16>(
         sycl::queue &q, sycl::buffer<u64> &buf_key, sycl::buffer<u32> &buf_values, u32 len);
 
-    template void sort_by_key_bitonic_updated<u32, u32, 8>(
-        sycl::queue &q, sycl::buffer<u32> &buf_key, sycl::buffer<u32> &buf_values, u32 len);
-
-    template void sort_by_key_bitonic_updated<u64, u32, 8>(
-        sycl::queue &q, sycl::buffer<u64> &buf_key, sycl::buffer<u32> &buf_values, u32 len);
-
     template void sort_by_key_bitonic_updated<u32, u32, 32>(
         sycl::queue &q, sycl::buffer<u32> &buf_key, sycl::buffer<u32> &buf_values, u32 len);
 

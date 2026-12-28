@@ -171,56 +171,6 @@ void shammodels::zeus::modules::FaceFlagger<Tvec, TgridVec>::split_face_list() {
     storage.face_lists.set(std::move(neigh_lst));
 }
 
-struct AMRNeighIds {
-    // since it's AMR with only delta = 1 in level
-    // only cases are :
-    //  - same level : block_id <-> block_id map
-    //  - increase level :  block_id <-> block_id map
-    //  - decrease level : block_id <-> block_id + divcoord map
-    //          divcoord are to see in which suboct of
-    //          the block the neigh is in.
-
-    u64 id_patch;
-
-    struct {
-
-        sycl::buffer<u32> block_ids;
-
-    } level_p1;
-
-    struct {
-
-        sycl::buffer<u32> block_ids;
-
-        sycl::buffer<u32> cell_xm;
-        sycl::buffer<u32> cell_xp;
-        sycl::buffer<u32> cell_ym;
-        sycl::buffer<u32> cell_yp;
-        sycl::buffer<u32> cell_zm;
-        sycl::buffer<u32> cell_zp;
-
-    } level_m1;
-
-    struct {
-
-        // ids of the blocks having
-        sycl::buffer<u32> block_ids;
-
-        // neigh[block_id*block_size + cell_id]
-        //     -> neighbourgh cell (block_id*block_size + cell_id)
-        sycl::buffer<u32> cell_xm;
-        sycl::buffer<u32> cell_xp;
-        sycl::buffer<u32> cell_ym;
-        sycl::buffer<u32> cell_yp;
-        sycl::buffer<u32> cell_zm;
-        sycl::buffer<u32> cell_zp;
-
-    } level_same;
-};
-
-template<class Tvec, class TgridVec>
-void shammodels::zeus::modules::FaceFlagger<Tvec, TgridVec>::compute_neigh_ids() {}
-
 template<class Tvec, class TgridVec>
 shamrock::tree::ObjectCache shammodels::zeus::modules::FaceFlagger<Tvec, TgridVec>::isolate_lookups(
     shamrock::tree::ObjectCache &cache, sycl::buffer<u8> &face_normals_lookup, u8 lookup_value) {

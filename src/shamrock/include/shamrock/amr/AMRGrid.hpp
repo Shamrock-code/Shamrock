@@ -24,7 +24,6 @@
 #include "shambackends/sycl_utils.hpp"
 #include "shamrock/scheduler/PatchScheduler.hpp"
 #include "shamsys/legacy/log.hpp"
-#include "shamtree/RadixTreeMortonBuilder.hpp"
 #include <vector>
 
 namespace shamrock::amr {
@@ -157,109 +156,6 @@ namespace shamrock::amr {
             });
 
             return acc;
-        }
-
-        template<class UserAcc, class Fct>
-        shambase::DistributedData<OptIndexList> gen_merge_list(Fct &&lambd) {
-
-            shambase::DistributedData<OptIndexList> ret;
-            u64 tot_merge = 0;
-
-            using MortonBuilder = RadixTreeMortonBuilder<u64, Tcoord, 3>;
-            using namespace shamrock::patch;
-
-            sched.for_each_patch_data([&](u64 id_patch, Patch cur_p, PatchDataLayer &pdat) {
-                // return because no cell can be merged since
-                if (pdat.get_obj_cnt() < split_count) {
-                    return;
-                }
-
-                std::unique_ptr<sycl::buffer<u64>> out_buf_morton;
-                std::unique_ptr<sycl::buffer<u32>> out_buf_particle_index_map;
-
-                MortonBuilder::build(
-                    shamsys::instance::get_compute_scheduler_ptr(),
-                    sched.get_sim_box().template patch_coord_to_domain<Tcoord>(cur_p),
-                    pdat.get_field<Tcoord>(0).get_buf(),
-                    pdat.get_obj_cnt(),
-                    out_buf_morton,
-                    out_buf_particle_index_map);
-
-                // apply list permut on patch
-
-                u32 pre_merge_obj_cnt = pdat.get_obj_cnt();
-
-                pdat.index_remap(*out_buf_particle_index_map, pre_merge_obj_cnt);
-
-                u32 obj_to_check = pre_merge_obj_cnt - split_count + 1;
-
-                shamlog_debug_sycl_ln("AMR Grid", "checking mergeable in", obj_to_check, "cells");
-
-                sycl::buffer<u32> mergeable_indexes(obj_to_check);
-
-                sham::DeviceQueue &q = shamsys::instance::get_compute_scheduler().get_queue();
-
-                sham::EventList depends_list;
-                auto acc_min = pdat.get_field<Tcoord>(0).get_buf().get_write_access(depends_list);
-                auto acc_max = pdat.get_field<Tcoord>(1).get_buf().get_write_access(depends_list);
-
-                auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-                    sycl::accessor acc_mergeable{
-                        mergeable_indexes, cgh, sycl::write_only, sycl::no_init};
-
-                    sycl::range<1> rnge{obj_to_check};
-
-                    cgh.parallel_for(rnge, [=](sycl::item<1> gid) {
-                        u32 id = gid.get_linear_id();
-
-                        std::array<CellCoord, split_count> cells;
-
-                        for (u32 lid = 0; lid < split_count; lid++) {
-                            cells[lid] = CellCoord{acc_min[gid + lid], acc_max[gid + lid]};
-                        }
-
-                        acc_mergeable[gid] = CellCoord::are_mergeable(cells);
-                    });
-                });
-
-                pdat.get_field<Tcoord>(0).get_buf().complete_event_state(e);
-                pdat.get_field<Tcoord>(1).get_buf().complete_event_state(e);
-
-                {
-                    sham::EventList depends_list;
-                    sham::EventList resulting_events;
-                    UserAcc uacc(depends_list, id_patch, cur_p, pdat);
-
-                    auto e2 = q.submit(depends_list, [&](sycl::handler &cgh) {
-                        sycl::accessor acc_mergeable{mergeable_indexes, cgh, sycl::read_write};
-
-                        cgh.parallel_for(
-                            sycl::range<1>(pdat.get_obj_cnt()), [=](sycl::item<1> gid) {
-                                if (acc_mergeable[gid]) {
-                                    acc_mergeable[gid] = lambd(gid.get_linear_id(), uacc);
-                                }
-                            });
-                    });
-
-                    resulting_events.add_event(e2);
-                    uacc.finalize(resulting_events, id_patch, cur_p, pdat);
-                }
-
-                auto [opt_buf, len] = shamalgs::numeric::stream_compact(
-                    shamsys::instance::get_compute_queue(), mergeable_indexes, obj_to_check);
-
-                shamlog_debug_ln("AMRGrid", "patch ", id_patch, "merge cell count = ", len);
-
-                tot_merge += len;
-
-                // add the results to the map
-                ret.add_obj(id_patch, OptIndexList{.idx = std::move(opt_buf), .count = len});
-            });
-
-            logger::info_ln(
-                "AMRGrid", "on this process", tot_merge * split_count, "cells were derefined");
-
-            return std::move(ret);
         }
 
         /**

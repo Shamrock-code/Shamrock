@@ -18,7 +18,6 @@
 
 #include "shambase/integer.hpp"
 #include "shambase/stacktrace.hpp"
-#include "shamalgs/atomic/DeviceCounter.hpp"
 #include "shamalgs/atomic/DynamicIdGenerator.hpp"
 #include "shamalgs/memory.hpp"
 #include "shambackends/DeviceBuffer.hpp"

@@ -187,29 +187,6 @@ namespace shamrock::patch {
         }
     }
 
-    void PatchDataLayer::index_remap(sycl::buffer<u32> &index_map, u32 len) {
-
-        sham::DeviceBuffer<u32> dev_index_map(
-            index_map, len, shamsys::instance::get_compute_scheduler_ptr());
-
-        for (auto &field_var : fields) {
-            field_var.visit([&](auto &field) {
-                field.index_remap(dev_index_map, len);
-            });
-        }
-    }
-
-    void PatchDataLayer::index_remap_resize(sycl::buffer<u32> &index_map, u32 len) {
-        sham::DeviceBuffer<u32> dev_index_map(
-            index_map, len, shamsys::instance::get_compute_scheduler_ptr());
-
-        for (auto &field_var : fields) {
-            field_var.visit([&](auto &field) {
-                field.index_remap_resize(dev_index_map, len);
-            });
-        }
-    }
-
     void PatchDataLayer::index_remap_resize(sham::DeviceBuffer<u32> &index_map, u32 len) {
         for (auto &field_var : fields) {
             field_var.visit([&](auto &field) {
@@ -227,29 +204,6 @@ namespace shamrock::patch {
             field_var.visit([&](auto &field) {
                 field.remove_ids(indexes, len);
             });
-        }
-    }
-
-    void PatchDataLayer::append_subset_to(
-        sycl::buffer<u32> &idxs_buf, u32 sz, PatchDataLayer &pdat) {
-        StackEntry stack_loc{};
-
-        for (u32 idx = 0; idx < fields.size(); idx++) {
-
-            std::visit(
-                [&](auto &field, auto &out_field) {
-                    using t1 = typename std::remove_reference<decltype(field)>::type::Field_type;
-                    using t2 =
-                        typename std::remove_reference<decltype(out_field)>::type::Field_type;
-
-                    if constexpr (std::is_same<t1, t2>::value) {
-                        field.append_subset_to(idxs_buf, sz, out_field);
-                    } else {
-                        throw shambase::make_except_with_loc<std::invalid_argument>("missmatch");
-                    }
-                },
-                fields[idx].value,
-                pdat.fields[idx].value);
         }
     }
 

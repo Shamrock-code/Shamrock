@@ -53,7 +53,7 @@ namespace {
                 obj_cnt,
                 morton_count));
 
-        // apply list permut on patch (same as PatchDataLayer::index_remap)
+        // apply list permut on patch
         pdat.for_each_field_any([&](auto &field) {
             field.index_remap(sorted_set.map_morton_id_to_obj_id, obj_cnt);
         });

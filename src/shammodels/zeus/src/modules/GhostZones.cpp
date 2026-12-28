@@ -19,6 +19,7 @@
 #include "shambase/stacktrace.hpp"
 #include "shambase/string.hpp"
 #include "shamalgs/numeric.hpp"
+#include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/sycl_utils.hpp"
 #include "shammath/AABB.hpp"
 #include "shammath/CoordRange.hpp"
@@ -152,21 +153,21 @@ void shammodels::zeus::modules::GhostZones<Tvec, TgridVec>::build_ghost_cache() 
         shamlog_debug_ln("AMRZeus", log);
     });
 
-    sham::DeviceQueue &q = shamsys::instance::get_compute_scheduler().get_queue();
+    auto dev_sched       = shamsys::instance::get_compute_scheduler_ptr();
+    sham::DeviceQueue &q = shambase::get_check_ref(dev_sched).get_queue();
 
     gen_ghost.ghost_gen_infos.for_each([&](u64 sender, u64 receiver, InterfaceBuildInfos &build) {
         shamrock::patch::PatchDataLayer &src = scheduler().patch_data.get_pdat(sender);
 
-        sycl::buffer<u32> is_in_interf{src.get_obj_cnt()};
+        sham::DeviceBuffer<u32> is_in_interf(src.get_obj_cnt(), dev_sched);
 
         sham::EventList depends_list;
 
         auto cell_min = src.get_field_buf_ref<TgridVec>(0).get_read_access(depends_list);
         auto cell_max = src.get_field_buf_ref<TgridVec>(1).get_read_access(depends_list);
+        auto flag     = is_in_interf.get_write_access(depends_list);
 
         auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-            sycl::accessor flag{is_in_interf, cgh, sycl::write_only, sycl::no_init};
-
             shammath::AABB<TgridVec> check_volume = build.volume_target;
 
             shambase::parallel_for(cgh, src.get_obj_cnt(), "check if in interf", [=](u32 id_a) {
@@ -178,9 +179,11 @@ void shammodels::zeus::modules::GhostZones<Tvec, TgridVec>::build_ghost_cache() 
 
         src.get_field_buf_ref<TgridVec>(0).complete_event_state(e);
         src.get_field_buf_ref<TgridVec>(1).complete_event_state(e);
+        is_in_interf.complete_event_state(e);
 
-        auto resut = shamalgs::numeric::stream_compact(q.q, is_in_interf, src.get_obj_cnt());
-        f64 ratio  = f64(std::get<1>(resut)) / f64(src.get_obj_cnt());
+        sham::DeviceBuffer<u32> ids
+            = shamalgs::numeric::stream_compact(dev_sched, is_in_interf, src.get_obj_cnt());
+        f64 ratio = f64(ids.get_size()) / f64(src.get_obj_cnt());
 
         std::string s = sham::format(
             "{} -> {} : off = {}, test volume = {} -> {}",
@@ -189,12 +192,9 @@ void shammodels::zeus::modules::GhostZones<Tvec, TgridVec>::build_ghost_cache() 
             build.offset,
             build.volume_target.lower,
             build.volume_target.upper);
-        s += sham::format("\n    found N = {}, ratio = {} %", std::get<1>(resut), ratio);
+        s += sham::format("\n    found N = {}, ratio = {} %", ids.get_size(), ratio);
 
         shamlog_debug_ln("AMR interf", s);
-
-        std::unique_ptr<sycl::buffer<u32>> ids
-            = std::make_unique<sycl::buffer<u32>>(shambase::extract_value(std::get<0>(resut)));
 
         gen_ghost.ghost_id_build_map.add_obj(
             sender, receiver, InterfaceIdTable{build, std::move(ids), ratio});
@@ -349,7 +349,7 @@ void shammodels::zeus::modules::GhostZones<Tvec, TgridVec>::exchange_ghost() {
     // generate send buffers
     GZData &gen_ghost = storage.ghost_zone_infos.get();
     auto pdat_interf  = gen_ghost.template build_interface_native<PatchDataLayer>(
-        [&](u64 sender, u64, InterfaceBuildInfos binfo, sycl::buffer<u32> &buf_idx, u32 cnt) {
+        [&](u64 sender, u64, InterfaceBuildInfos binfo, sham::DeviceBuffer<u32> &buf_idx, u32 cnt) {
             PatchDataLayer &sender_patch = scheduler().patch_data.get_pdat(sender);
 
             PatchDataLayer pdat(ghost_layout_ptr);
@@ -453,7 +453,7 @@ shamrock::ComputeField<T> shammodels::zeus::modules::GhostZones<Tvec, TgridVec>:
     // generate send buffers
     GZData &gen_ghost = storage.ghost_zone_infos.get();
     auto pdat_interf  = gen_ghost.template build_interface_native<PatchDataField<T>>(
-        [&](u64 sender, u64, InterfaceBuildInfos binfo, sycl::buffer<u32> &buf_idx, u32 cnt) {
+        [&](u64 sender, u64, InterfaceBuildInfos binfo, sham::DeviceBuffer<u32> &buf_idx, u32 cnt) {
             PatchDataField<T> &sender_patch = in.get_field(sender);
 
             PatchDataField<T> pdat(sender_patch.get_name(), sender_patch.get_nvar(), cnt);

@@ -18,6 +18,7 @@
 
 #include "shambase/DistributedData.hpp"
 #include "shambase/DistributedDataShared.hpp"
+#include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/sycl.hpp"
 #include "shammath/AABB.hpp"
 
@@ -44,7 +45,7 @@ namespace shammodels::zeus {
 
         struct InterfaceIdTable {
             InterfaceBuildInfos build_infos;
-            std::unique_ptr<sycl::buffer<u32>> ids_interf;
+            sham::DeviceBuffer<u32> ids_interf;
             f64 cell_count_ratio;
         };
 
@@ -55,12 +56,12 @@ namespace shammodels::zeus {
 
         template<class T>
         shambase::DistributedDataShared<T> build_interface_native(
-            std::function<T(u64, u64, InterfaceBuildInfos, sycl::buffer<u32> &, u32)> fct) {
+            std::function<T(u64, u64, InterfaceBuildInfos, sham::DeviceBuffer<u32> &, u32)> fct) {
             StackEntry stack_loc{};
 
             // clang-format off
             return ghost_id_build_map.template map<T>([&](u64 sender, u64 receiver, InterfaceIdTable &build_table) {
-                if (!bool(build_table.ids_interf)) {
+                if (build_table.ids_interf.get_size() == 0) {
                     throw shambase::make_except_with_loc<std::runtime_error>(
                         "their is an empty id table in the interface, it should have been removed");
                 }
@@ -69,8 +70,8 @@ namespace shammodels::zeus {
                     sender,
                     receiver,
                     build_table.build_infos,
-                    *build_table.ids_interf,
-                    build_table.ids_interf->size());
+                    build_table.ids_interf,
+                    build_table.ids_interf.get_size());
 
             });
             // clang-format on

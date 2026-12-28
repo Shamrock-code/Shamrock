@@ -20,7 +20,7 @@
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamsolvergraph/node/INode.hpp"
 #include "shamtest/shamtest.hpp"
-#include "shamtree/TreeTraversal.hpp"
+#include "shamtree/ObjectCache.hpp"
 #include <memory>
 #include <vector>
 

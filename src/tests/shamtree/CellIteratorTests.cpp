@@ -15,7 +15,6 @@
 #include "shamtest/shamtest.hpp"
 #include "shamtree/CLBVHObjectIterator.hpp"
 #include "shamtree/CompressedLeafBVH.hpp"
-#include "shamtree/TreeTraversal.hpp"
 #include <vector>
 
 using Tmorton = u64;

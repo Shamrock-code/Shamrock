@@ -16,22 +16,14 @@
  *
  */
 
-#include "shambase/DistributedData.hpp"
-#include "AMRCell.hpp"
 #include "shamalgs/algorithm.hpp"
 #include "shamalgs/memory.hpp"
-#include "shamalgs/numeric.hpp"
 #include "shambackends/sycl_utils.hpp"
 #include "shamrock/scheduler/PatchScheduler.hpp"
 #include "shamsys/legacy/log.hpp"
 #include <vector>
 
 namespace shamrock::amr {
-
-    struct OptIndexList {
-        std::optional<sycl::buffer<u32>> idx;
-        u32 count;
-    };
 
     /**
      * @brief The AMR grid only sees the grid as an integer map
@@ -44,9 +36,7 @@ namespace shamrock::amr {
         public:
         PatchScheduler &sched;
 
-        using CellCoord                  = AMRBlockCoord<Tcoord, dim>;
-        static constexpr u32 dimension   = dim;
-        static constexpr u32 split_count = CellCoord::splts_count;
+        static constexpr u32 dimension = dim;
 
         void check_amr_main_fields() {
 
@@ -69,187 +59,6 @@ namespace shamrock::amr {
         }
 
         explicit AMRGrid(PatchScheduler &scheduler) : sched(scheduler) { check_amr_main_fields(); }
-
-        /**
-         * @brief generate split lists for all patchdata owned by the node
-         * @code{.cpp}
-         * auto split_lists = grid.gen_splitlists(
-         *     [&](u64 id_patch, Patch cur_p, PatchData &pdat) -> sycl::buffer<u32> {
-         *          generate the buffer saying which cells should split
-         *     }
-         * );
-         * @endcode
-         *
-         * @tparam Fct
-         * @param f
-         * @return shambase::DistributedData<SplitList>
-         */
-        shambase::DistributedData<OptIndexList> gen_refinelists_native(
-            std::function<void(u64, patch::Patch, patch::PatchDataLayer &, sycl::buffer<u32> &)>
-                fct) {
-
-            shambase::DistributedData<OptIndexList> ret;
-
-            using namespace patch;
-
-            u64 tot_refine = 0;
-
-            sched.for_each_patch_data([&](u64 id_patch, Patch cur_p, PatchDataLayer &pdat) {
-                sycl::queue &q = shamsys::instance::get_compute_queue();
-
-                u32 obj_cnt = pdat.get_obj_cnt();
-
-                sycl::buffer<u32> refine_flags(obj_cnt);
-
-                // fill in the refinment flags
-                fct(id_patch, cur_p, pdat, refine_flags);
-
-                // perform stream compactions on the refinement flags
-                auto [buf, len] = shamalgs::numeric::stream_compact(q, refine_flags, obj_cnt);
-
-                shamlog_debug_ln("AMRGrid", "patch ", id_patch, "refine cell count = ", len);
-
-                tot_refine += len;
-
-                // add the results to the map
-                ret.add_obj(id_patch, OptIndexList{.idx = std::move(buf), .count = len});
-            });
-
-            logger::info_ln("AMRGrid", "on this process", tot_refine, "cells were refined");
-
-            return std::move(ret);
-        }
-
-        template<class UserAcc, class Fct, class... T>
-        inline shambase::DistributedData<OptIndexList> gen_refine_list(Fct &&lambd, T &&...args) {
-            using namespace shamrock::patch;
-
-            return gen_refinelists_native([&](u64 id_patch,
-                                              Patch p,
-                                              PatchDataLayer &pdat,
-                                              sycl::buffer<u32> &refine_flags) {
-                sham::DeviceQueue &q = shamsys::instance::get_compute_scheduler().get_queue();
-
-                sham::EventList depends_list;
-                sham::EventList resulting_events;
-
-                UserAcc uacc(depends_list, id_patch, p, pdat, args...);
-
-                auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-                    sycl::accessor refine_acc{refine_flags, cgh, sycl::write_only, sycl::no_init};
-
-                    cgh.parallel_for(sycl::range<1>(pdat.get_obj_cnt()), [=](sycl::item<1> gid) {
-                        refine_acc[gid] = lambd(gid.get_linear_id(), uacc);
-                    });
-                });
-
-                resulting_events.add_event(e);
-                uacc.finalize(resulting_events, id_patch, p, pdat, args...);
-            });
-        }
-
-        inline u64 get_process_refine_count(shambase::DistributedData<OptIndexList> &splits) {
-            u64 acc = 0;
-
-            splits.for_each([&acc](u64 id, OptIndexList &idx_list) {
-                acc += idx_list.count;
-            });
-
-            return acc;
-        }
-
-        /**
-         * @brief
-         *
-         * @tparam UserAcc
-         * @tparam Fct
-         * @param splts
-         * @param lambd
-         */
-        template<class UserAcc, class Fct>
-        void apply_splits(shambase::DistributedData<OptIndexList> &&splts, Fct &&lambd) {
-
-            using namespace patch;
-
-            u64 sum_cell_count = 0;
-
-            sched.for_each_patch_data([&](u64 id_patch, Patch cur_p, PatchDataLayer &pdat) {
-                sycl::queue &q = shamsys::instance::get_compute_queue();
-
-                u32 old_obj_cnt = pdat.get_obj_cnt();
-
-                OptIndexList &refine_flags = splts.get(id_patch);
-
-                if (refine_flags.count > 0) {
-
-                    pdat.expand(refine_flags.count * (split_count - 1));
-
-                    sham::DeviceQueue &q = shamsys::instance::get_compute_scheduler().get_queue();
-
-                    sham::EventList depends_list;
-
-                    auto cell_bound_low
-                        = pdat.get_field<Tcoord>(0).get_buf().get_write_access(depends_list);
-                    auto cell_bound_high
-                        = pdat.get_field<Tcoord>(1).get_buf().get_write_access(depends_list);
-
-                    sham::EventList resulting_events;
-                    UserAcc uacc(depends_list, pdat);
-
-                    auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-                        sycl::accessor index_to_ref{*refine_flags.idx, cgh, sycl::read_only};
-
-                        u32 start_index_push = old_obj_cnt;
-
-                        constexpr u32 new_splits = split_count - 1;
-
-                        cgh.parallel_for(
-                            sycl::range<1>(refine_flags.count), [=](sycl::item<1> gid) {
-                                u32 tid = gid.get_linear_id();
-
-                                u32 idx_to_refine = index_to_ref[gid];
-
-                                // gen splits coordinates
-                                CellCoord cur_cell{
-                                    cell_bound_low[idx_to_refine], cell_bound_high[idx_to_refine]};
-
-                                std::array<CellCoord, split_count> cell_coords
-                                    = CellCoord::get_split(cur_cell.bmin, cur_cell.bmax);
-
-                                // generate index for the refined cells
-                                std::array<u32, split_count> cells_ids;
-                                cells_ids[0] = idx_to_refine;
-
-#pragma unroll
-                                for (u32 pid = 0; pid < new_splits; pid++) {
-                                    cells_ids[pid + 1] = start_index_push + tid * new_splits + pid;
-                                }
-
-                            // write coordinates
-
-#pragma unroll
-                                for (u32 pid = 0; pid < split_count; pid++) {
-                                    cell_bound_low[cells_ids[pid]]  = cell_coords[pid].bmin;
-                                    cell_bound_high[cells_ids[pid]] = cell_coords[pid].bmax;
-                                }
-
-                                // user lambda to fill the fields
-                                lambd(idx_to_refine, cur_cell, cells_ids, cell_coords, uacc);
-                            });
-                    });
-
-                    pdat.get_field<Tcoord>(0).get_buf().complete_event_state(e);
-                    pdat.get_field<Tcoord>(1).get_buf().complete_event_state(e);
-
-                    resulting_events.add_event(e);
-                    uacc.finalize(resulting_events, pdat);
-                }
-
-                sum_cell_count += pdat.get_obj_cnt();
-            });
-
-            logger::info_ln("AMRGrid", "process cell count =", sum_cell_count);
-        }
 
         inline void make_base_grid(Tcoord bmin, Tcoord cell_size, std::array<u32, dim> cell_count) {
 
@@ -340,33 +149,5 @@ namespace shamrock::amr {
             shamlog_debug_sycl_ln("AMRGrid", "grid init done");
         }
     };
-
-    ////////////////////////////////////////////////////////////////////////////////////////////////
-    // out of line implementation
-    ////////////////////////////////////////////////////////////////////////////////////////////////
-
-    // template<class Tcoord, u32 dim>
-    // inline auto
-    // AMRGrid<Tcoord, dim>::gen_splitlists(std::function<sycl::buffer<u32>(u64 , patch::Patch ,
-    // patch::PatchData &)> fct) -> shambase::DistributedData<SplitList> {
-    //
-    //    shambase::DistributedData<SplitList> ret;
-    //
-    //    using namespace patch;
-    //
-    //    sched.for_each_patch_data([&](u64 id_patch, Patch cur_p, PatchData &pdat) {
-    //        sycl::queue &q = shamsys::instance::get_compute_queue();
-    //
-    //        u32 obj_cnt = pdat.get_obj_cnt();
-    //
-    //        sycl::buffer<u32> split_flags = fct(id_patch, cur_p, pdat);
-    //
-    //        auto [buf, len] = shamalgs::numeric::stream_compact(q, split_flags, obj_cnt);
-    //
-    //        ret.add_obj(id_patch, SplitList{std::move(buf), len});
-    //    });
-    //
-    //    return std::move(ret);
-    //}
 
 } // namespace shamrock::amr

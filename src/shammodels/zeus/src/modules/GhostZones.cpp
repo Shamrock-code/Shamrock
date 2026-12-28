@@ -456,6 +456,12 @@ shamrock::ComputeField<T> shammodels::zeus::modules::GhostZones<Tvec, TgridVec>:
         [&](u64 sender, u64, InterfaceBuildInfos binfo, sham::DeviceBuffer<u32> &buf_idx, u32 cnt) {
             PatchDataField<T> &sender_patch = in.get_field(sender);
 
+            // TODO: this exchange is broken:
+            // - pdat is never filled from sender_patch, so uninitialized values are sent
+            // - communicate_pdat_field writes it with serialize_buf but reads it back with
+            //   deserialize_full, which expects a different format
+            // The results are not affected, since the received cells are appended after the
+            // total_elements blocks of the field and are never read.
             PatchDataField<T> pdat(sender_patch.get_name(), sender_patch.get_nvar(), cnt);
 
             return pdat;

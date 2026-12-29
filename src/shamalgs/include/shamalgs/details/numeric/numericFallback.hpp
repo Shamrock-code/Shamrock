@@ -43,9 +43,6 @@ namespace shamalgs::numeric::details {
     sham::DeviceBuffer<T> exclusive_sum_fallback_usm(
         const sham::DeviceScheduler_ptr &sched, sham::DeviceBuffer<T> &buf1, u32 len);
 
-    template<class T>
-    void exclusive_sum_in_place_fallback(sycl::queue &q, sycl::buffer<T> &buf, u32 len);
-
     /**
      * @brief Stream compaction algorithm on fallback
      *

@@ -12,7 +12,6 @@ project(Shamalgs CXX C)
 set(Sources
     src/container/BufferEventHandler.cpp
     src/details/numeric/streamCompactExclScan.cpp
-    src/details/numeric/exclusiveScanGPUGems39.cpp
     src/details/numeric/numeric.cpp
     src/details/numeric/numericFallback.cpp
     src/details/memory/avoidCopyMemory.cpp

@@ -18,8 +18,6 @@
 #include "shambase/DistributedData.hpp"
 #include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/DeviceScheduler.hpp"
-#include "shambackends/sycl.hpp"
-#include <memory>
 #include <utility>
 namespace shamrock::patch {
 
@@ -32,17 +30,6 @@ namespace shamrock::patch {
 
         T &get(u64 id) { return field_all.get(id); }
         const T &get(u64 id) const { return field_all.get(id); }
-    };
-
-    /// sycl::buffer version of PatchtreeField, to be removed once its users are migrated
-    template<class T>
-    class PatchtreeFieldLegacy {
-        public:
-        std::unique_ptr<sycl::buffer<T>> internal_buf;
-
-        inline void reset() { internal_buf.reset(); }
-
-        inline void allocate(u32 size) { internal_buf = std::make_unique<sycl::buffer<T>>(size); }
     };
 
     /**

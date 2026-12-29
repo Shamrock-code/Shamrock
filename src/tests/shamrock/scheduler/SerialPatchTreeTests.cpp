@@ -10,7 +10,6 @@
 #include "shambase/Timer.hpp"
 #include "shambackends/math.hpp"
 #include "shambackends/vec.hpp"
-#include "shamrock/patch/PatchDataLayerLayout.hpp"
 #include "shamrock/scheduler/HilbertLoadBalance.hpp"
 #include "shamrock/scheduler/PatchScheduler.hpp"
 #include "shamrock/scheduler/PatchTree.hpp"
@@ -22,7 +21,6 @@
 #include <algorithm>
 #include <functional>
 #include <limits>
-#include <memory>
 #include <numeric>
 #include <random>
 #include <vector>
@@ -751,25 +749,9 @@ namespace {
             shammath::CoordRange<f64_3>{f64_3{0, 0, 0}, f64_3{1, 1, 1}}};
     }
 
-    /// make_patch_tree_field_legacy, with the resulting field copied to a vector
-    template<class T, class Func>
-    std::vector<T> tree_field_legacy(
-        SerialPatchTree<f64_3> &sptree,
-        const shamrock::patch::PatchField<T> &pfield,
-        Func reducer) {
-        // the scheduler is not used by make_patch_tree_field_legacy
-        auto layout = std::make_shared<shamrock::patch::PatchDataLayerLayout>();
-        layout->add_field<f64_3>("xyz", 1);
-        PatchScheduler sched(layout, 1, 1);
-
-        auto field = sptree.make_patch_tree_field_legacy(
-            sched, shamsys::instance::get_compute_queue(), pfield, reducer);
-        return buf_to_vec(shambase::get_check_ref(field.internal_buf), sptree.get_element_count());
-    }
-
     /// make_patch_tree_field, with the resulting field copied to a vector
     template<class T, class Func>
-    std::vector<T> tree_field_new(
+    std::vector<T> tree_field(
         SerialPatchTree<f64_3> &sptree,
         const shamrock::patch::PatchField<T> &pfield,
         Func reducer) {
@@ -808,23 +790,20 @@ namespace {
         return ret;
     }
 
-    /// Check both versions against the reference (exact equality), hence also against each other
+    /// Check make_patch_tree_field against the reference (exact equality)
     template<class T, class Func>
     void check_tree_field(
         SerialPatchTree<f64_3> &sptree,
         const shamrock::patch::PatchField<T> &pfield,
         Func reducer) {
-        std::vector<T> ref    = tree_field_reference(sptree, pfield, reducer);
-        std::vector<T> legacy = tree_field_legacy(sptree, pfield, reducer);
-        std::vector<T> res    = tree_field_new(sptree, pfield, reducer);
+        std::vector<T> ref = tree_field_reference(sptree, pfield, reducer);
+        std::vector<T> res = tree_field(sptree, pfield, reducer);
 
         // not REQUIRE_EQUAL, to avoid printing the whole fields
-        REQUIRE(legacy == ref);
         REQUIRE(res == ref);
-        REQUIRE(res == legacy);
 
         // same result from one call to the next
-        REQUIRE(tree_field_new(sptree, pfield, reducer) == res);
+        REQUIRE(tree_field(sptree, pfield, reducer) == res);
     }
 
     /// Random value in [-1000, 1000] for every patch linked in the tree
@@ -923,15 +902,13 @@ NEW_TEST(Unittest, "shamrock/scheduler/SerialPatchTree::make_patch_tree_field:re
         0.125, 9.75, -1., 2., 6., -12.5, 5., 3.};
     // clang-format on
 
-    REQUIRE_EQUAL(tree_field_legacy(sptree, pfield, reduce_max), expected_max);
-    REQUIRE_EQUAL(tree_field_new(sptree, pfield, reduce_max), expected_max);
-    REQUIRE_EQUAL(tree_field_legacy(sptree, pfield, reduce_min), expected_min);
-    REQUIRE_EQUAL(tree_field_new(sptree, pfield, reduce_min), expected_min);
+    REQUIRE_EQUAL(tree_field(sptree, pfield, reduce_max), expected_max);
+    REQUIRE_EQUAL(tree_field(sptree, pfield, reduce_min), expected_min);
 
     sptree.detach_buf();
 }
 
-/// Both versions must match a host reduction, and each other, on random trees
+/// Must match a host reduction on random trees
 NEW_TEST(Unittest, "shamrock/scheduler/SerialPatchTree::make_patch_tree_field:conformance", 1) {
     std::mt19937 eng(0xf1e1d);
 
@@ -984,8 +961,7 @@ NEW_TEST(Unittest, "shamrock/scheduler/SerialPatchTree::make_patch_tree_field:ed
         auto pfield = make_field(ptree, [](u64) {
             return 42.5;
         });
-        REQUIRE_EQUAL(tree_field_legacy(sptree, pfield, reduce_max), std::vector<f64>{42.5});
-        REQUIRE_EQUAL(tree_field_new(sptree, pfield, reduce_max), std::vector<f64>{42.5});
+        REQUIRE_EQUAL(tree_field(sptree, pfield, reduce_max), std::vector<f64>{42.5});
         sptree.detach_buf();
     }
 
@@ -1016,8 +992,7 @@ NEW_TEST(Unittest, "shamrock/scheduler/SerialPatchTree::make_patch_tree_field:ed
             return lowest;
         });
         std::vector<f64> expected(sptree.get_element_count(), lowest);
-        REQUIRE(tree_field_legacy(sptree, all_empty, reduce_max) == expected);
-        REQUIRE(tree_field_new(sptree, all_empty, reduce_max) == expected);
+        REQUIRE(tree_field(sptree, all_empty, reduce_max) == expected);
 
         // a single non empty patch, and infinite values
         for (f64 val : {-3., 1e-300, inf}) {
@@ -1025,7 +1000,7 @@ NEW_TEST(Unittest, "shamrock/scheduler/SerialPatchTree::make_patch_tree_field:ed
                 return (id == 5) ? val : lowest;
             });
             check_tree_field(sptree, pfield, reduce_max);
-            REQUIRE_EQUAL(tree_field_new(sptree, pfield, reduce_max)[0], val);
+            REQUIRE_EQUAL(tree_field(sptree, pfield, reduce_max)[0], val);
         }
         sptree.detach_buf();
     }
@@ -1038,7 +1013,6 @@ NEW_TEST(Unittest, "shamrock/scheduler/SerialPatchTree::make_patch_tree_field:ed
         });
 
         // the tree buffers are not attached
-        REQUIRE_EXCEPTION_THROW(tree_field_legacy(sptree, pfield, reduce_max), std::runtime_error);
-        REQUIRE_EXCEPTION_THROW(tree_field_new(sptree, pfield, reduce_max), std::runtime_error);
+        REQUIRE_EXCEPTION_THROW(tree_field(sptree, pfield, reduce_max), std::runtime_error);
     }
 }

@@ -41,7 +41,7 @@ namespace {
                 "number of element in patch above i32_max-1");
         }
 
-        // same padding as RadixTreeMortonBuilder, the sort requires a power of 2 length
+        // the sort requires a power of 2 length
         u32 morton_count = sham::roundup_pow2_clz(obj_cnt);
 
         shamtree::MortonCodeSortedSet<u64, TgridVec, 3> sorted_set = shamtree::sort_morton_set(

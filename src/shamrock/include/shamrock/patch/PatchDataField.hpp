@@ -399,7 +399,6 @@ class PatchDataField {
      * @param pfield
      */
     void append_subset_to(const std::vector<u32> &idxs, PatchDataField &pfield);
-    void append_subset_to(sycl::buffer<u32> &idxs_buf, u32 sz, PatchDataField &pfield);
     void append_subset_to(
         const sham::DeviceBuffer<u32> &idxs_buf, u32 sz, PatchDataField &pfield) const;
 

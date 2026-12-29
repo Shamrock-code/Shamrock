@@ -95,7 +95,7 @@ second bucket above has to be caught by hand.
   `PatchDataField.hpp` for `class PatchDataField`).
 - A file that holds a free-function algorithm, a kernel, or a set of
   related utility functions with no single owning type uses
-  `lower_case` (e.g. `compute_ranges.hpp`, `key_morton_sort.hpp`).
+  `lower_case` (e.g. `geometry_utils.hpp`, `reduction_alg.hpp`).
 - This isn't enforced by clang-tidy — there's no clang-tidy check for
   file names — so it's a convention to apply during review, not a
   generated warning.

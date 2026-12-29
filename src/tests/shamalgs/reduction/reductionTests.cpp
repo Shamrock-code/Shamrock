@@ -10,11 +10,8 @@
 #include "shambase/string.hpp"
 #include "shambase/time.hpp"
 #include "shamalgs/details/random/random.hpp"
-#include "shamalgs/details/reduction/fallbackReduction.hpp"
 #include "shamalgs/details/reduction/fallbackReduction_usm.hpp"
-#include "shamalgs/details/reduction/groupReduction.hpp"
 #include "shamalgs/details/reduction/groupReduction_usm.hpp"
-#include "shamalgs/details/reduction/sycl2020reduction.hpp"
 #include "shamalgs/primitives/mock_value.hpp"
 #include "shamalgs/primitives/mock_vector.hpp"
 #include "shamalgs/primitives/reduction.hpp"
@@ -29,113 +26,6 @@
 
 using namespace shamalgs::random;
 
-template<class T, class Fct>
-void unit_test_reduc_sum(std::string name, Fct &&red_fct) {
-
-    constexpr u32 size_test = 1e4;
-
-    using Prop = shambase::VectorProperties<T>;
-    T min_b = Prop::get_min(), max_b = Prop::get_max();
-
-    if constexpr (Prop::is_float_based) {
-        max_b = 1e6;
-        min_b = -1e6;
-    }
-
-    std::vector<T> vals = shamalgs::primitives::mock_vector<T>(0x1111, size_test, min_b, max_b);
-
-    T sycl_ret, check_val;
-
-    {
-        sycl::buffer<T> buf{vals.data(), vals.size()};
-
-        sycl_ret = red_fct(shamsys::instance::get_compute_queue(), buf, 0, size_test);
-    }
-
-    {
-        check_val = shambase::VectorProperties<T>::get_zero();
-        for (auto &f : vals) {
-            check_val += f;
-        }
-    }
-
-    T delt   = (sycl_ret - check_val) / 1e8;
-    auto dot = sham::dot(delt, delt);
-
-    REQUIRE_FLOAT_EQUAL_CUSTOM_DIST_NAMED(name, dot, 0, 1e-9, sham::abs);
-}
-
-template<class T, class Fct>
-void unit_test_reduc_min(std::string name, Fct &&red_fct) {
-
-    constexpr u32 size_test = 1e4;
-
-    using Prop = shambase::VectorProperties<T>;
-    T min_b = Prop::get_min(), max_b = Prop::get_max();
-
-    if constexpr (Prop::is_float_based) {
-        max_b = 1e6;
-        min_b = -1e6;
-    }
-
-    std::vector<T> vals = shamalgs::primitives::mock_vector<T>(0x1111, size_test, min_b, max_b);
-
-    T sycl_ret, check_val;
-
-    {
-        sycl::buffer<T> buf{vals.data(), vals.size()};
-
-        sycl_ret = red_fct(shamsys::instance::get_compute_queue(), buf, 0, size_test);
-    }
-
-    {
-        check_val = shambase::VectorProperties<T>::get_max();
-        for (auto &f : vals) {
-            check_val = sham::min(f, check_val);
-        }
-    }
-
-    T delt   = (sycl_ret - check_val) / 1e8;
-    auto dot = sham::dot(delt, delt);
-
-    REQUIRE_FLOAT_EQUAL_CUSTOM_DIST_NAMED(name, dot, 0, 1e-9, sham::abs);
-}
-
-template<class T, class Fct>
-void unit_test_reduc_max(std::string name, Fct &&red_fct) {
-
-    constexpr u32 size_test = 1e4;
-
-    using Prop = shambase::VectorProperties<T>;
-    T min_b = Prop::get_min(), max_b = Prop::get_max();
-
-    if constexpr (Prop::is_float_based) {
-        max_b = 1e6;
-        min_b = -1e6;
-    }
-
-    std::vector<T> vals = shamalgs::primitives::mock_vector<T>(0x1111, size_test, min_b, max_b);
-
-    T sycl_ret, check_val;
-
-    {
-        sycl::buffer<T> buf{vals.data(), vals.size()};
-
-        sycl_ret = red_fct(shamsys::instance::get_compute_queue(), buf, 0, size_test);
-    }
-
-    {
-        check_val = shambase::VectorProperties<T>::get_min();
-        for (auto &f : vals) {
-            check_val = sham::max(f, check_val);
-        }
-    }
-
-    T delt   = (sycl_ret - check_val) / 1e8;
-    auto dot = sham::dot(delt, delt);
-
-    REQUIRE_FLOAT_EQUAL_CUSTOM_DIST_NAMED(name, dot, 0, 1e-9, sham::abs);
-}
 template<class T, class Fct>
 void unit_test_reduc_sum_usm(std::string name, Fct &&red_fct) {
 
@@ -630,146 +520,7 @@ NEW_TEST(Benchmark, "shamalgs/reduction/sum", 1) {
     f64 exp_test = 1.2;
     f64 max_N    = 1e8;
 
-    results.emplace(
-        "fallback",
-        shambase::benchmark_pow_len(
-            [&](u32 sz) {
-                logger::raw_ln("benchmark fallback sum N =", sz);
-                sycl::buffer<T> buf = shamalgs::random::mock_buffer<T>(0x111, sz);
-
-                // do op on GPU to force locality on GPU before test
-                shamsys::instance::get_compute_queue()
-                    .submit([&](sycl::handler &cgh) {
-                        sycl::accessor acc{buf, cgh, sycl::read_write};
-                        cgh.parallel_for(sycl::range<1>{sz}, [=](sycl::item<1> id) {
-                            acc[id] = acc[id] * acc[id];
-                        });
-                    })
-                    .wait();
-
-                return shambase::timeit([&]() {
-                    T sum = shamalgs::reduction::details::FallbackReduction<T>::sum(
-                        shamsys::instance::get_compute_queue(), buf, 0, sz);
-                    shamsys::instance::get_compute_queue().wait();
-                });
-            },
-            10,
-            max_N,
-            exp_test));
-
-#ifdef SYCL2020_FEATURE_REDUCTION
-
-    results.emplace(
-        "sycl2020",
-        shambase::benchmark_pow_len(
-            [&](u32 sz) {
-                logger::raw_ln("benchmark sycl2020 sum N =", sz);
-
-                sycl::buffer<T> buf = shamalgs::random::mock_buffer<T>(0x111, sz);
-
-                // do op on GPU to force locality on GPU before test
-                shamsys::instance::get_compute_queue()
-                    .submit([&](sycl::handler &cgh) {
-                        sycl::accessor acc{buf, cgh, sycl::read_write};
-                        cgh.parallel_for(sycl::range<1>{sz}, [=](sycl::item<1> id) {
-                            acc[id] = acc[id] * acc[id];
-                        });
-                    })
-                    .wait();
-
-                return shambase::timeit([&]() {
-                    T sum = shamalgs::reduction::details::SYCL2020<T>::sum(
-                        shamsys::instance::get_compute_queue(), buf, 0, sz);
-                    shamsys::instance::get_compute_queue().wait();
-                });
-            },
-            10,
-            max_N,
-            exp_test));
-#endif
-
 #ifdef SYCL2020_FEATURE_GROUP_REDUCTION
-
-    results.emplace(
-        "slicegroup8",
-        shambase::benchmark_pow_len(
-            [&](u32 sz) {
-                logger::raw_ln("benchmark slicegroup8 sum N =", sz);
-                sycl::buffer<T> buf = shamalgs::random::mock_buffer<T>(0x111, sz);
-
-                // do op on GPU to force locality on GPU before test
-                shamsys::instance::get_compute_queue()
-                    .submit([&](sycl::handler &cgh) {
-                        sycl::accessor acc{buf, cgh, sycl::read_write};
-                        cgh.parallel_for(sycl::range<1>{sz}, [=](sycl::item<1> id) {
-                            acc[id] = acc[id] * acc[id];
-                        });
-                    })
-                    .wait();
-
-                return shambase::timeit([&]() {
-                    T sum = shamalgs::reduction::details::GroupReduction<T, 8>::sum(
-                        shamsys::instance::get_compute_queue(), buf, 0, sz);
-                    shamsys::instance::get_compute_queue().wait();
-                });
-            },
-            10,
-            max_N,
-            exp_test));
-
-    results.emplace(
-        "slicegroup32",
-        shambase::benchmark_pow_len(
-            [&](u32 sz) {
-                logger::raw_ln("benchmark slicegroup32 sum N =", sz);
-                sycl::buffer<T> buf = shamalgs::random::mock_buffer<T>(0x111, sz);
-
-                // do op on GPU to force locality on GPU before test
-                shamsys::instance::get_compute_queue()
-                    .submit([&](sycl::handler &cgh) {
-                        sycl::accessor acc{buf, cgh, sycl::read_write};
-                        cgh.parallel_for(sycl::range<1>{sz}, [=](sycl::item<1> id) {
-                            acc[id] = acc[id] * acc[id];
-                        });
-                    })
-                    .wait();
-
-                return shambase::timeit([&]() {
-                    T sum = shamalgs::reduction::details::GroupReduction<T, 32>::sum(
-                        shamsys::instance::get_compute_queue(), buf, 0, sz);
-                    shamsys::instance::get_compute_queue().wait();
-                });
-            },
-            10,
-            max_N,
-            exp_test));
-
-    results.emplace(
-        "slicegroup128",
-        shambase::benchmark_pow_len(
-            [&](u32 sz) {
-                logger::raw_ln("benchmark slicegroup128 sum N =", sz);
-                sycl::buffer<T> buf = shamalgs::random::mock_buffer<T>(0x111, sz);
-
-                // do op on GPU to force locality on GPU before test
-                shamsys::instance::get_compute_queue()
-                    .submit([&](sycl::handler &cgh) {
-                        sycl::accessor acc{buf, cgh, sycl::read_write};
-                        cgh.parallel_for(sycl::range<1>{sz}, [=](sycl::item<1> id) {
-                            acc[id] = acc[id] * acc[id];
-                        });
-                    })
-                    .wait();
-
-                return shambase::timeit([&]() {
-                    T sum = shamalgs::reduction::details::GroupReduction<T, 128>::sum(
-                        shamsys::instance::get_compute_queue(), buf, 0, sz);
-                    shamsys::instance::get_compute_queue().wait();
-                });
-            },
-            10,
-            max_N,
-            exp_test));
 
     results.emplace(
         "usmgroup128",
@@ -853,21 +604,6 @@ NEW_TEST(Benchmark, "shamalgs/reduction/sum", 1) {
         import numpy as np
 
         X = np.array(x)
-
-        Y = np.array(fallback)
-        plt.plot(X,X/Y,label = "fallback")
-
-        Y = np.array(sycl2020)
-        plt.plot(X,X/Y,label = "sycl2020")
-
-        Y = np.array(slicegroup8)
-        plt.plot(X,X/Y,label = "slicegroup8")
-
-        Y = np.array(slicegroup32)
-        plt.plot(X,X/Y,label = "slicegroup32")
-
-        Y = np.array(slicegroup128)
-        plt.plot(X,X/Y,label = "slicegroup128")
 
         Y = np.array(usmgroup128)
         plt.plot(X,X/Y,label = "usmgroup128")

@@ -20,12 +20,9 @@
 #include "shambase/overloaded.hpp"
 #include "fmt/std.h"
 #include "shamalgs/ImplVariant.hpp"
-#include "shamalgs/details/reduction/fallbackReduction.hpp"
 #include "shamalgs/details/reduction/fallbackReduction_usm.hpp"
-#include "shamalgs/details/reduction/groupReduction.hpp"
 #include "shamalgs/details/reduction/groupReduction_usm.hpp"
 #include "shamalgs/details/reduction/reduction.hpp"
-#include "shamalgs/details/reduction/sycl2020reduction.hpp"
 #include "shamalgs/impl_registry.hpp"
 
 namespace shamalgs::primitives::impl {

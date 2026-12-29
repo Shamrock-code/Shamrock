@@ -71,20 +71,6 @@ NEW_TEST(Benchmark, "shamalgs/algorithm/details/bitonicSorts:benchmark", 1) {
         res.add_data("Nobj", result.sizes);
         res.add_data("t_sort", result.times);
     }
-
-    {
-        TestSortByKey<u32, u32>test (
-        (TestSortByKey<u32, u32>::vFunctionCall)
-            shamalgs::algorithm::details::sort_by_key_bitonic_updated<u32,u32,8>
-        );
-
-        auto result = test.benchmark();
-
-        auto & res = shamtest::test_data().new_dataset("bitonic updated (u32,u32,8)");
-
-        res.add_data("Nobj", result.sizes);
-        res.add_data("t_sort", result.times);
-    }
     */
 
 
@@ -171,51 +157,6 @@ NEW_TEST(Benchmark, "shamalgs/algorithm/details/bitonicSorts:benchmark", 1) {
         res.add_data("Nobj", result.sizes);
         res.add_data("t_sort", result.times);
     }
-
-    /* disabled
-    {
-        TestSortByKey<u32, u32>test (
-        (TestSortByKey<u32, u32>::vFunctionCall)
-            shamalgs::algorithm::details::sort_by_key_bitonic_updated_xor_swap<u32,u32,8>
-        );
-
-        auto result = test.benchmark();
-
-        auto & res = shamtest::test_data().new_dataset("bitonic updated xor swap (u32,u32,8)");
-
-        res.add_data("Nobj", result.sizes);
-        res.add_data("t_sort", result.times);
-    }
-
-
-    {
-        TestSortByKey<u32, u32>test (
-        (TestSortByKey<u32, u32>::vFunctionCall)
-            shamalgs::algorithm::details::sort_by_key_bitonic_updated_xor_swap<u32,u32,16>
-        );
-
-        auto result = test.benchmark();
-
-        auto & res = shamtest::test_data().new_dataset("bitonic updated xor swap (u32,u32,16)");
-
-        res.add_data("Nobj", result.sizes);
-        res.add_data("t_sort", result.times);
-    }
-
-    {
-        TestSortByKey<u32, u32>test (
-        (TestSortByKey<u32, u32>::vFunctionCall)
-            shamalgs::algorithm::details::sort_by_key_bitonic_updated_xor_swap<u32,u32,32>
-        );
-
-        auto result = test.benchmark();
-
-        auto & res = shamtest::test_data().new_dataset("bitonic updated xor swap (u32,u32,32)");
-
-        res.add_data("Nobj", result.sizes);
-        res.add_data("t_sort", result.times);
-    }
-    */
 
     {
         TestSortByKey<u32, u32>test (

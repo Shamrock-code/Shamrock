@@ -18,7 +18,6 @@ set(Sources
     src/details/memory/avoidCopyMemory.cpp
     src/details/memory/memory.cpp
     src/details/memory/fallbackMemory.cpp
-    src/details/algorithm/bitonicSort_updated_xor_swap.cpp
     src/details/algorithm/algorithm.cpp
     src/details/algorithm/bitonicSort_updated.cpp
     src/details/algorithm/bitonicSort_updated_usm.cpp

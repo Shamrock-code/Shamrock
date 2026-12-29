@@ -18,8 +18,9 @@
 
 #include "shambase/integer.hpp"
 #include "shambase/type_traits.hpp"
-#include "shamalgs/memory.hpp"
 #include "shamalgs/numeric.hpp"
+#include "shambackends/DeviceBuffer.hpp"
+#include "shambackends/DeviceScheduler.hpp"
 #include "shambackends/sycl.hpp"
 #include "shamsys/legacy/log.hpp"
 #include <numeric>
@@ -65,25 +66,28 @@ namespace shamalgs::algorithm::details {
         }
 
         template<u32 group_size, class Tkey>
-        inline static sycl::buffer<u32> make_digit_histogram(
-            sycl::queue &q, sycl::buffer<Tkey> &buf_key, u32 len) {
+        inline static sham::DeviceBuffer<u32> make_digit_histogram(
+            const sham::DeviceScheduler_ptr &dev_sched,
+            sham::DeviceBuffer<Tkey> &buf_key,
+            u32 len) {
 
             u32 group_cnt = shambase::group_count(len, group_size);
 
             group_cnt         = group_cnt + (group_cnt % 4);
             u32 corrected_len = group_cnt * group_size;
 
-            sycl::buffer<u32> digit_histogram(value_count);
+            sham::DeviceBuffer<u32> digit_histogram(value_count, dev_sched);
 
-            shamalgs::memory::buf_fill_discard(q, digit_histogram, 0U);
+            digit_histogram.fill(0U);
 
             // logger::raw_ln("digit binning");
             // memory::print_buf(digit_histogram, value_count, digit_count, "{:4} ");
 
-            q.submit([&, len](sycl::handler &cgh) {
-                sycl::accessor keys{buf_key, cgh, sycl::read_only};
-                sycl::accessor histogram{digit_histogram, cgh, sycl::read_write};
+            sham::EventList depends_list;
+            const Tkey *keys = buf_key.get_read_access(depends_list);
+            u32 *histogram   = digit_histogram.get_write_access(depends_list);
 
+            auto e = dev_sched->get_queue().submit(depends_list, [&, len](sycl::handler &cgh) {
                 sycl::local_accessor<u32, 1> local_histogram{value_count, cgh};
 
                 cgh.parallel_for(
@@ -122,6 +126,9 @@ namespace shamalgs::algorithm::details {
                         }
                     });
             });
+
+            buf_key.complete_event_state(e);
+            digit_histogram.complete_event_state(e);
 
             return digit_histogram;
         }

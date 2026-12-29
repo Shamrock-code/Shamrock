@@ -1693,9 +1693,8 @@ void shammodels::sph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
             }
         });
 
-    PatchtreeFieldLegacy<Tscal> interactR_mpi_tree = sptree.make_patch_tree_field_legacy(
-        sched,
-        shamsys::instance::get_compute_queue(),
+    PatchtreeField<Tscal> interactR_mpi_tree = sptree.make_patch_tree_field(
+        shamsys::instance::get_compute_scheduler_ptr(),
         interactR_patch,
         [](Tscal h0, Tscal h1, Tscal h2, Tscal h3, Tscal h4, Tscal h5, Tscal h6, Tscal h7) {
             return sham::max_8points(h0, h1, h2, h3, h4, h5, h6, h7);
@@ -1707,13 +1706,14 @@ void shammodels::sph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
 
     auto sim_box_edge         = std::make_shared<ScalarEdge<shammath::AABB<Tvec>>>("", "");
     auto patch_tree_edge      = std::make_shared<SerialPatchTreeRefEdge<Tvec>>("", "");
-    auto interact_radius_tree = std::make_shared<PatchtreeFieldEdge<Tscal>>("", "");
-    auto interact_radius      = std::make_shared<ScalarsEdge<Tscal>>("", "");
-    auto local_patch_boxes    = std::make_shared<ScalarsEdge<shammath::CoordRange<Tvec>>>("", "");
-    auto shear_value          = IDataEdge<Tscal>::make_shared("", "");
-    auto positions            = std::make_shared<FieldRefs<Tvec>>("", "");
-    auto interface_infos      = std::make_shared<DDSharedScalar<InterfaceBuildInfos>>("", "");
-    auto interface_id_table   = std::make_shared<DDSharedScalar<InterfaceIdTable>>("", "");
+    auto interact_radius_tree = std::make_shared<PatchtreeFieldEdge<Tscal>>(
+        "", "", shamsys::instance::get_compute_scheduler_ptr());
+    auto interact_radius    = std::make_shared<ScalarsEdge<Tscal>>("", "");
+    auto local_patch_boxes  = std::make_shared<ScalarsEdge<shammath::CoordRange<Tvec>>>("", "");
+    auto shear_value        = IDataEdge<Tscal>::make_shared("", "");
+    auto positions          = std::make_shared<FieldRefs<Tvec>>("", "");
+    auto interface_infos    = std::make_shared<DDSharedScalar<InterfaceBuildInfos>>("", "");
+    auto interface_id_table = std::make_shared<DDSharedScalar<InterfaceIdTable>>("", "");
 
     // ----------------------------------------------------------------------------------------
     // Nodes

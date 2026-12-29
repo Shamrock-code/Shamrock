@@ -159,8 +159,8 @@ jobs:
   build_push_docker:
     name: Build dockerfiles
     needs: [src_check, env_tests]
-    # On PRs and pushes, do not skip the builds when a test job got no runner (see `all` in on_pr.yml).
-    if: ${{ !cancelled() && needs.src_check.result == 'success' && (needs.env_tests.result == 'success' || github.event_name == 'pull_request' || github.event_name == 'push') && inputs.run_build_push_docker && !inputs.light_ci }}
+    # On PRs, pushes and scheduled runs, do not skip the builds when a test job got no runner (see `all` in on_pr.yml).
+    if: ${{ !cancelled() && needs.src_check.result == 'success' && (needs.env_tests.result == 'success' || github.event_name == 'pull_request' || github.event_name == 'push' || github.event_name == 'schedule') && inputs.run_build_push_docker && !inputs.light_ci }}
     uses: ./.github/workflows/build-dockerfiles.yml
 
   shamrock_linux_acpp_phystests:

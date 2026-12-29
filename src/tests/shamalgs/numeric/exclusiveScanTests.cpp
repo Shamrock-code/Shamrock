@@ -370,15 +370,6 @@ NEW_TEST(Unittest, "shamalgs/numeric/details/exclusive_sum_in_place_fallback", 1
     test.check();
 }
 
-/*
-NEW_TEST(Unittest, "shamalgs/numeric/details/exclusive_sum_in_place_atomic_decoupled_v5", 1) {
-
-    TestExclScanInplace<u32> test
-((TestExclScanInplace<u32>::vFunctionCall)shamalgs::numeric::details::exclusive_sum_in_place_atomic_decoupled_v5<u32,
-256>); test.check();
-}
-*/
-
 NEW_TEST(Unittest, "shamalgs/numeric/details/exclusive_sum_fallback", 1) {
 
     TestExclScan<u32> test(

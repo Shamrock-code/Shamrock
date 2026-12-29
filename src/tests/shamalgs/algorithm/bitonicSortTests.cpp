@@ -9,7 +9,6 @@
 
 #include "shamalgs/details/algorithm/bitonicSort.hpp"
 #include "shamalgs/details/algorithm/bitonicSort_updated_usm.hpp"
-#include "shamalgs/details/algorithm/radixSortOnesweep.hpp"
 #include "shamtest/PyScriptHandle.hpp"
 #include "sortTests.hpp"
 

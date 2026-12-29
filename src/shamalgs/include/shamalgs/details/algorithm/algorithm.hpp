@@ -34,17 +34,11 @@ namespace shamalgs::algorithm {
      * @note len must be a power of 2
      *
      * @tparam T
-     * @param q
+     * @param sched
      * @param buf_key
      * @param buf_values
      * @param len
      */
-    template<class Tkey, class Tval>
-    void sort_by_key_pow2_len(
-        sycl::queue &q, sycl::buffer<Tkey> &buf_key, sycl::buffer<Tval> &buf_values, u32 len) {
-        shamalgs::primitives::sort_by_key_pow2_len(q, buf_key, buf_values, len);
-    }
-
     template<class Tkey, class Tval>
     void sort_by_key_pow2_len(
         const sham::DeviceScheduler_ptr &sched,
@@ -89,15 +83,12 @@ namespace shamalgs::algorithm {
      * This function can be used to apply a sort to another object
      *
      * @tparam T type of the buffer
-     * @param q the sycl queue
-     * @param buf the buffer to apply the remapping on
+     * @param sched the device scheduler
+     * @param source the buffer to apply the remapping on
+     * @param dest the buffer to write the result to
      * @param index_map the index map
      * @param len length of the index map
      */
-    template<class T>
-    sycl::buffer<T> index_remap(
-        sycl::queue &q, sycl::buffer<T> &source_buf, sycl::buffer<u32> &index_map, u32 len);
-
     template<class T>
     void index_remap(
         const sham::DeviceScheduler_ptr &sched,
@@ -139,14 +130,5 @@ namespace shamalgs::algorithm {
         index_remap_nvar<T>(sched_ptr, source, dest, index_map, len, nvar);
         return dest;
     }
-
-    /**
-     * @brief generate a buffer such that for i in [0,len[, buf[i] = i
-     *
-     * @param q the queue to run on
-     * @param len length of the buffer to generate
-     * @return sycl::buffer<u32> the returned buffer
-     */
-    sycl::buffer<u32> gen_buffer_index(sycl::queue &q, u32 len);
 
 } // namespace shamalgs::algorithm

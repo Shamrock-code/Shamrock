@@ -245,22 +245,3 @@ namespace shamalgs::primitives {
     template bool is_all_true(sham::DeviceBuffer<u8> &buf, u32 cnt);
 
 } // namespace shamalgs::primitives
-
-template<class T>
-bool shamalgs::primitives::is_all_true(sycl::buffer<T> &buf, u32 cnt) {
-
-    // TODO do it on GPU pleeeaze
-    {
-        sycl::host_accessor acc{buf, sycl::read_only};
-
-        for (u32 i = 0; i < cnt; i++) {
-            if (acc[i] == 0) {
-                return false;
-            }
-        }
-    }
-
-    return true;
-}
-
-template bool shamalgs::primitives::is_all_true(sycl::buffer<u8> &buf, u32 cnt);

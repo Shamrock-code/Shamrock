@@ -16,13 +16,11 @@
  *
  */
 
-#include "shambase/string.hpp"
 #include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/sycl.hpp"
 #include "shambackends/sycl_utils.hpp"
 #include "shambackends/typeAliasVec.hpp"
 #include "shambackends/vec.hpp"
-#include <fmt/base.h>
 
 namespace shamalgs::memory {
 
@@ -99,39 +97,6 @@ namespace shamalgs::memory {
         });
     }
 
-    /**
-     * @brief Print the content of a `sycl::buffer`
-     *
-     * @tparam T
-     * @tparam Tformat
-     * @param buf
-     * @param len
-     * @param column_count
-     * @param fmt
-     */
-    template<class T>
-    inline void print_buf(sycl::buffer<T> &buf, u32 len, u32 column_count, std::string_view fmt) {
-
-        sycl::host_accessor acc{buf, sycl::read_only};
-
-        std::string accum;
-
-        for (u32 i = 0; i < len; i++) {
-
-            if (i % column_count == 0) {
-                if (i == 0) {
-                    accum += sham::format("{:8} : ", i);
-                } else {
-                    accum += sham::format("\n{:8} : ", i);
-                }
-            }
-
-            accum += sham::vformat(fmt, fmt::make_format_args(acc[i]));
-        }
-
-        logger::raw_ln(accum);
-    }
-
     template<class T>
     void copybuf_discard(sycl::queue &q, sycl::buffer<T> &source, sycl::buffer<T> &dest, u32 cnt) {
         q.submit([&](sycl::handler &cgh) {
@@ -140,23 +105,6 @@ namespace shamalgs::memory {
 
             shambase::parallel_for(cgh, cnt, "copybuf_discard", [=](u64 i) {
                 dst[i] = src[i];
-            });
-        });
-    }
-
-    template<class T>
-    void write_with_offset_into(
-        sycl::queue &q,
-        sycl::buffer<T> &buf_ctn,
-        sycl::buffer<T> &buf_in,
-        u32 offset,
-        u32 element_count) {
-        q.submit([&](sycl::handler &cgh) {
-            sycl::accessor source{buf_in, cgh, sycl::read_only};
-            sycl::accessor dest{buf_ctn, cgh, sycl::write_only, sycl::no_init};
-            u32 off = offset;
-            cgh.parallel_for(sycl::range{element_count}, [=](sycl::item<1> item) {
-                dest[item.get_id(0) + off] = source[item];
             });
         });
     }
@@ -195,50 +143,6 @@ namespace shamalgs::memory {
         buf_ctn.complete_event_state(e);
     }
 
-    /**
-     * @brief Write elements from DeviceBuffer to sycl::buffer at an offset
-     *
-     * @tparam T Type of buffer elements
-     * @param q Device queue to submit operation
-     * @param buf_ctn Container buffer (destination)
-     * @param buf_in Input DeviceBuffer (source)
-     * @param offset Starting position in container
-     * @param element_count Number of elements to write
-     */
-    template<class T>
-    void write_with_offset_into(
-        sham::DeviceQueue &q,
-        sycl::buffer<T> &buf_ctn,
-        sham::DeviceBuffer<T> &buf_in,
-        u32 offset,
-        u32 element_count) {
-
-        sham::EventList depends_list;
-        auto source = buf_in.get_read_access(depends_list);
-
-        auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-            sycl::accessor dest{buf_ctn, cgh, sycl::write_only, sycl::no_init};
-            u32 off = offset;
-            cgh.parallel_for(sycl::range{element_count}, [=](sycl::item<1> item) {
-                dest[item.get_id(0) + off] = source[item];
-            });
-        });
-
-        buf_in.complete_event_state(e);
-    }
-
-    template<class T>
-    void write_with_offset_into(
-        sycl::queue &q, sycl::buffer<T> &buf_ctn, T val, u32 offset, u32 element_count) {
-        q.submit([&, val](sycl::handler &cgh) {
-            sycl::accessor dest{buf_ctn, cgh, sycl::write_only, sycl::no_init};
-            u32 off = offset;
-            cgh.parallel_for(sycl::range{element_count}, [=](sycl::item<1> item) {
-                dest[item.get_id(0) + off] = val;
-            });
-        });
-    }
-
     template<class T>
     std::unique_ptr<sycl::buffer<T>> duplicate(
         sycl::queue &q, const std::unique_ptr<sycl::buffer<T>> &buf_in) {
@@ -248,52 +152,6 @@ namespace shamalgs::memory {
             return std::move(buf);
         }
         return {};
-    }
-
-    template<class T>
-    sycl::buffer<T> vector_to_buf(sycl::queue &q, std::vector<T> &&vec) {
-
-        u32 cnt = vec.size();
-        sycl::buffer<T> ret(cnt);
-
-        sycl::buffer<T> alias(vec.data(), cnt);
-
-        shamalgs::memory::copybuf_discard(q, alias, ret, cnt);
-
-// HIPSYCL segfault otherwise because looks like the destructor of the sycl buffer
-// doesn't wait for the end of the queue resulting in out of bound access
-#ifdef SYCL_COMP_ACPP
-        q.wait();
-#endif
-
-        return std::move(ret);
-    }
-
-    /**
-     * @brief Convert std::vector to sycl::buffer with data copy (lvalue reference version)
-     *
-     * @tparam T Type of vector elements
-     * @param q SYCL queue to submit operation
-     * @param vec Vector to convert
-     * @return sycl::buffer<T> A new buffer containing the data from the vector.
-     */
-    template<class T>
-    sycl::buffer<T> vector_to_buf(sycl::queue &q, std::vector<T> &vec) {
-
-        u32 cnt = vec.size();
-        sycl::buffer<T> ret(cnt);
-
-        sycl::buffer<T> alias(vec.data(), cnt);
-
-        shamalgs::memory::copybuf_discard(q, alias, ret, cnt);
-
-// HIPSYCL segfault otherwise because looks like the destructor of the sycl buffer
-// doesn't wait for the end of the queue resulting in out of bound access
-#ifdef SYCL_COMP_ACPP
-        q.wait();
-#endif
-
-        return std::move(ret);
     }
 
 } // namespace shamalgs::memory

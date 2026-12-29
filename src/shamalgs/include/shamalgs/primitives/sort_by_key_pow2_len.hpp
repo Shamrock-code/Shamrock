@@ -16,12 +16,12 @@
  *
  * This header provides parallel sorting algorithms that sort key-value pairs
  * based on the key values. The algorithms are optimized for GPU execution
- * using sycl::buffers or USM.
+ * using USM.
  *
  * `sort_by_key_pow2_len` only supports buffer lengths that are a power of 2
  * (callers must round up beforehand, e.g. with `shambase::roundup_pow2`).
  *
- * The USM (`sham::DeviceBuffer`) overload selects its implementation through
+ * The function selects its implementation through
  * the generic implementation selector mechanism (see ImplVariant.hpp), via
  * the `impl` sub-namespace below.
  */
@@ -31,35 +31,6 @@
 #include "shambackends/DeviceScheduler.hpp"
 
 namespace shamalgs::primitives {
-
-    /**
-     * @brief Sort key-value pairs using sycl::buffers (power-of-2 optimized)
-     *
-     * Performs an in-place parallel sort of key-value pairs where the values
-     * are reordered according to the sorted order of their corresponding keys.
-     *
-     * @tparam Tkey Key type - must be comparable (supports < operator)
-     * @tparam Tval Value type - can be any copyable type
-     * @param q sycl::queue for device execution
-     * @param buf_key Buffer containing the keys to sort by
-     * @param buf_values Buffer containing the values to reorder
-     * @param len Length of both buffers (must be a power of 2)
-     *
-     * @note The function modifies both buffers in-place
-     *
-     * @code
-     * // Example: Sort data by keys
-     * sycl::queue q;
-     * sycl::buffer<float> keys(input_keys, N);
-     * sycl::buffer<DataType> values(input_values, N);
-     *
-     * // Sort values according to key order
-     * sort_by_key_pow2_len(q, keys, values, N);
-     * @endcode
-     */
-    template<class Tkey, class Tval>
-    void sort_by_key_pow2_len(
-        sycl::queue &q, sycl::buffer<Tkey> &buf_key, sycl::buffer<Tval> &buf_values, u32 len);
 
     /**
      * @brief Sort key-value pairs using USM buffers (power-of-2 optimized)

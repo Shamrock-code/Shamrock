@@ -18,9 +18,7 @@ set(Sources
     src/details/memory/memory.cpp
     src/details/memory/fallbackMemory.cpp
     src/details/algorithm/algorithm.cpp
-    src/details/algorithm/bitonicSort_updated.cpp
     src/details/algorithm/bitonicSort_updated_usm.cpp
-    src/details/algorithm/bitonicSort_legacy.cpp
     src/details/algorithm/batcherOddEvenSort.cpp
     src/details/random/random.cpp
     src/details/reduction/reduction.cpp

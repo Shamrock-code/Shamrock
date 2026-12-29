@@ -9,126 +9,13 @@
 
 #include "shambase/time.hpp"
 #include "numericTests.hpp"
-#include "shamalgs/details/numeric/numericFallback.hpp"
 #include "shamalgs/details/numeric/scanDecoupledLookback.hpp"
-#include "shamalgs/memory.hpp"
 #include "shamalgs/numeric.hpp"
 #include "shamalgs/primitives/mock_vector.hpp"
 #include "shambindings/pybindaliases.hpp"
 #include "shamtest/PyScriptHandle.hpp"
 #include "shamtest/shamtest.hpp"
 #include <vector>
-
-template<class T>
-struct TestExclScan {
-
-    using vFunctionCall = sycl::buffer<T> (*)(sycl::queue &, sycl::buffer<T> &, u32);
-
-    vFunctionCall fct;
-
-    explicit TestExclScan(vFunctionCall arg) : fct(arg) {};
-
-    void check() {
-        if constexpr (std::is_same<u32, T>::value) {
-
-            u32 len_test = 1e5;
-
-            std::vector<u32> data = shamalgs::primitives::mock_vector<u32>(0x111, len_test, 0, 10);
-
-            std::vector<u32> data_buf(data);
-
-            std::exclusive_scan(data.begin(), data.end(), data.begin(), 0);
-
-            sycl::buffer<u32> buf{data_buf.data(), data_buf.size()};
-
-            // shamalgs::memory::print_buf(buf, 4096, 16, "{:4} ");
-
-            sycl::buffer<u32> res
-                = fct(shamsys::instance::get_compute_queue(), buf, data_buf.size());
-
-            // shamalgs::memory::print_buf(res, len_test, 16, "{:4} ");
-
-            {
-                sycl::host_accessor acc{res, sycl::read_only};
-
-                std::vector<u32> result;
-                for (u32 i = 0; i < data_buf.size(); i++) {
-                    result.push_back(acc[i]);
-                }
-
-                REQUIRE_EQUAL_NAMED("inclusive scan match", result, data);
-            }
-
-            // sycl::buffer<u32> tmp (data.data(), data.size());
-            // shamalgs::memory::print_buf(tmp, len_test, 16, "{:4} ");
-        }
-    }
-
-    f64 benchmark_one(u32 len) {
-
-        sycl::buffer<u32> buf = shamalgs::random::mock_buffer<u32>(0x111, len, 0, 50);
-
-        sycl::queue &q = shamsys::instance::get_compute_queue();
-
-        shamalgs::memory::move_buffer_on_queue(q, buf);
-
-        q.wait();
-
-        shambase::Timer t;
-        t.start();
-        sycl::buffer<u32> res = fct(q, buf, len);
-
-        q.wait();
-        t.stop();
-
-        return (t.nanosec * 1e-9);
-    }
-
-    f64 bench_one_avg(u32 len) {
-        f64 sum = 0;
-
-        f64 cnt = 4;
-
-        if (len < 2e6) {
-            cnt = 10;
-        } else if (len < 1e5) {
-            cnt = 100;
-        } else if (len < 1e4) {
-            cnt = 1000;
-        }
-
-        for (u32 i = 0; i < cnt; i++) {
-            sum += benchmark_one(len);
-        }
-
-        return sum / cnt;
-    }
-
-    py::dict benchmark(u32 lim_bench = 1e8) {
-
-        std::vector<u32> sizes;
-        std::vector<f64> times;
-
-        logger::info_ln("TestExclScan", "testing :", __PRETTY_FUNCTION__);
-
-        f64 i = 1e3;
-        while (i < lim_bench) {
-            sizes.push_back(u32(i));
-            i = i * 1.1_f64;
-        }
-
-        for (const u32 &sz : sizes) {
-            shamlog_debug_ln("ShamrockTest", "N=", sz);
-            times.push_back(bench_one_avg(sz));
-        }
-
-        py::dict ret;
-        ret["sizes"] = sizes;
-        ret["times"] = times;
-
-        return ret;
-    }
-};
 
 template<class T>
 struct TestExclScanUSM {
@@ -257,23 +144,6 @@ struct TestExclScanUSM {
     }
 };
 
-NEW_TEST(Unittest, "shamalgs/numeric/details/exclusive_sum_fallback", 1) {
-
-    TestExclScan<u32> test(
-        (TestExclScan<u32>::vFunctionCall) shamalgs::numeric::details::exclusive_sum_fallback);
-    test.check();
-}
-
-#ifdef SYCL2020_FEATURE_GROUP_REDUCTION
-NEW_TEST(Unittest, "shamalgs/numeric/details/exclusive_sum_atomic_decoupled_v5", 1) {
-
-    TestExclScan<u32> test(
-        (TestExclScan<u32>::vFunctionCall)
-            shamalgs::numeric::details::exclusive_sum_atomic_decoupled_v5<u32, 512>);
-    test.check();
-}
-#endif
-
 #ifdef SYCL2020_FEATURE_GROUP_REDUCTION
 NEW_TEST(Unittest, "shamalgs/numeric/details/exclusive_sum_atomic_decoupled_v5_usm", 1) {
 
@@ -286,30 +156,6 @@ NEW_TEST(Unittest, "shamalgs/numeric/details/exclusive_sum_atomic_decoupled_v5_u
 
 NEW_TEST(Benchmark, "shamalgs/numeric/details/exclusive_sum:benchmark", 1) {
     py::dict results;
-    /*
-        {
-            TestExclScan<u32> test
-       ((TestExclScan<u32>::vFunctionCall)shamalgs::numeric::exclusive_sum); auto result =
-       test.benchmark();
-
-            auto & res = shamtest::test_data().new_dataset("public u32");
-
-            res.add_data("Nobj", result.sizes);
-            res.add_data("t_sort", result.times);
-        }
-    */
-    {
-        TestExclScan<u32> test(
-            (TestExclScan<u32>::vFunctionCall) shamalgs::numeric::details::exclusive_sum_fallback);
-        results["exclusive_sum_fallback"] = test.benchmark();
-    }
-
-    {
-        TestExclScan<u32> test(
-            (TestExclScan<u32>::vFunctionCall)
-                shamalgs::numeric::details::exclusive_sum_atomic_decoupled_v5<u32, 512>);
-        results["D. Merrill u32 gsize = 512"] = test.benchmark();
-    }
     {
         TestExclScanUSM<u32> test(
             (TestExclScanUSM<u32>::vFunctionCall)

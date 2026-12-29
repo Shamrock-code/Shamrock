@@ -32,18 +32,6 @@
 namespace shamalgs::numeric {
 
     /**
-     * @brief Computes the exclusive sum of elements in a SYCL buffer.
-     *
-     * @tparam T The data type of elements in the buffer.
-     * @param q The SYCL queue to use for computation.
-     * @param buf1 The input buffer whose exclusive sum is to be computed.
-     * @param len The number of elements in the buffer.
-     * @return A new SYCL buffer containing the exclusive sum of the input buffer.
-     */
-    template<class T>
-    sycl::buffer<T> scan_exclusive(sycl::queue &q, sycl::buffer<T> &buf1, u32 len);
-
-    /**
      * @brief Compute the exclusive sum of a buffer on the device
      *
      * @param sched The scheduler to use for the computation
@@ -54,17 +42,6 @@ namespace shamalgs::numeric {
     template<class T>
     sham::DeviceBuffer<T> scan_exclusive(
         sham::DeviceScheduler_ptr sched, sham::DeviceBuffer<T> &buf1, u32 len);
-
-    /**
-     * @brief Stream compaction algorithm
-     *
-     * @param q the queue to run on
-     * @param buf_flags buffer of only 0 and ones
-     * @param len the length of the buffer considered
-     * @return std::tuple<sycl::buffer<u32>, u32> table of the index to extract and its size
-     */
-    std::tuple<std::optional<sycl::buffer<u32>>, u32> stream_compact(
-        sycl::queue &q, sycl::buffer<u32> &buf_flags, u32 len);
 
     /**
      * @brief Stream compaction algorithm

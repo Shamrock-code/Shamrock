@@ -58,9 +58,6 @@ struct TestExclScanUSM {
 
                 REQUIRE_EQUAL_NAMED("exclusive scan match", result, data);
             }
-
-            // sycl::buffer<u32> tmp (data.data(), data.size());
-            // shamalgs::memory::print_buf(tmp, len_test, 16, "{:4} ");
         }
     }
 

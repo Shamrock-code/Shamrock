@@ -201,14 +201,11 @@ namespace shamalgs::numeric::details {
 
         // group aggregates
         sham::DeviceBuffer<typename ScanTile<T>::PackStorage> tile_state(group_cnt, dev_sched);
-        // sycl::buffer<typename ScanTile<T>::PackStorage> tile_state(group_cnt);
 
         constexpr T STATE_X = 0;
         constexpr T STATE_A = 1;
         constexpr T STATE_P = 2;
 
-        // shamalgs::memory::buf_fill_discard(
-        //     dev_sched->get_queue().q, tile_state, sham::pack32(STATE_X, T(0)));
         tile_state.fill(sham::pack32(STATE_X, T(0)));
 
         atomic::DynamicIdGenerator<i32, group_size> id_gen(dev_sched->get_queue().q);
@@ -220,8 +217,6 @@ namespace shamalgs::numeric::details {
         sycl::event e = dev_sched->get_queue().submit(
             depends_list, [&, group_cnt, len, in_out_ptr](sycl::handler &cgh) {
                 auto dyn_id = id_gen.get_access(cgh);
-
-                // sycl::accessor acc_tile_state{tile_state, cgh, sycl::read_write};
 
                 sycl::local_accessor<T, 1> local_scan_buf{1, cgh};
                 sycl::local_accessor<T, 1> local_sum{1, cgh};

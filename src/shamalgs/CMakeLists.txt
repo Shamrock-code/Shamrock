@@ -14,7 +14,6 @@ set(Sources
     src/details/numeric/streamCompactExclScan.cpp
     src/details/numeric/numeric.cpp
     src/details/numeric/numericFallback.cpp
-    src/details/memory/avoidCopyMemory.cpp
     src/details/memory/memory.cpp
     src/details/memory/fallbackMemory.cpp
     src/details/algorithm/algorithm.cpp

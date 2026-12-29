@@ -15,24 +15,13 @@
  */
 
 #include "shamalgs/details/memory/memory.hpp"
-#include "shamalgs/details/memory/avoidCopyMemory.hpp"
 #include "shamalgs/details/memory/fallbackMemory.hpp"
 
 namespace shamalgs::memory {
 
     template<class T>
-    T extract_element(sycl::queue &q, sycl::buffer<T> &buf, u32 idx) {
-        return details::AvoidCopy<T>::extract_element(q, buf, idx);
-    }
-
-    template<class T>
     sycl::buffer<T> vec_to_buf(const std::vector<T> &vec) {
         return details::Fallback<T>::vec_to_buf(vec);
-    }
-
-    template<class T>
-    std::vector<T> buf_to_vec(sycl::buffer<T> &buf, u32 len) {
-        return details::Fallback<T>::buf_to_vec(buf, len);
     }
 
 #define XMAC_TYPES                                                                                 \
@@ -64,11 +53,7 @@ namespace shamalgs::memory {
     X(i64_3)                                                                                       \
     X(i64)
 
-#define X(_arg_)                                                                                   \
-    template _arg_ extract_element(sycl::queue &q, sycl::buffer<_arg_> &buf, u32 idx);             \
-    template sycl::buffer<_arg_> vec_to_buf(const std::vector<_arg_> &buf);                        \
-    template std::vector<_arg_> buf_to_vec(sycl::buffer<_arg_> &buf, u32 len);
-
+#define X(_arg_) template sycl::buffer<_arg_> vec_to_buf(const std::vector<_arg_> &buf);
     XMAC_TYPES
 #undef X
 

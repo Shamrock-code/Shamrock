@@ -20,18 +20,6 @@
 namespace shamalgs::memory::details {
 
     template<class T>
-    T Fallback<T>::extract_element(sycl::queue &q, sycl::buffer<T> &buf, u32 idx) {
-
-        T ret_val;
-        {
-            sycl::host_accessor acc{buf, sycl::read_only};
-            ret_val = acc[idx];
-        }
-
-        return ret_val;
-    }
-
-    template<class T>
     sycl::buffer<T> Fallback<T>::vec_to_buf(const std::vector<T> &vec) {
         sycl::buffer<T> ret(vec.size());
 
@@ -40,22 +28,6 @@ namespace shamalgs::memory::details {
 
             for (u32 idx = 0; idx < vec.size(); idx++) {
                 acc[idx] = vec[idx];
-            }
-        }
-
-        return std::move(ret);
-    }
-
-    template<class T>
-    std::vector<T> Fallback<T>::buf_to_vec(sycl::buffer<T> &buf, u32 len) {
-        std::vector<T> ret;
-        ret.resize(len);
-
-        {
-            sycl::host_accessor acc{buf, sycl::read_only};
-
-            for (u32 idx = 0; idx < len; idx++) {
-                ret[idx] = acc[idx];
             }
         }
 

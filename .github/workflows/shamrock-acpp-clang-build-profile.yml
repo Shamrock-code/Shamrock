@@ -144,6 +144,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import json
+          import os
           from pathlib import Path
 
           # Load ClangBuildAnalyzer text and memlog RSS records.
@@ -165,11 +166,20 @@ jobs:
           report += "\n".join(lines) + "\n"
           report_path.write_text(report)
 
-          # Write metric JSON: full report text plus the memlog array.
-          Path("metric__build_profile.json").write_text(
-              json.dumps({"data": report, "compile_memory_usage": compile_memory_usage}, indent=4)
-              + "\n"
-          )
+          # GitHub runners do not all have the same CPU, which changes the compile times.
+          cpu_model = None
+          for line in Path("/proc/cpuinfo").read_text().splitlines():
+              if line.startswith("model name"):
+                  cpu_model = line.split(":", 1)[1].strip()
+                  break
+
+          # Write metric JSON: full report text, memlog array and runner CPU.
+          metric = {
+              "data": report,
+              "compile_memory_usage": compile_memory_usage,
+              "runner": {"cpu_model": cpu_model, "cpu_count": os.cpu_count()},
+          }
+          Path("metric__build_profile.json").write_text(json.dumps(metric, indent=4) + "\n")
           PY
           cat metric__build_profile.json
 

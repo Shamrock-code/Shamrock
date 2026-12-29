@@ -16,6 +16,7 @@
  *
  */
 
+#include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/vec.hpp"
 #include "shammodels/zeus/NeighFaceList.hpp"
 #include "shammodels/zeus/Solver.hpp"
@@ -77,7 +78,7 @@ namespace shammodels::zeus::modules {
         private:
         shamrock::tree::ObjectCache isolate_lookups(
             shamrock::tree::ObjectCache &cache,
-            sycl::buffer<u8> &face_normals_lookup,
+            sham::DeviceBuffer<u8> &face_normals_lookup,
             u8 lookup_value);
 
         inline PatchScheduler &scheduler() { return shambase::get_check_ref(context.sched); }

@@ -90,3 +90,19 @@ jobs:
       # touches the images; On Push publishes for any actual change.
       run_build_push_docker: false
       light_ci: false
+
+  collect_metrics:
+    name: Collect metrics
+    needs: [should_run, main_workflow]
+    if: ${{ !cancelled() && needs.should_run.outputs.run_ci == 'true' }}
+    uses: ./.github/workflows/collect_metrics.yml
+
+  upload_metrics_history:
+    name: Upload metrics history
+    needs: [collect_metrics]
+    if: ${{ !cancelled() && needs.collect_metrics.result == 'success' }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/upload_metrics_history.yml
+    with:
+      push: true

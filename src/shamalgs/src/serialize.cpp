@@ -214,6 +214,9 @@ void shamalgs::SerializeHelper::load(std::string &s) {
     load(len);
     s.resize(len);
 
+    // check before allocating, since a corrupted length could request up to 4GB
+    check_head_move_device<char>(align_repr(len), len);
+
     sham::DeviceBuffer<char> buf(len, dev_sched);
     load_buf(buf, len);
 

@@ -269,7 +269,7 @@ namespace shamalgs {
             u64 offset = align_repr(len * Helper::szrepr);
             check_head_move_device<T>(offset, len);
 
-            if (len == 0) { // some backends crash on a kernel with an empty range
+            if (len == 0) { // avoid launching zero sized kernels
                 return;
             }
 
@@ -309,7 +309,7 @@ namespace shamalgs {
                     len));
             }
 
-            if (len == 0) { // some backends crash on a kernel with an empty range
+            if (len == 0) { // avoid launching zero sized kernels
                 return;
             }
 

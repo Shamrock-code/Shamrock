@@ -1538,9 +1538,6 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_dust
         auto rhodust_eps  = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("", "");
         rhodust_eps->data = cfg_evol->rhodust_eps;
 
-        auto tau_frac  = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("", "");
-        tau_frac->data = cfg_evol->tau_frac;
-
         auto vfrag_threshold  = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("", "");
         vfrag_threshold->data = cfg_evol->vfrag_threshold;
 
@@ -1594,7 +1591,6 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_dust
         node_add_source_term->set_edges(
             part_counts,
             rhodust_eps,
-            tau_frac,
             dt_hydro_edge,
             last_dt_cfl_edge,
             S_coag,

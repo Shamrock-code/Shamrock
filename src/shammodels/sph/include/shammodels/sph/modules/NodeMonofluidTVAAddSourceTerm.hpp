@@ -30,7 +30,6 @@
     /* counts */                                                                                   \
     X_RO(shamrock::solvergraph::Indexes<u32>, part_counts)                                         \
     X_RO(shamrock::solvergraph::IDataEdge<Tscal>, rhodust_eps)                                     \
-    X_RO(shamrock::solvergraph::IDataEdge<Tscal>, tau_frac)                                        \
     X_RO(shamrock::solvergraph::IDataEdge<Tscal>, dt_hydro)                                        \
     X_RO(shamrock::solvergraph::IDataEdge<Tscal>, last_dt_cfl)                                     \
                                                                                                    \
@@ -74,14 +73,13 @@ namespace shammodels::sph::modules {
 
             auto dt_hydro    = edges.dt_hydro.data;
             auto last_dt_cfl = edges.last_dt_cfl.data;
-            auto drho_min    = edges.tau_frac.data * rhodust_eps;
 
             sham::distributed_data_kernel_call(
                 shamsys::instance::get_compute_scheduler_ptr(),
                 sham::DDMultiRef{edges.S.get_spans(), edges.s_j.get_spans()},
                 sham::DDMultiRef{edges.ds_j_dt.get_spans()},
                 counts,
-                [drho_min, dt_eff = sham::max(dt_hydro, last_dt_cfl), nbins = this->nbins](
+                [rhodust_eps, dt_eff = sham::max(dt_hydro, last_dt_cfl), nbins = this->nbins](
                     u32 id,
                     const Tscal *__restrict S,
                     const Tscal *__restrict s_j,
@@ -95,18 +93,19 @@ namespace shammodels::sph::modules {
 
                     Tscal sj = s_j[id];
 
-                    // ds/dt = S / (2 sqrt(max(s^2, S dt_eff, drho_min)))
-                    // - s^2 > S dt_eff: exactly the explicit rate S / (2 s), second order in the
-                    // leapfrog.
+                    // ds/dt = S / (2 sqrt(max(s^2, S dt_eff, rhodust_eps)))
+                    // - s^2 dominates: exactly the explicit rate S / (2 s), second order in the
+                    //   leapfrog.
                     // - nearly empty bin: the rate is bounded by S / (2 sqrt(S dt_eff)), so the
-                    // derivative
-                    //   stays finite. Using dt_eff = max(dt_hydro, last_dt_cfl), and not dt_hydro
-                    //   alone, keeps a truncated step (dt_hydro ~ 0, e.g. right before a normal
-                    //   step) from storing a huge derivative that the leapfrog would then apply
-                    //   over the next, larger dt.
-                    // - S < 0: S dt_eff < 0 drops out of the max, so draining uses max(s^2,
-                    // drho_min).
-                    Tscal denom2 = sham::max(sham::max(sj * sj, src * dt_eff), drho_min);
+                    //   derivative stays finite. Using dt_eff = max(dt_hydro, last_dt_cfl), and
+                    //   not dt_hydro alone, keeps a truncated step (dt_hydro ~ 0, e.g. right
+                    //   before a normal step) from storing a huge derivative that the leapfrog
+                    //   would then apply over the next, larger dt.
+                    // - S < 0: S dt_eff < 0 drops out of the max, so draining uses
+                    //   max(s^2, rhodust_eps).
+                    // - dt_eff = 0 (very first step, no CFL dt yet): only the rhodust_eps floor
+                    //   bounds the rate of an empty bin, it must be positive.
+                    Tscal denom2 = sham::max(sham::max(sj * sj, src * dt_eff), rhodust_eps);
 
                     ds_j_dt[id] += src * sycl::rsqrt(Tscal(4) * denom2);
                 });
@@ -126,7 +125,7 @@ namespace shammodels::sph::modules {
                 \rho_{{\rm d},j,a} &= {s_j}_{j,a}^2 \\
                 {S}_{j,a} &= \text{dust density source term } (\mathrm{d}\rho_{{\rm d},j,a}/\mathrm{d}t) \\
                 \Delta t_{\rm eff} &= \max\bigl({dt_hydro}, {last_dt_cfl}\bigr) \\
-                D_{j,a} &= \max\bigl({s_j}_{j,a}^2,\ {S}_{j,a} \Delta t_{\rm eff},\ {tau_frac}\, \rho_{\rm eps}\bigr) \\
+                D_{j,a} &= \max\bigl({s_j}_{j,a}^2,\ {S}_{j,a} \Delta t_{\rm eff},\ \rho_{\rm eps}\bigr) \\
                 \delta_{j,a} &= \frac{{S}_{j,a}}{2 \sqrt{D_{j,a}}} \\
                 {ds_j_dt}_{j,a} &\mathrel{+}= \delta_{j,a}
                 \end{align}
@@ -134,7 +133,7 @@ namespace shammodels::sph::modules {
                 If ${s_j}_{j,a}^2$ dominates $D_{j,a}$, $\delta_{j,a} = {S}_{j,a}/(2 |{s_j}_{j,a}|)$ is the
                 exact explicit rate of ${s_j}$ (second order in the leapfrog).
                 For a nearly empty bin, the rate is bounded by ${S}_{j,a} / (2\sqrt{{S}_{j,a} \Delta t_{\rm eff}})$
-                and the floor ${tau_frac}\, \rho_{\rm eps}$, so the derivative stays finite.
+                and by the floor $\rho_{\rm eps}$, so the derivative stays finite.
                 $\Delta t_{\rm eff}$ uses the last CFL timestep ${last_dt_cfl}$ and not ${dt_hydro}$ alone, so
                 that a truncated step (${dt_hydro} \to 0$, e.g. right before a normal step) cannot store a huge
                 derivative that the leapfrog would then apply over the next, larger step.

@@ -69,9 +69,6 @@ namespace shamalgs::random {
     }
 
     template<class T>
-    sycl::buffer<T> mock_buffer(u64 seed, u32 len, T min_bound, T max_bound);
-
-    template<class T>
     sham::DeviceBuffer<T> mock_buffer_usm(
         const sham::DeviceScheduler_ptr &sched, u64 seed, u32 len, T min_bound, T max_bound);
 
@@ -80,12 +77,6 @@ namespace shamalgs::random {
         const sham::DeviceScheduler_ptr &sched, u64 seed, u32 len) {
         using Prop = shambase::VectorProperties<T>;
         return mock_buffer_usm(sched, seed, len, Prop::get_min(), Prop::get_max());
-    }
-
-    template<class T>
-    inline sycl::buffer<T> mock_buffer(u64 seed, u32 len) {
-        using Prop = shambase::VectorProperties<T>;
-        return mock_buffer(seed, len, Prop::get_min(), Prop::get_max());
     }
 
 } // namespace shamalgs::random

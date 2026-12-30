@@ -20,11 +20,11 @@
  *
  * @section Usage
  *
- * To allocate SYCL memory, use the `create_usm_ptr` method . Here is an example:
+ * To allocate SYCL memory, use the `acquire_usm_ptr` method . Here is an example:
  *
  * @code{.cpp}
  * // Allocate 1024 bytes of SYCL device memory
- * auto ptr = sham::details::create_usm_ptr<device>(1024, device_scheduler);
+ * auto ptr = sham::details::acquire_usm_ptr<device>(1024, device_scheduler);
  * @endcode
  *
  * After using the SYCL memory, make sure to deallocate it using the `deallocate_usm_ptr` method.
@@ -49,21 +49,19 @@
 namespace sham::details {
 
     /**
-     * @brief Create a USM pointer with at least the given size in bytes.
+     * @brief Acquire a USM pointer with at least the given size in bytes.
      *
      * @note The USM pointer may have a larger allocation than the required size.
-     *
-     * @todo should be renamed to aquire_...
      *
      * @tparam target The target of the USM pointer.
      * @param size The size of the pointer in bytes.
      * @param dev_sched Pointer to the device scheduler.
      * @param alignment The alignment of the USM pointer (optional).
      *
-     * @return USMPtrHolder<target> The newly created USM pointer.
+     * @return USMPtrHolder<target> The acquired USM pointer.
      */
     template<USMKindTarget target>
-    USMPtrHolder<target> create_usm_ptr(
+    USMPtrHolder<target> acquire_usm_ptr(
         size_t size,
         std::shared_ptr<DeviceScheduler> dev_sched,
         std::optional<size_t> alignment = std::nullopt);

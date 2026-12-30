@@ -34,24 +34,4 @@ namespace shamalgs::memory {
     template<class T>
     sycl::buffer<T> vec_to_buf(const std::vector<T> &buf);
 
-    /**
-     * @brief Fill a buffer with a given value (sycl::no_init mode)
-     *
-     * @tparam T
-     * @param q
-     * @param buf
-     * @param value
-     */
-    template<class T>
-    inline void buf_fill_discard(sycl::queue &q, sycl::buffer<T> &buf, T value) {
-        StackEntry stack_loc{};
-        q.submit([&, value](sycl::handler &cgh) {
-            sycl::accessor acc{buf, cgh, sycl::write_only, sycl::no_init};
-
-            shambase::parallel_for(cgh, buf.size(), "buff_fill_discard", [=](u64 id_a) {
-                acc[id_a] = value;
-            });
-        });
-    }
-
 } // namespace shamalgs::memory

@@ -189,7 +189,7 @@ namespace sham {
         DeviceBuffer(size_t sz, DeviceScheduler_ptr dev_sched)
             : DeviceBuffer(
                   sz,
-                  details::create_usm_ptr<target>(
+                  details::acquire_usm_ptr<target>(
                       alloc_request_size_fct(sz, dev_sched), dev_sched, get_alignment(dev_sched))) {
         }
 
@@ -973,7 +973,7 @@ namespace sham {
 
                 DeviceBuffer new_buf(
                     new_size,
-                    details::create_usm_ptr<target>(
+                    details::acquire_usm_ptr<target>(
                         new_storage_size, get_dev_scheduler_ptr(), get_alignment(dev_sched)));
 
                 // copy data
@@ -991,7 +991,7 @@ namespace sham {
 
                 DeviceBuffer new_buf(
                     new_size,
-                    details::create_usm_ptr<target>(
+                    details::acquire_usm_ptr<target>(
                         new_storage_size, get_dev_scheduler_ptr(), get_alignment(dev_sched)));
 
                 // copy data

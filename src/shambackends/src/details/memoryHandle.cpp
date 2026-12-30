@@ -27,7 +27,7 @@
 namespace sham::details {
 
     template<USMKindTarget target>
-    USMPtrHolder<target> create_usm_ptr(
+    USMPtrHolder<target> acquire_usm_ptr(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment) {
 
         StackEntry __st{};
@@ -56,11 +56,11 @@ namespace sham::details {
     }
 
 #ifndef DOXYGEN
-    template USMPtrHolder<device> create_usm_ptr<device>(
+    template USMPtrHolder<device> acquire_usm_ptr<device>(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
-    template USMPtrHolder<shared> create_usm_ptr<shared>(
+    template USMPtrHolder<shared> acquire_usm_ptr<shared>(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
-    template USMPtrHolder<host> create_usm_ptr<host>(
+    template USMPtrHolder<host> acquire_usm_ptr<host>(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
 
     template void release_usm_ptr<device>(

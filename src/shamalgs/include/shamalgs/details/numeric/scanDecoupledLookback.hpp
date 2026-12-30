@@ -77,15 +77,16 @@ namespace shamalgs::numeric::details {
         shamalgs::memory::buf_fill_discard(
             dev_sched->get_queue().q, tile_state, sham::pack32(STATE_X, T(0)));
 
-        atomic::DynamicIdGenerator<i32, group_size> id_gen(dev_sched->get_queue().q);
+        atomic::DynamicIdGenerator<i32, group_size> id_gen(dev_sched);
 
         sham::EventList depends_list;
-        const T *in_ptr = buf1.get_read_access(depends_list);
-        T *out_ptr      = ret_buf.get_write_access(depends_list);
+        const T *in_ptr   = buf1.get_read_access(depends_list);
+        T *out_ptr        = ret_buf.get_write_access(depends_list);
+        i32 *group_id_ptr = id_gen.get_write_access(depends_list);
 
         sycl::event e = dev_sched->get_queue().submit(
-            depends_list, [&, group_cnt, len, in_ptr, out_ptr](sycl::handler &cgh) {
-                auto dyn_id = id_gen.get_access(cgh);
+            depends_list, [&, group_cnt, len, in_ptr, out_ptr, group_id_ptr](sycl::handler &cgh) {
+                atomic::AccessedDynamicIdGenerator<i32, group_size> dyn_id(cgh, group_id_ptr);
 
                 sycl::accessor acc_tile_state{tile_state, cgh, sycl::read_write};
 
@@ -177,6 +178,7 @@ namespace shamalgs::numeric::details {
             });
         buf1.complete_event_state(e);
         ret_buf.complete_event_state(e);
+        id_gen.complete_event_state(e);
 
         // Without this the returned buffer is wrong
         ret_buf.resize(len);
@@ -208,15 +210,16 @@ namespace shamalgs::numeric::details {
 
         tile_state.fill(sham::pack32(STATE_X, T(0)));
 
-        atomic::DynamicIdGenerator<i32, group_size> id_gen(dev_sched->get_queue().q);
+        atomic::DynamicIdGenerator<i32, group_size> id_gen(dev_sched);
 
         sham::EventList depends_list;
         T *in_out_ptr       = buf1.get_write_access(depends_list);
         auto acc_tile_state = tile_state.get_write_access(depends_list);
+        i32 *group_id_ptr   = id_gen.get_write_access(depends_list);
 
         sycl::event e = dev_sched->get_queue().submit(
-            depends_list, [&, group_cnt, len, in_out_ptr](sycl::handler &cgh) {
-                auto dyn_id = id_gen.get_access(cgh);
+            depends_list, [&, group_cnt, len, in_out_ptr, group_id_ptr](sycl::handler &cgh) {
+                atomic::AccessedDynamicIdGenerator<i32, group_size> dyn_id(cgh, group_id_ptr);
 
                 sycl::local_accessor<T, 1> local_scan_buf{1, cgh};
                 sycl::local_accessor<T, 1> local_sum{1, cgh};
@@ -302,6 +305,7 @@ namespace shamalgs::numeric::details {
             });
         buf1.complete_event_state(e);
         tile_state.complete_event_state(e);
+        id_gen.complete_event_state(e);
     }
 
 } // namespace shamalgs::numeric::details

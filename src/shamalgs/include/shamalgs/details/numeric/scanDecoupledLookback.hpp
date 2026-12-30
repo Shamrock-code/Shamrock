@@ -68,27 +68,25 @@ namespace shamalgs::numeric::details {
         sham::DeviceBuffer<T> ret_buf(corrected_len, dev_sched);
 
         // group aggregates
-        sycl::buffer<typename ScanTile<T>::PackStorage> tile_state(group_cnt);
+        sham::DeviceBuffer<typename ScanTile<T>::PackStorage> tile_state(group_cnt, dev_sched);
 
         constexpr T STATE_X = 0;
         constexpr T STATE_A = 1;
         constexpr T STATE_P = 2;
 
-        shamalgs::memory::buf_fill_discard(
-            dev_sched->get_queue().q, tile_state, sham::pack32(STATE_X, T(0)));
+        tile_state.fill(sham::pack32(STATE_X, T(0)));
 
         atomic::DynamicIdGenerator<i32, group_size> id_gen(dev_sched);
 
         sham::EventList depends_list;
-        const T *in_ptr   = buf1.get_read_access(depends_list);
-        T *out_ptr        = ret_buf.get_write_access(depends_list);
-        i32 *group_id_ptr = id_gen.get_write_access(depends_list);
+        const T *in_ptr     = buf1.get_read_access(depends_list);
+        T *out_ptr          = ret_buf.get_write_access(depends_list);
+        auto acc_tile_state = tile_state.get_write_access(depends_list);
+        i32 *group_id_ptr   = id_gen.get_write_access(depends_list);
 
         sycl::event e = dev_sched->get_queue().submit(
             depends_list, [&, group_cnt, len, in_ptr, out_ptr, group_id_ptr](sycl::handler &cgh) {
                 atomic::AccessedDynamicIdGenerator<i32, group_size> dyn_id(cgh, group_id_ptr);
-
-                sycl::accessor acc_tile_state{tile_state, cgh, sycl::read_write};
 
                 sycl::local_accessor<T, 1> local_scan_buf{1, cgh};
                 sycl::local_accessor<T, 1> local_sum{1, cgh};
@@ -178,6 +176,7 @@ namespace shamalgs::numeric::details {
             });
         buf1.complete_event_state(e);
         ret_buf.complete_event_state(e);
+        tile_state.complete_event_state(e);
         id_gen.complete_event_state(e);
 
         // Without this the returned buffer is wrong

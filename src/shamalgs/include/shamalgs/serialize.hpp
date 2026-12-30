@@ -269,6 +269,10 @@ namespace shamalgs {
             u64 offset = align_repr(len * Helper::szrepr);
             check_head_move_device<T>(offset, len);
 
+            if (len == 0) { // some backends crash on a kernel with an empty range
+                return;
+            }
+
             sham::EventList depends_list;
             const T *accbuf = buf.get_read_access(depends_list);
             auto accbufbyte = storage.get_write_access(depends_list);
@@ -303,6 +307,10 @@ namespace shamalgs {
                     "len={}",
                     buf.get_size(),
                     len));
+            }
+
+            if (len == 0) { // some backends crash on a kernel with an empty range
+                return;
             }
 
             sham::EventList depends_list;

@@ -49,34 +49,6 @@ namespace shamalgs::algorithm {
     }
 
     /**
-     * @brief generate a buffer from a lambda expression based on the indexes
-     *
-     * @tparam Fct
-     * @param q
-     * @param len
-     * @param func
-     * @return sycl::buffer<typename std::invoke_result_t<Fct,u32>>
-     */
-    template<class Fct>
-    inline sycl::buffer<typename std::invoke_result_t<Fct, u32>> gen_buffer_device(
-        sycl::queue &q, u32 len, Fct &&func) {
-
-        using ret_t = typename std::invoke_result_t<Fct, u32>;
-
-        sycl::buffer<ret_t> ret(len);
-
-        q.submit([&](sycl::handler &cgh) {
-            sycl::accessor out{ret, cgh, sycl::write_only, sycl::no_init};
-
-            cgh.parallel_for(sycl::range<1>(len), [=](sycl::item<1> item) {
-                out[item] = func(item.get_linear_id());
-            });
-        });
-
-        return std::move(ret);
-    }
-
-    /**
      * @brief remap a buffer according to a given index map
      * result[i] = result[index_map[i]]
      *

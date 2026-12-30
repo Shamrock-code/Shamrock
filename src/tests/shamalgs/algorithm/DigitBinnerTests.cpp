@@ -17,10 +17,10 @@ template<u32 group_size, u32 digit_len, class T>
 inline void add_dset(std::string sname) {
     auto res = shambase::benchmark_pow_len(
         [](u32 nobj) {
-            sycl::queue &q = shamsys::instance::get_compute_queue();
+            auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
 
-            sycl::buffer<u32> buf_key
-                = shamalgs::random::mock_buffer<u32>(0x111, nobj, 0, 1U << 31U);
+            sham::DeviceBuffer<u32> buf_key
+                = shamalgs::random::mock_buffer_usm<u32>(dev_sched, 0x111, nobj, 0, 1U << 31U);
 
             u32 group_cnt = shambase::group_count(nobj, group_size);
 
@@ -34,8 +34,9 @@ inline void add_dset(std::string sname) {
 
             return shambase::timeit(
                 [&]() {
-                    sycl::buffer<u32> digit_histogram
-                        = Binner::template make_digit_histogram<group_size>(q, buf_key, nobj);
+                    sham::DeviceBuffer<u32> digit_histogram
+                        = Binner::template make_digit_histogram<group_size>(
+                            dev_sched, buf_key, nobj);
                     shamsys::instance::get_compute_queue().wait();
                 },
                 10);

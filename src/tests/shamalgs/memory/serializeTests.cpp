@@ -194,6 +194,17 @@ NEW_TEST(Unittest, "shamalgs/memory/SerializeHelper/large_buffer_narrowing", 1) 
     shamalgs::SerializeHelper ser(sched);
     REQUIRE_EXCEPTION_THROW(ser.allocate(sz), std::runtime_error);
 
+    // The check below needs an actual buffer of more than u32_max bytes on the device.
+    u64 dev_mem_size = shambase::get_check_ref(sched).get_queue().get_device_prop().global_mem_size;
+    if (dev_mem_size < buf_len + 1'000'000'000ull) {
+        logger::warn_ln(
+            "Test",
+            "device global memory too small (",
+            shambase::readable_sizeof(f64(dev_mem_size)),
+            "), skipping the large DeviceBuffer part of this test");
+        return;
+    }
+
     sham::DeviceBuffer<u8> storage(buf_len, sched);
     REQUIRE_EXCEPTION_THROW(
         shamalgs::SerializeHelper(sched, std::move(storage), false), std::runtime_error);

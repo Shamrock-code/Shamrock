@@ -22,6 +22,7 @@
 #include "shamsolvergraph/edge/IDataEdge.hpp"
 #include "shamsolvergraph/node/INodeMacros.hpp"
 #include "shamsys/NodeInstance.hpp"
+#include <vector>
 
 #define NODE_EDGES(X_RO, X_RW)                                                                     \
     /* ------------------- inputs ------------------- */                                           \
@@ -82,6 +83,10 @@ namespace shammodels::common::modules {
         }
 
         inline virtual std::string _impl_get_tex() const { return "TODO"; }
+
+        inline virtual std::vector<Citation> _impl_get_citations() const {
+            return {{"Stone2010_shear_box", "shearing box tidal and Coriolis forces"}};
+        }
     };
 } // namespace shammodels::common::modules
 

@@ -164,8 +164,7 @@ namespace shammodels::sph {
             // dust mass conservation when s_j < 0), only the restoring term phi being kept.
             bool pair_gate_s_positivity_limiter = false;
 
-            // Set every dust fluid derivative (TVA drift/diffusion and compression terms of
-            // ds_j/dt, smooth positivity limiter) to zero, such that s_j only evolves through the
+            // Set every dust fluid derivative to zero, such that s_j only evolves through the
             // dust evolution source terms (e.g. COALA coagulation), which are still applied.
             // Meant for validation tests where the dust must not be transported.
             bool disable_dust_fluid_derivatives = false;

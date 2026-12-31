@@ -57,6 +57,7 @@ set(Sources
     src/modules/NodeUpdateDerivsConstantAVMHD.cpp
     src/modules/NodeUpdateDerivsConstantDiscAV.cpp
     src/modules/NodeUpdateDerivsConstantDiscAVMHD.cpp
+    src/modules/NodeUpdateDerivsMHD.cpp
     src/modules/NodeUpdateDerivsVaryingAlphaAV.cpp
     src/modules/NodeUpdateDerivsVaryingAlphaAVMHD.cpp
     src/modules/NodeUpdateDerivsVaryingAlphaAVDustTVA.cpp

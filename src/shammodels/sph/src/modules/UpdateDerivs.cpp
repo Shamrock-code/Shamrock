@@ -45,13 +45,17 @@
 #include "shammodels/sph/modules/SetDustStoppingTimeConstant.hpp"
 #include "shammodels/sph/modules/SetDustStoppingTimeEpstein.hpp"
 #include "shammodels/sph/modules/UpdateDerivs.hpp"
+#include "shammodels/sph/solvergraph/register_constant_set.hpp"
 #include "shamphys/mhd.hpp"
 #include "shamrock/patch/PatchDataFieldSpan.hpp"
 #include "shamrock/scheduler/SchedulerUtility.hpp"
 #include "shamrock/solvergraph/FieldRefs.hpp"
 #include "shamrock/solvergraph/IFieldSpan.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
+#include "shamsolvergraph/SolverGraph.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
+#include "shamsolvergraph/node/NodeSetEdge.hpp"
+#include "shamsolvergraph/node/OperationSequence.hpp"
 #include <memory>
 #include <vector>
 
@@ -105,154 +109,173 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_cons
 
     using namespace shamrock;
     using namespace shamrock::patch;
+    using namespace shamrock::solvergraph;
 
-    shamrock::patch::PatchDataLayerLayout &ghost_layout
-        = shambase::get_check_ref(storage.ghost_layout.get());
-    u32 ihpart_interf = ghost_layout.get_field_idx<Tscal>("hpart");
-    u32 iuint_interf  = ghost_layout.get_field_idx<Tscal>("uint");
-    u32 ivxyz_interf  = ghost_layout.get_field_idx<Tvec>("vxyz");
-    u32 iomega_interf = ghost_layout.get_field_idx<Tscal>("omega");
+    PatchDataLayerLayout &ghost_layout = shambase::get_check_ref(storage.ghost_layout.get());
+    const u32 ihpart_interf            = ghost_layout.get_field_idx<Tscal>("hpart");
+    const u32 iuint_interf             = ghost_layout.get_field_idx<Tscal>("uint");
+    const u32 ivxyz_interf             = ghost_layout.get_field_idx<Tvec>("vxyz");
+    const u32 iomega_interf            = ghost_layout.get_field_idx<Tscal>("omega");
 
-    shambase::DistributedData<PatchDataLayer> &mpdats = storage.merged_patchdata_ghost.get();
+    // edges owned by the main solver graph
+    auto axyz_refs  = storage.solver_graph.template get_edge_ptr<FieldRefs<Tvec>>("axyz");
+    auto duint_refs = storage.solver_graph.template get_edge_ptr<FieldRefs<Tscal>>("duint");
+    auto gpart_mass = storage.solver_graph.template get_edge_ptr<IDataEdge<Tscal>>("gpart_mass");
 
-    auto &part_counts            = storage.part_counts;
-    auto &part_counts_with_ghost = storage.part_counts_with_ghost;
-    auto &xyz_refs               = storage.positions_with_ghosts;
-    auto &pressure_field         = storage.pressure;
-    auto &soundspeed_field       = storage.soundspeed;
+    SolverGraph graph{};
 
-    std::shared_ptr<shamrock::solvergraph::FieldRefs<Tscal>> uint_refs
-        = std::make_shared<shamrock::solvergraph::FieldRefs<Tscal>>("uint", "u");
-    {
-        shambase::get_check_ref(uint_refs).set_refs(
-            mpdats.map<std::reference_wrapper<PatchDataField<Tscal>>>(
-                [&](u64 id, shamrock::patch::PatchDataLayer &mpdat) {
-                    return std::ref(mpdat.get_field<Tscal>(iuint_interf));
-                }));
-    }
+    auto uint_refs     = graph.register_edge("update_derivs_uint", FieldRefs<Tscal>("uint", "u"));
+    auto set_uint_refs = graph.register_node(
+        "set_update_derivs_uint",
+        NodeSetEdge<FieldRefs<Tscal>>([&, iuint_interf](FieldRefs<Tscal> &edge) {
+            // the merged ghost patchdata is rebuilt between evaluations, so fetch it here
+            edge.set_refs(storage.merged_patchdata_ghost.get()
+                              .template map<std::reference_wrapper<PatchDataField<Tscal>>>(
+                                  [&](u64 id, PatchDataLayer &mpdat) {
+                                      return std::ref(mpdat.get_field<Tscal>(iuint_interf));
+                                  }));
+        }));
+    shambase::get_check_ref(set_uint_refs).set_edges(uint_refs);
 
-    std::shared_ptr<shamrock::solvergraph::FieldRefs<Tvec>> vxyz_refs
-        = std::make_shared<shamrock::solvergraph::FieldRefs<Tvec>>("vxyz", "v");
-    {
-        shambase::get_check_ref(vxyz_refs).set_refs(
-            mpdats.map<std::reference_wrapper<PatchDataField<Tvec>>>(
-                [&](u64 id, shamrock::patch::PatchDataLayer &mpdat) {
-                    return std::ref(mpdat.get_field<Tvec>(ivxyz_interf));
-                }));
-    }
+    auto vxyz_refs     = graph.register_edge("update_derivs_vxyz", FieldRefs<Tvec>("vxyz", "v"));
+    auto set_vxyz_refs = graph.register_node(
+        "set_update_derivs_vxyz",
+        NodeSetEdge<FieldRefs<Tvec>>([&, ivxyz_interf](FieldRefs<Tvec> &edge) {
+            // the merged ghost patchdata is rebuilt between evaluations, so fetch it here
+            edge.set_refs(storage.merged_patchdata_ghost.get()
+                              .template map<std::reference_wrapper<PatchDataField<Tvec>>>(
+                                  [&](u64 id, PatchDataLayer &mpdat) {
+                                      return std::ref(mpdat.get_field<Tvec>(ivxyz_interf));
+                                  }));
+        }));
+    shambase::get_check_ref(set_vxyz_refs).set_edges(vxyz_refs);
 
-    std::shared_ptr<shamrock::solvergraph::FieldRefs<Tscal>> hpart_refs
-        = std::make_shared<shamrock::solvergraph::FieldRefs<Tscal>>("hpart", "h");
-    {
-        shambase::get_check_ref(hpart_refs)
-            .set_refs(mpdats.map<std::reference_wrapper<PatchDataField<Tscal>>>(
-                [&](u64 id, shamrock::patch::PatchDataLayer &mpdat) {
-                    return std::ref(mpdat.get_field<Tscal>(ihpart_interf));
-                }));
-    }
+    auto hpart_refs = graph.register_edge("update_derivs_hpart", FieldRefs<Tscal>("hpart", "h"));
+    auto set_hpart_refs = graph.register_node(
+        "set_update_derivs_hpart",
+        NodeSetEdge<FieldRefs<Tscal>>([&, ihpart_interf](FieldRefs<Tscal> &edge) {
+            // the merged ghost patchdata is rebuilt between evaluations, so fetch it here
+            edge.set_refs(storage.merged_patchdata_ghost.get()
+                              .template map<std::reference_wrapper<PatchDataField<Tscal>>>(
+                                  [&](u64 id, PatchDataLayer &mpdat) {
+                                      return std::ref(mpdat.get_field<Tscal>(ihpart_interf));
+                                  }));
+        }));
+    shambase::get_check_ref(set_hpart_refs).set_edges(hpart_refs);
 
-    std::shared_ptr<shamrock::solvergraph::FieldRefs<Tscal>> omega_refs
-        = std::make_shared<shamrock::solvergraph::FieldRefs<Tscal>>("omega", "omega");
-    {
-        shambase::get_check_ref(omega_refs)
-            .set_refs(mpdats.map<std::reference_wrapper<PatchDataField<Tscal>>>(
-                [&](u64 id, shamrock::patch::PatchDataLayer &mpdat) {
-                    return std::ref(mpdat.get_field<Tscal>(iomega_interf));
-                }));
-    }
+    auto omega_refs
+        = graph.register_edge("update_derivs_omega", FieldRefs<Tscal>("omega", "omega"));
+    auto set_omega_refs = graph.register_node(
+        "set_update_derivs_omega",
+        NodeSetEdge<FieldRefs<Tscal>>([&, iomega_interf](FieldRefs<Tscal> &edge) {
+            // the merged ghost patchdata is rebuilt between evaluations, so fetch it here
+            edge.set_refs(storage.merged_patchdata_ghost.get()
+                              .template map<std::reference_wrapper<PatchDataField<Tscal>>>(
+                                  [&](u64 id, PatchDataLayer &mpdat) {
+                                      return std::ref(mpdat.get_field<Tscal>(iomega_interf));
+                                  }));
+        }));
+    shambase::get_check_ref(set_omega_refs).set_edges(omega_refs);
 
-    shamrock::solvergraph::SolverGraph &solver_graph = storage.solver_graph;
+    auto set_alpha_u
+        = register_constant_set<Tscal>(graph, "update_derivs_alpha_u", [alpha_u = cfg.alpha_u]() {
+              return alpha_u;
+          });
+    auto set_alpha_AV = register_constant_set<Tscal>(
+        graph, "update_derivs_alpha_AV", [alpha_AV = cfg.alpha_AV]() {
+            return alpha_AV;
+        });
+    auto set_beta_AV
+        = register_constant_set<Tscal>(graph, "update_derivs_beta_AV", [beta_AV = cfg.beta_AV]() {
+              return beta_AV;
+          });
 
-    auto axyz_refs  = solver_graph.get_edge_ptr<shamrock::solvergraph::FieldRefs<Tvec>>("axyz");
-    auto duint_refs = solver_graph.get_edge_ptr<shamrock::solvergraph::FieldRefs<Tscal>>("duint");
-    auto gpart_mass
-        = solver_graph.get_edge_ptr<shamrock::solvergraph::IDataEdge<Tscal>>("gpart_mass");
-
-    std::shared_ptr<shamrock::solvergraph::IDataEdge<Tscal>> alpha_u
-        = std::make_shared<shamrock::solvergraph::IDataEdge<Tscal>>("alpha_u", "alpha_u");
-    {
-        shambase::get_check_ref(alpha_u).data = cfg.alpha_u;
-    }
-    std::shared_ptr<shamrock::solvergraph::IDataEdge<Tscal>> alpha_AV
-        = std::make_shared<shamrock::solvergraph::IDataEdge<Tscal>>("alpha_AV", "alpha_AV");
-    {
-        shambase::get_check_ref(alpha_AV).data = cfg.alpha_AV;
-    }
-    std::shared_ptr<shamrock::solvergraph::IDataEdge<Tscal>> beta_AV
-        = std::make_shared<shamrock::solvergraph::IDataEdge<Tscal>>("beta_AV", "beta_AV");
-    {
-        shambase::get_check_ref(beta_AV).data = cfg.beta_AV;
-    }
+    std::vector<std::shared_ptr<INode>> seq{
+        set_uint_refs,
+        set_vxyz_refs,
+        set_hpart_refs,
+        set_omega_refs,
+        set_alpha_u,
+        set_alpha_AV,
+        set_beta_AV,
+    };
 
     // with MHD the signal velocity uses the fast magnetosonic speed instead of cs
     if (solver_config.has_field_b_on_rho()) {
-        u32 iB_on_rho_interf = ghost_layout.get_field_idx<Tvec>("B/rho");
+        const u32 iB_on_rho_interf = ghost_layout.get_field_idx<Tvec>("B/rho");
 
-        std::shared_ptr<shamrock::solvergraph::FieldRefs<Tvec>> B_on_rho_refs
-            = std::make_shared<shamrock::solvergraph::FieldRefs<Tvec>>("B/rho", "B/rho");
-        {
-            shambase::get_check_ref(B_on_rho_refs)
-                .set_refs(mpdats.map<std::reference_wrapper<PatchDataField<Tvec>>>(
-                    [&](u64 id, shamrock::patch::PatchDataLayer &mpdat) {
-                        return std::ref(mpdat.get_field<Tvec>(iB_on_rho_interf));
-                    }));
-        }
+        auto B_on_rho_refs
+            = graph.register_edge("update_derivs_B/rho", FieldRefs<Tvec>("B/rho", "B/rho"));
+        auto set_B_on_rho_refs = graph.register_node(
+            "set_update_derivs_B/rho",
+            NodeSetEdge<FieldRefs<Tvec>>([&, iB_on_rho_interf](FieldRefs<Tvec> &edge) {
+                // the merged ghost patchdata is rebuilt between evaluations, so fetch it here
+                edge.set_refs(storage.merged_patchdata_ghost.get()
+                                  .template map<std::reference_wrapper<PatchDataField<Tvec>>>(
+                                      [&](u64 id, PatchDataLayer &mpdat) {
+                                          return std::ref(mpdat.get_field<Tvec>(iB_on_rho_interf));
+                                      }));
+            }));
+        shambase::get_check_ref(set_B_on_rho_refs).set_edges(B_on_rho_refs);
 
-        std::shared_ptr<shamrock::solvergraph::IDataEdge<Tscal>> mu_0
-            = std::make_shared<shamrock::solvergraph::IDataEdge<Tscal>>("mu_0", "\\mu_0");
-        {
-            shambase::get_check_ref(mu_0).data = solver_config.get_constant_mu_0();
-        }
+        auto set_mu_0 = register_constant_set<Tscal>(graph, "update_derivs_mu_0", [&]() {
+            return solver_config.get_constant_mu_0();
+        });
 
-        std::shared_ptr<NodeUpdateDerivsConstantAVMHD<Tvec, SPHKernel>> node
-            = std::make_shared<NodeUpdateDerivsConstantAVMHD<Tvec, SPHKernel>>();
-        {
-            node->set_edges(
-                gpart_mass,
-                alpha_u,
-                alpha_AV,
-                beta_AV,
-                mu_0,
-                part_counts,
-                part_counts_with_ghost,
-                xyz_refs,
-                hpart_refs,
-                vxyz_refs,
-                uint_refs,
-                omega_refs,
-                pressure_field,
-                soundspeed_field,
-                B_on_rho_refs,
-                storage.neigh_cache,
-                axyz_refs,
-                duint_refs);
-        }
-        node->evaluate();
+        seq.push_back(set_B_on_rho_refs);
+        seq.push_back(set_mu_0);
+
+        auto node = graph.register_node(
+            "update_derivs_constant_av", NodeUpdateDerivsConstantAVMHD<Tvec, SPHKernel>{});
+        shambase::get_check_ref(node).set_edges(
+            gpart_mass,
+            graph.get_edge_ptr<IDataEdge<Tscal>>("update_derivs_alpha_u"),
+            graph.get_edge_ptr<IDataEdge<Tscal>>("update_derivs_alpha_AV"),
+            graph.get_edge_ptr<IDataEdge<Tscal>>("update_derivs_beta_AV"),
+            graph.get_edge_ptr<IDataEdge<Tscal>>("update_derivs_mu_0"),
+            storage.part_counts,
+            storage.part_counts_with_ghost,
+            storage.positions_with_ghosts,
+            hpart_refs,
+            vxyz_refs,
+            uint_refs,
+            omega_refs,
+            storage.pressure,
+            storage.soundspeed,
+            B_on_rho_refs,
+            storage.neigh_cache,
+            axyz_refs,
+            duint_refs);
+        seq.push_back(node);
     } else {
-        std::shared_ptr<NodeUpdateDerivsConstantAV<Tvec, SPHKernel>> node
-            = std::make_shared<NodeUpdateDerivsConstantAV<Tvec, SPHKernel>>();
-        {
-            node->set_edges(
-                gpart_mass,
-                alpha_u,
-                alpha_AV,
-                beta_AV,
-                part_counts,
-                part_counts_with_ghost,
-                xyz_refs,
-                hpart_refs,
-                vxyz_refs,
-                uint_refs,
-                omega_refs,
-                pressure_field,
-                soundspeed_field,
-                storage.neigh_cache,
-                axyz_refs,
-                duint_refs);
-        }
-        node->evaluate();
+        auto node = graph.register_node(
+            "update_derivs_constant_av", NodeUpdateDerivsConstantAV<Tvec, SPHKernel>{});
+        shambase::get_check_ref(node).set_edges(
+            gpart_mass,
+            graph.get_edge_ptr<IDataEdge<Tscal>>("update_derivs_alpha_u"),
+            graph.get_edge_ptr<IDataEdge<Tscal>>("update_derivs_alpha_AV"),
+            graph.get_edge_ptr<IDataEdge<Tscal>>("update_derivs_beta_AV"),
+            storage.part_counts,
+            storage.part_counts_with_ghost,
+            storage.positions_with_ghosts,
+            hpart_refs,
+            vxyz_refs,
+            uint_refs,
+            omega_refs,
+            storage.pressure,
+            storage.soundspeed,
+            storage.neigh_cache,
+            axyz_refs,
+            duint_refs);
+        seq.push_back(node);
     }
+
+    auto update_derivs_seq = graph.register_node(
+        "update_derivs_seq", OperationSequence("Update derivs (constant AV)", std::move(seq)));
+
+    shambase::get_check_ref(update_derivs_seq).evaluate();
 }
+
 template<class Tvec, template<class> class SPHKernel>
 void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_mm97(VaryingMM97 cfg) {
     StackEntry stack_loc{};

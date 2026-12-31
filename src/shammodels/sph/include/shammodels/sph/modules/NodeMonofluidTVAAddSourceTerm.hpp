@@ -98,8 +98,8 @@ namespace shammodels::sph::modules {
                     //   leapfrog.
                     // - nearly empty bin: the rate is bounded by S / (2 sqrt(S dt_eff)), so the
                     //   derivative stays finite. Using dt_eff = max(dt_hydro, last_dt_cfl), and
-                    //   not dt_hydro alone, keeps a truncated step (dt_hydro ~ 0, e.g. right
-                    //   before a normal step) from storing a huge derivative that the leapfrog
+                    //   not dt_hydro alone, keeps a truncated step (dt_hydro ~ 0)
+                    //   from storing a huge derivative that the leapfrog
                     //   would then apply over the next, larger dt.
                     // - S < 0: S dt_eff < 0 drops out of the max, so draining uses
                     //   max(s^2, rhodust_eps).

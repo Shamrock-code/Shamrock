@@ -8,10 +8,10 @@
 // -------------------------------------------------------//
 
 #include "shambase/time.hpp"
-#include "shamalgs/memory.hpp"
 #include "shamalgs/primitives/mock_vector.hpp"
 #include "shamalgs/random.hpp"
 #include "shamalgs/serialize.hpp"
+#include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/math.hpp"
 #include "shamsys/NodeInstance.hpp"
 #include "shamtest/PyScriptHandle.hpp"

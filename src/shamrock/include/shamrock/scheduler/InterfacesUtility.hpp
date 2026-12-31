@@ -15,7 +15,6 @@
  * @brief
  */
 
-#include "shamalgs/memory.hpp"
 #include "shamrock/patch/PatchDataLayer.hpp"
 #include "shamrock/scheduler/PatchScheduler.hpp"
 #include "shamrock/scheduler/SerialPatchTree.hpp"

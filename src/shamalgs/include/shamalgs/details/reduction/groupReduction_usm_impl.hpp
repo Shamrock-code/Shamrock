@@ -19,7 +19,7 @@
 #include "shambase/exception.hpp"
 #include "shambase/memory.hpp"
 #include "shamalgs/details/reduction/group_reduc_utils.hpp"
-#include "shamalgs/memory.hpp"
+#include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/fmt_bindings/fmt_defs.hpp"
 #include "shambackends/math.hpp"
 #include "shambackends/sycl.hpp"

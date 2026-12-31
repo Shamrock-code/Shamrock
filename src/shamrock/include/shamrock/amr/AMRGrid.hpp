@@ -17,7 +17,6 @@
  */
 
 #include "shamalgs/algorithm.hpp"
-#include "shamalgs/memory.hpp"
 #include "shambackends/sycl_utils.hpp"
 #include "shamrock/scheduler/PatchScheduler.hpp"
 #include "shamsys/legacy/log.hpp"

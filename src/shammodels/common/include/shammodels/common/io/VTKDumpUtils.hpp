@@ -20,7 +20,7 @@
  */
 
 #include "shambase/stacktrace.hpp"
-#include "shamalgs/memory.hpp"
+#include "shambackends/DeviceBuffer.hpp"
 #include "shamcomm/logs.hpp"
 #include "shamcomm/worldInfo.hpp"
 #include "shamrock/io/LegacyVtkWriter.hpp"

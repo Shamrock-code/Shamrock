@@ -21,7 +21,6 @@
 #include "shambase/narrowing.hpp"
 #include "shambase/stacktrace.hpp"
 #include "shamalgs/details/numeric/numeric.hpp"
-#include "shamalgs/memory.hpp"
 #include "shamalgs/numeric.hpp"
 #include "shamalgs/serialize.hpp"
 #include "shambackends/DeviceBuffer.hpp"

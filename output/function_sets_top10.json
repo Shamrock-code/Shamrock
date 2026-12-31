@@ -227,7 +227,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             42.319,
@@ -253,6 +254,7 @@
             35.348,
             35.078,
             37.231,
+            null,
             null,
             null,
             null,
@@ -1563,6 +1565,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -1794,7 +1801,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             26.478,
@@ -2018,7 +2026,8 @@
             16.728,
             17.378,
             16.728,
-            15.66
+            15.66,
+            17.911
          ],
          "customdata": [
             [
@@ -3130,6 +3139,11 @@
                "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, hipsycl::sycl::vec&lt;$&gt;)",
                428,
                35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, hipsycl::sycl::vec&lt;$&gt;)",
+               429,
+               42
             ]
          ],
          "connectgaps": false,
@@ -3361,7 +3375,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             19.653,
@@ -3387,6 +3402,7 @@
             17.058,
             17.5,
             17.886,
+            null,
             null,
             null,
             null,
@@ -4697,6 +4713,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -4928,7 +4949,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             14.933,
@@ -5152,7 +5174,8 @@
             11.482,
             12.413,
             11.482,
-            10.012
+            10.012,
+            12.177
          ],
          "customdata": [
             [
@@ -6264,6 +6287,11 @@
                "void validate_kernel_3d&lt;$&gt;(shammath::SPHKernelGen&lt;$&gt;::Tscal, shammath::SPHKernelGen&lt;$&gt;::Tscal, shammath::SPHKernelGen&lt;$&gt;::Tscal)",
                40,
                250
+            ],
+            [
+               "void validate_kernel_3d&lt;$&gt;(shammath::SPHKernelGen&lt;$&gt;::Tscal, shammath::SPHKernelGen&lt;$&gt;::Tscal, shammath::SPHKernelGen&lt;$&gt;::Tscal)",
+               40,
+               304
             ]
          ],
          "connectgaps": false,
@@ -6495,7 +6523,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             14.549,
@@ -6521,6 +6550,7 @@
             12.705,
             12.931,
             13.3,
+            null,
             null,
             null,
             null,
@@ -7831,6 +7861,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -8062,7 +8097,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             null,
@@ -8286,7 +8322,8 @@
             12.772,
             13.961,
             12.772,
-            11.691
+            11.691,
+            12.781
          ],
          "customdata": [
             [
@@ -9398,6 +9435,11 @@
                "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
                6,
                1948
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::init_solver_graph()",
+               6,
+               2130
             ]
          ],
          "connectgaps": false,
@@ -9629,7 +9671,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             10.143,
@@ -9655,6 +9698,7 @@
             8.615,
             8.716,
             8.997,
+            null,
             null,
             null,
             null,
@@ -9970,6 +10014,11 @@
                "void fmt::v11::detail::parse_format_string&lt;$&gt;(fmt::v11::basic_string_view&lt;$&gt;, fmt::v11::detail::format_handler&lt;$&gt;&amp;&amp;)",
                325,
                28
+            ],
+            [
+               null,
+               null,
+               null
             ],
             [
                null,
@@ -11196,7 +11245,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             null,
@@ -11420,7 +11470,8 @@
             9.676,
             11.033,
             9.676,
-            8.913
+            8.913,
+            10.685
          ],
          "customdata": [
             [
@@ -12532,6 +12583,11 @@
                "shammodels::sph::Solver&lt;$&gt;::evolve_once()",
                6,
                1486
+            ],
+            [
+               "shammodels::sph::Solver&lt;$&gt;::evolve_once()",
+               6,
+               1780
             ]
          ],
          "connectgaps": false,
@@ -12763,7 +12819,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             9.643,
@@ -12982,6 +13039,7 @@
             7.198,
             6.863,
             6.463,
+            null,
             null,
             null,
             null,
@@ -14099,6 +14157,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -14330,7 +14393,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             null,
@@ -14554,7 +14618,8 @@
             9.93,
             10.171,
             9.93,
-            9.22
+            9.22,
+            10.442
          ],
          "customdata": [
             [
@@ -15666,6 +15731,11 @@
                "decltype(fp0.out()) fmt::v11::range_formatter&lt;$&gt;::format&lt;$&gt;(std::vector&lt;$&gt; const&amp;, fmt::v11::context&amp;) const",
                338,
                26
+            ],
+            [
+               "decltype(fp0.out()) fmt::v11::range_formatter&lt;$&gt;::format&lt;$&gt;(std::vector&lt;$&gt; const&amp;, fmt::v11::context&amp;) const",
+               338,
+               31
             ]
          ],
          "connectgaps": false,
@@ -15897,7 +15967,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             9.182,
@@ -15923,6 +15994,7 @@
             7.879,
             8.105,
             8.343,
+            null,
             null,
             null,
             null,
@@ -17233,6 +17305,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -17464,7 +17541,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             9.047,
@@ -17494,6 +17572,7 @@
             5.693,
             6.067,
             5.693,
+            null,
             null,
             null,
             null,
@@ -17825,6 +17904,11 @@
                "PatchDataField&lt;$&gt;::get_obj_cnt() const",
                1317,
                4
+            ],
+            [
+               null,
+               null,
+               null
             ],
             [
                null,
@@ -19031,7 +19115,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             9.137,
@@ -19250,6 +19335,7 @@
             7.565,
             null,
             6.823,
+            null,
             null,
             null,
             null,
@@ -20367,6 +20453,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -20598,7 +20689,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             null,
@@ -20822,7 +20914,8 @@
             7.844,
             8.162,
             7.844,
-            7.022
+            7.022,
+            8.876
          ],
          "customdata": [
             [
@@ -21934,6 +22027,11 @@
                "void validate_f3d_integ_z_symmetric&lt;$&gt;()",
                160,
                43
+            ],
+            [
+               "void validate_f3d_integ_z_symmetric&lt;$&gt;()",
+               160,
+               55
             ]
          ],
          "connectgaps": false,
@@ -22165,13 +22263,15 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             null,
             null,
             null,
             8.138,
+            null,
             null,
             null,
             null,
@@ -23501,6 +23601,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -23732,7 +23837,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             null,
@@ -23951,6 +24057,7 @@
             7.131,
             6.799,
             6.357,
+            null,
             null,
             null,
             null,
@@ -25068,1573 +25175,11 @@
                null,
                null,
                null
-            ]
-         ],
-         "connectgaps": false,
-         "hovertemplate": "%{customdata[0]}<br>%{x|%Y-%m-%d %H:%M UTC}<br>time: %{y:.1f} s (%{customdata[1]} times, avg %{customdata[2]} ms)<extra></extra>"
-      },
-      {
-         "type": "scatter",
-         "mode": "lines+markers",
-         "name": "hipsycl::sycl::queue::submit<$> #3",
-         "x": [
-            "2026-08-15T12:17:37Z",
-            "2026-08-15T18:30:03Z",
-            "2026-08-15T23:38:59Z",
-            "2026-08-16T17:04:41Z",
-            "2026-08-16T19:02:01Z",
-            "2026-08-17T00:34:05Z",
-            "2026-08-17T03:58:48Z",
-            "2026-08-17T08:05:26Z",
-            "2026-08-17T18:42:41Z",
-            "2026-08-17T23:57:01Z",
-            "2026-08-18T03:05:25Z",
-            "2026-08-18T12:55:21Z",
-            "2026-08-18T20:08:58Z",
-            "2026-08-18T22:10:05Z",
-            "2026-08-19T01:44:00Z",
-            "2026-08-19T15:21:03Z",
-            "2026-08-19T22:28:50Z",
-            "2026-08-20T04:05:51Z",
-            "2026-08-20T09:52:59Z",
-            "2026-08-20T14:48:57Z",
-            "2026-08-21T02:30:02Z",
-            "2026-08-21T05:04:21Z",
-            "2026-08-21T10:39:25Z",
-            "2026-08-21T14:23:46Z",
-            "2026-08-21T17:58:42Z",
-            "2026-08-21T20:40:23Z",
-            "2026-08-22T00:21:56Z",
-            "2026-08-23T00:50:58Z",
-            "2026-08-23T04:26:36Z",
-            "2026-08-23T16:02:39Z",
-            "2026-08-24T09:05:49Z",
-            "2026-08-24T17:28:50Z",
-            "2026-08-25T03:52:18Z",
-            "2026-08-25T16:43:29Z",
-            "2026-08-26T15:25:46Z",
-            "2026-08-27T08:11:30Z",
-            "2026-08-27T13:55:27Z",
-            "2026-08-27T19:36:52Z",
-            "2026-08-28T01:37:10Z",
-            "2026-08-28T09:38:19Z",
-            "2026-08-28T16:50:29Z",
-            "2026-08-28T22:30:12Z",
-            "2026-08-29T04:44:35Z",
-            "2026-08-29T06:50:42Z",
-            "2026-08-29T15:16:08Z",
-            "2026-08-29T19:59:56Z",
-            "2026-08-30T00:36:26Z",
-            "2026-08-30T09:01:29Z",
-            "2026-08-31T18:23:48Z",
-            "2026-08-31T21:36:51Z",
-            "2026-09-01T00:44:08Z",
-            "2026-09-01T02:32:48Z",
-            "2026-09-03T07:02:33Z",
-            "2026-09-03T12:47:06Z",
-            "2026-09-04T13:13:29Z",
-            "2026-09-04T16:39:08Z",
-            "2026-09-04T19:51:27Z",
-            "2026-09-04T22:10:58Z",
-            "2026-09-05T12:33:05Z",
-            "2026-09-08T01:35:45Z",
-            "2026-09-09T18:47:06Z",
-            "2026-09-10T18:12:48Z",
-            "2026-09-10T23:11:15Z",
-            "2026-09-11T18:20:59Z",
-            "2026-09-12T00:56:29Z",
-            "2026-09-12T12:42:31Z",
-            "2026-09-12T23:19:38Z",
-            "2026-09-15T10:20:11Z",
-            "2026-09-15T17:45:33Z",
-            "2026-09-15T21:28:52Z",
-            "2026-09-16T02:06:28Z",
-            "2026-09-16T04:38:18Z",
-            "2026-09-16T12:55:22Z",
-            "2026-09-17T19:41:09Z",
-            "2026-09-17T22:54:22Z",
-            "2026-09-18T01:55:04Z",
-            "2026-09-18T03:39:54Z",
-            "2026-09-18T09:08:49Z",
-            "2026-09-19T00:54:22Z",
-            "2026-09-19T04:19:09Z",
-            "2026-09-20T04:05:17Z",
-            "2026-09-20T09:59:22Z",
-            "2026-09-20T13:17:16Z",
-            "2026-09-20T23:54:04Z",
-            "2026-09-22T03:27:49Z",
-            "2026-09-23T07:14:24Z",
-            "2026-09-23T12:52:23Z",
-            "2026-09-23T19:27:32Z",
-            "2026-09-23T22:51:56Z",
-            "2026-09-24T02:07:52Z",
-            "2026-09-25T00:32:40Z",
-            "2026-09-25T09:22:52Z",
-            "2026-09-28T09:21:27Z",
-            "2026-09-28T23:56:02Z",
-            "2026-09-29T03:09:38Z",
-            "2026-09-29T05:09:20Z",
-            "2026-09-29T20:08:10Z",
-            "2026-09-30T01:33:50Z",
-            "2026-09-30T05:00:44Z",
-            "2026-09-30T16:16:14Z",
-            "2026-10-01T00:08:55Z",
-            "2026-10-01T15:48:23Z",
-            "2026-10-01T23:04:34Z",
-            "2026-10-02T22:44:34Z",
-            "2026-10-04T17:55:32Z",
-            "2026-10-04T22:22:38Z",
-            "2026-10-05T01:03:37Z",
-            "2026-10-06T04:11:11Z",
-            "2026-10-06T06:04:22Z",
-            "2026-10-06T11:24:26Z",
-            "2026-10-06T15:38:03Z",
-            "2026-10-06T22:27:37Z",
-            "2026-10-07T09:26:20Z",
-            "2026-10-08T12:12:47Z",
-            "2026-10-08T17:56:07Z",
-            "2026-10-09T00:50:06Z",
-            "2026-10-09T03:41:47Z",
-            "2026-10-09T05:49:59Z",
-            "2026-10-09T12:09:11Z",
-            "2026-10-10T16:41:27Z",
-            "2026-10-10T19:06:22Z",
-            "2026-10-11T16:57:13Z",
-            "2026-10-12T00:20:09Z",
-            "2026-10-12T20:11:47Z",
-            "2026-10-13T12:04:09Z",
-            "2026-10-13T16:40:21Z",
-            "2026-10-13T21:53:20Z",
-            "2026-10-14T09:15:17Z",
-            "2026-10-15T14:22:23Z",
-            "2026-10-15T19:18:20Z",
-            "2026-10-16T03:15:46Z",
-            "2026-10-16T05:27:37Z",
-            "2026-10-16T13:30:52Z",
-            "2026-10-16T20:15:55Z",
-            "2026-10-16T22:31:14Z",
-            "2026-10-20T02:41:24Z",
-            "2026-10-20T05:56:10Z",
-            "2026-10-20T18:48:19Z",
-            "2026-10-20T23:22:22Z",
-            "2026-10-21T02:21:12Z",
-            "2026-10-22T01:21:44Z",
-            "2026-10-22T12:59:19Z",
-            "2026-10-22T23:00:04Z",
-            "2026-10-23T01:08:55Z",
-            "2026-10-23T13:58:31Z",
-            "2026-10-23T20:09:39Z",
-            "2026-10-23T22:28:13Z",
-            "2026-10-24T15:31:38Z",
-            "2026-10-25T01:27:55Z",
-            "2026-10-25T14:06:07Z",
-            "2026-10-25T22:51:03Z",
-            "2026-10-26T01:09:17Z",
-            "2026-10-26T09:08:35Z",
-            "2026-10-26T15:09:19Z",
-            "2026-10-27T20:45:22Z",
-            "2026-10-27T23:13:47Z",
-            "2026-10-29T15:30:34Z",
-            "2026-10-30T23:02:34Z",
-            "2026-10-31T18:56:22Z",
-            "2026-11-01T03:16:01Z",
-            "2026-11-01T05:15:02Z",
-            "2026-11-01T17:52:43Z",
-            "2026-11-01T21:02:28Z",
-            "2026-11-02T01:18:34Z",
-            "2026-11-02T03:38:24Z",
-            "2026-11-02T15:42:11Z",
-            "2026-11-03T18:39:33Z",
-            "2026-11-03T21:30:46Z",
-            "2026-11-04T16:17:16Z",
-            "2026-11-05T21:39:54Z",
-            "2026-11-07T11:09:55Z",
-            "2026-11-08T02:59:24Z",
-            "2026-11-08T19:49:23Z",
-            "2026-11-09T01:10:50Z",
-            "2026-11-09T17:15:09Z",
-            "2026-11-10T22:25:33Z",
-            "2026-11-11T05:50:00Z",
-            "2026-11-11T13:09:06Z",
-            "2026-11-13T14:31:24Z",
-            "2026-11-14T22:02:01Z",
-            "2026-11-17T07:50:00Z",
-            "2026-11-17T21:57:14Z",
-            "2026-11-18T00:04:12Z",
-            "2026-11-20T20:16:59Z",
-            "2026-11-21T17:34:04Z",
-            "2026-11-22T01:39:11Z",
-            "2026-11-22T17:51:10Z",
-            "2026-11-23T00:19:24Z",
-            "2026-11-25T03:35:41Z",
-            "2026-11-25T07:11:07Z",
-            "2026-11-25T11:08:22Z",
-            "2026-11-26T01:56:59Z",
-            "2026-11-26T12:47:58Z",
-            "2026-11-27T19:08:50Z",
-            "2026-11-28T00:49:25Z",
-            "2026-11-29T19:37:14Z",
-            "2026-12-03T19:15:09Z",
-            "2026-12-04T09:51:32Z",
-            "2026-12-04T15:56:42Z",
-            "2026-12-04T19:43:46Z",
-            "2026-12-09T20:59:23Z",
-            "2026-12-09T23:18:30Z",
-            "2026-12-11T01:25:38Z",
-            "2026-12-11T20:00:10Z",
-            "2026-12-12T01:22:02Z",
-            "2026-12-12T17:50:48Z",
-            "2026-12-13T12:46:31Z",
-            "2026-12-14T01:47:05Z",
-            "2026-12-14T04:09:27Z",
-            "2026-12-15T16:03:10Z",
-            "2026-12-16T10:11:16Z",
-            "2026-12-17T11:21:40Z",
-            "2026-12-25T06:04:08Z",
-            "2026-12-25T08:17:10Z",
-            "2026-12-25T21:24:19Z",
-            "2026-12-27T12:51:57Z",
-            "2026-12-29T13:55:11Z",
-            "2026-12-29T23:51:24Z",
-            "2026-12-30T03:49:35Z",
-            "2026-12-30T07:05:25Z",
-            "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
-         ],
-         "y": [
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            6.653,
-            6.165,
-            6.29,
-            6.19,
-            6.321,
-            6.124,
-            6.163,
-            6.939,
-            6.447,
-            6.152,
-            6.47,
-            6.232,
-            6.336,
-            6.215,
-            5.856,
-            6.379,
-            6.59,
-            6.319,
-            6.345,
-            6.259,
-            6.331,
-            5.983,
-            6.203,
-            6.233,
-            6.077,
-            6.065,
-            6.317,
-            6.444,
-            6.576,
-            6.062,
-            6.317,
-            5.918,
-            6.228,
-            6.215,
-            6.35,
-            6.231,
-            6.153,
-            6.31,
-            6.331,
-            6.245,
-            6.464,
-            6.154,
-            6.357,
-            6.213,
-            5.793,
-            6.204,
-            6.264,
-            6.185,
-            6.326,
-            6.267,
-            6.306,
-            6.143,
-            6.334,
-            6.287,
-            6.241,
-            6.273,
-            6.349,
-            6.245,
-            6.247,
-            6.271,
-            6.32,
-            6.39,
-            6.322,
-            6.358,
-            6.411,
-            6.352,
-            6.289,
-            6.552,
-            6.02,
-            6.143,
-            6.092,
-            6.199,
-            6.206,
-            6.266,
-            5.782,
-            6.337,
-            6.138,
-            6.496,
-            6.816,
-            6.597,
-            6.104,
-            5.738,
-            5.807,
-            6.09,
-            5.784,
-            6.047,
-            5.901,
-            6.151,
-            6.16,
-            5.827,
-            6.096,
-            6.427,
-            5.7,
-            6.113,
-            6.116,
-            5.789,
-            6.093,
-            5.598,
-            6.081,
-            5.802,
-            6.155,
-            6.194,
-            6.157,
-            6.106,
-            6.081,
-            6.068,
-            6.139,
-            6.017,
-            6.048,
-            6.247,
-            6.445,
-            6.107,
-            6.06,
-            6.037,
-            5.703,
-            6.065,
-            5.982,
-            6.502,
-            5.756,
-            6.006,
-            5.654,
-            5.655,
-            5.63,
-            5.992,
-            5.698,
-            6.44,
-            5.53,
-            5.714,
-            6.679,
-            5.645,
-            6.145,
-            6.731,
-            5.995,
-            6.407,
-            6.557,
-            6.542,
-            6.588,
-            6.611,
-            6.233,
-            6.394,
-            6.016,
-            6.314,
-            5.786,
-            6.428,
-            5.962,
-            6.165,
-            6.396,
-            6.252,
-            null,
-            6.224,
-            6.144,
-            5.855,
-            5.952,
-            5.905,
-            6.464,
-            7.115,
-            6.034,
-            5.996,
-            6.35,
-            6.352,
-            6.355,
-            6.114,
-            6.764,
-            6.111,
-            6.011,
-            6.539,
-            6.32,
-            6.339,
-            6.201,
-            6.529,
-            6.273,
-            5.832,
-            5.961,
-            5.977,
-            6.394,
-            6.021,
-            6.522,
-            6.415,
-            6.126,
-            6.345,
-            6.857,
-            6.103,
-            6.788,
-            6.864,
-            6.076,
-            6.321,
-            5.944,
-            6.03,
-            6.409,
-            6.129,
-            6.462,
-            null,
-            6.013,
-            5.613,
-            5.869,
-            5.598,
-            5.886,
-            5.598,
-            5.163
-         ],
-         "customdata": [
-            [
-               null,
-               null,
-               null
             ],
             [
                null,
                null,
                null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               41
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               42
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               40
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               40
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               165,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               165,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               165,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               165,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               165,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               165,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               162,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               40
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               163,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               164,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               40
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               41
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               43
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               41
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               40
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               160,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               160,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               160,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               160,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               40
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               41
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               40
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               34
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               41
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               42
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               159,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               171,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               171,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               172,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               172,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               172,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               172,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               166,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               166,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               166,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               166,
-               34
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               166,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               166,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               166,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               166,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               166,
-               37
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               166,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               167,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               166,
-               34
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               167,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               167,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               167,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               167,
-               42
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               167,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               167,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               167,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               167,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               167,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               167,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               167,
-               40
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               34
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               169,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               169,
-               40
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               169,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               40
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               41
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               168,
-               37
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               169,
-               34
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               169,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               169,
-               38
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               169,
-               36
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               169,
-               38
-            ],
-            [
-               null,
-               null,
-               null
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               170,
-               35
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               142,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               141,
-               42
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               141,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               141,
-               41
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               141,
-               39
-            ],
-            [
-               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
-               141,
-               35
             ]
          ],
          "connectgaps": false,
@@ -26866,7 +25411,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             null,
@@ -27090,7 +25636,8 @@
             6.488,
             7.009,
             6.488,
-            5.855
+            5.855,
+            7.17
          ],
          "customdata": [
             [
@@ -28202,6 +26749,1585 @@
                "void shammodels::sph::modules::UpdateDerivs&lt;$&gt;::update_derivs_mhd_impl&lt;$&gt;(double, double, double, double, double, bool)",
                36,
                162
+            ],
+            [
+               "void shammodels::sph::modules::UpdateDerivs&lt;$&gt;::update_derivs_mhd_impl&lt;$&gt;(double, double, double, double, double, bool)",
+               36,
+               199
+            ]
+         ],
+         "connectgaps": false,
+         "hovertemplate": "%{customdata[0]}<br>%{x|%Y-%m-%d %H:%M UTC}<br>time: %{y:.1f} s (%{customdata[1]} times, avg %{customdata[2]} ms)<extra></extra>"
+      },
+      {
+         "type": "scatter",
+         "mode": "lines+markers",
+         "name": "hipsycl::sycl::queue::submit<$> #3",
+         "x": [
+            "2026-08-15T12:17:37Z",
+            "2026-08-15T18:30:03Z",
+            "2026-08-15T23:38:59Z",
+            "2026-08-16T17:04:41Z",
+            "2026-08-16T19:02:01Z",
+            "2026-08-17T00:34:05Z",
+            "2026-08-17T03:58:48Z",
+            "2026-08-17T08:05:26Z",
+            "2026-08-17T18:42:41Z",
+            "2026-08-17T23:57:01Z",
+            "2026-08-18T03:05:25Z",
+            "2026-08-18T12:55:21Z",
+            "2026-08-18T20:08:58Z",
+            "2026-08-18T22:10:05Z",
+            "2026-08-19T01:44:00Z",
+            "2026-08-19T15:21:03Z",
+            "2026-08-19T22:28:50Z",
+            "2026-08-20T04:05:51Z",
+            "2026-08-20T09:52:59Z",
+            "2026-08-20T14:48:57Z",
+            "2026-08-21T02:30:02Z",
+            "2026-08-21T05:04:21Z",
+            "2026-08-21T10:39:25Z",
+            "2026-08-21T14:23:46Z",
+            "2026-08-21T17:58:42Z",
+            "2026-08-21T20:40:23Z",
+            "2026-08-22T00:21:56Z",
+            "2026-08-23T00:50:58Z",
+            "2026-08-23T04:26:36Z",
+            "2026-08-23T16:02:39Z",
+            "2026-08-24T09:05:49Z",
+            "2026-08-24T17:28:50Z",
+            "2026-08-25T03:52:18Z",
+            "2026-08-25T16:43:29Z",
+            "2026-08-26T15:25:46Z",
+            "2026-08-27T08:11:30Z",
+            "2026-08-27T13:55:27Z",
+            "2026-08-27T19:36:52Z",
+            "2026-08-28T01:37:10Z",
+            "2026-08-28T09:38:19Z",
+            "2026-08-28T16:50:29Z",
+            "2026-08-28T22:30:12Z",
+            "2026-08-29T04:44:35Z",
+            "2026-08-29T06:50:42Z",
+            "2026-08-29T15:16:08Z",
+            "2026-08-29T19:59:56Z",
+            "2026-08-30T00:36:26Z",
+            "2026-08-30T09:01:29Z",
+            "2026-08-31T18:23:48Z",
+            "2026-08-31T21:36:51Z",
+            "2026-09-01T00:44:08Z",
+            "2026-09-01T02:32:48Z",
+            "2026-09-03T07:02:33Z",
+            "2026-09-03T12:47:06Z",
+            "2026-09-04T13:13:29Z",
+            "2026-09-04T16:39:08Z",
+            "2026-09-04T19:51:27Z",
+            "2026-09-04T22:10:58Z",
+            "2026-09-05T12:33:05Z",
+            "2026-09-08T01:35:45Z",
+            "2026-09-09T18:47:06Z",
+            "2026-09-10T18:12:48Z",
+            "2026-09-10T23:11:15Z",
+            "2026-09-11T18:20:59Z",
+            "2026-09-12T00:56:29Z",
+            "2026-09-12T12:42:31Z",
+            "2026-09-12T23:19:38Z",
+            "2026-09-15T10:20:11Z",
+            "2026-09-15T17:45:33Z",
+            "2026-09-15T21:28:52Z",
+            "2026-09-16T02:06:28Z",
+            "2026-09-16T04:38:18Z",
+            "2026-09-16T12:55:22Z",
+            "2026-09-17T19:41:09Z",
+            "2026-09-17T22:54:22Z",
+            "2026-09-18T01:55:04Z",
+            "2026-09-18T03:39:54Z",
+            "2026-09-18T09:08:49Z",
+            "2026-09-19T00:54:22Z",
+            "2026-09-19T04:19:09Z",
+            "2026-09-20T04:05:17Z",
+            "2026-09-20T09:59:22Z",
+            "2026-09-20T13:17:16Z",
+            "2026-09-20T23:54:04Z",
+            "2026-09-22T03:27:49Z",
+            "2026-09-23T07:14:24Z",
+            "2026-09-23T12:52:23Z",
+            "2026-09-23T19:27:32Z",
+            "2026-09-23T22:51:56Z",
+            "2026-09-24T02:07:52Z",
+            "2026-09-25T00:32:40Z",
+            "2026-09-25T09:22:52Z",
+            "2026-09-28T09:21:27Z",
+            "2026-09-28T23:56:02Z",
+            "2026-09-29T03:09:38Z",
+            "2026-09-29T05:09:20Z",
+            "2026-09-29T20:08:10Z",
+            "2026-09-30T01:33:50Z",
+            "2026-09-30T05:00:44Z",
+            "2026-09-30T16:16:14Z",
+            "2026-10-01T00:08:55Z",
+            "2026-10-01T15:48:23Z",
+            "2026-10-01T23:04:34Z",
+            "2026-10-02T22:44:34Z",
+            "2026-10-04T17:55:32Z",
+            "2026-10-04T22:22:38Z",
+            "2026-10-05T01:03:37Z",
+            "2026-10-06T04:11:11Z",
+            "2026-10-06T06:04:22Z",
+            "2026-10-06T11:24:26Z",
+            "2026-10-06T15:38:03Z",
+            "2026-10-06T22:27:37Z",
+            "2026-10-07T09:26:20Z",
+            "2026-10-08T12:12:47Z",
+            "2026-10-08T17:56:07Z",
+            "2026-10-09T00:50:06Z",
+            "2026-10-09T03:41:47Z",
+            "2026-10-09T05:49:59Z",
+            "2026-10-09T12:09:11Z",
+            "2026-10-10T16:41:27Z",
+            "2026-10-10T19:06:22Z",
+            "2026-10-11T16:57:13Z",
+            "2026-10-12T00:20:09Z",
+            "2026-10-12T20:11:47Z",
+            "2026-10-13T12:04:09Z",
+            "2026-10-13T16:40:21Z",
+            "2026-10-13T21:53:20Z",
+            "2026-10-14T09:15:17Z",
+            "2026-10-15T14:22:23Z",
+            "2026-10-15T19:18:20Z",
+            "2026-10-16T03:15:46Z",
+            "2026-10-16T05:27:37Z",
+            "2026-10-16T13:30:52Z",
+            "2026-10-16T20:15:55Z",
+            "2026-10-16T22:31:14Z",
+            "2026-10-20T02:41:24Z",
+            "2026-10-20T05:56:10Z",
+            "2026-10-20T18:48:19Z",
+            "2026-10-20T23:22:22Z",
+            "2026-10-21T02:21:12Z",
+            "2026-10-22T01:21:44Z",
+            "2026-10-22T12:59:19Z",
+            "2026-10-22T23:00:04Z",
+            "2026-10-23T01:08:55Z",
+            "2026-10-23T13:58:31Z",
+            "2026-10-23T20:09:39Z",
+            "2026-10-23T22:28:13Z",
+            "2026-10-24T15:31:38Z",
+            "2026-10-25T01:27:55Z",
+            "2026-10-25T14:06:07Z",
+            "2026-10-25T22:51:03Z",
+            "2026-10-26T01:09:17Z",
+            "2026-10-26T09:08:35Z",
+            "2026-10-26T15:09:19Z",
+            "2026-10-27T20:45:22Z",
+            "2026-10-27T23:13:47Z",
+            "2026-10-29T15:30:34Z",
+            "2026-10-30T23:02:34Z",
+            "2026-10-31T18:56:22Z",
+            "2026-11-01T03:16:01Z",
+            "2026-11-01T05:15:02Z",
+            "2026-11-01T17:52:43Z",
+            "2026-11-01T21:02:28Z",
+            "2026-11-02T01:18:34Z",
+            "2026-11-02T03:38:24Z",
+            "2026-11-02T15:42:11Z",
+            "2026-11-03T18:39:33Z",
+            "2026-11-03T21:30:46Z",
+            "2026-11-04T16:17:16Z",
+            "2026-11-05T21:39:54Z",
+            "2026-11-07T11:09:55Z",
+            "2026-11-08T02:59:24Z",
+            "2026-11-08T19:49:23Z",
+            "2026-11-09T01:10:50Z",
+            "2026-11-09T17:15:09Z",
+            "2026-11-10T22:25:33Z",
+            "2026-11-11T05:50:00Z",
+            "2026-11-11T13:09:06Z",
+            "2026-11-13T14:31:24Z",
+            "2026-11-14T22:02:01Z",
+            "2026-11-17T07:50:00Z",
+            "2026-11-17T21:57:14Z",
+            "2026-11-18T00:04:12Z",
+            "2026-11-20T20:16:59Z",
+            "2026-11-21T17:34:04Z",
+            "2026-11-22T01:39:11Z",
+            "2026-11-22T17:51:10Z",
+            "2026-11-23T00:19:24Z",
+            "2026-11-25T03:35:41Z",
+            "2026-11-25T07:11:07Z",
+            "2026-11-25T11:08:22Z",
+            "2026-11-26T01:56:59Z",
+            "2026-11-26T12:47:58Z",
+            "2026-11-27T19:08:50Z",
+            "2026-11-28T00:49:25Z",
+            "2026-11-29T19:37:14Z",
+            "2026-12-03T19:15:09Z",
+            "2026-12-04T09:51:32Z",
+            "2026-12-04T15:56:42Z",
+            "2026-12-04T19:43:46Z",
+            "2026-12-09T20:59:23Z",
+            "2026-12-09T23:18:30Z",
+            "2026-12-11T01:25:38Z",
+            "2026-12-11T20:00:10Z",
+            "2026-12-12T01:22:02Z",
+            "2026-12-12T17:50:48Z",
+            "2026-12-13T12:46:31Z",
+            "2026-12-14T01:47:05Z",
+            "2026-12-14T04:09:27Z",
+            "2026-12-15T16:03:10Z",
+            "2026-12-16T10:11:16Z",
+            "2026-12-17T11:21:40Z",
+            "2026-12-25T06:04:08Z",
+            "2026-12-25T08:17:10Z",
+            "2026-12-25T21:24:19Z",
+            "2026-12-27T12:51:57Z",
+            "2026-12-29T13:55:11Z",
+            "2026-12-29T23:51:24Z",
+            "2026-12-30T03:49:35Z",
+            "2026-12-30T07:05:25Z",
+            "2026-12-30T12:02:54Z",
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
+         ],
+         "y": [
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            null,
+            6.653,
+            6.165,
+            6.29,
+            6.19,
+            6.321,
+            6.124,
+            6.163,
+            6.939,
+            6.447,
+            6.152,
+            6.47,
+            6.232,
+            6.336,
+            6.215,
+            5.856,
+            6.379,
+            6.59,
+            6.319,
+            6.345,
+            6.259,
+            6.331,
+            5.983,
+            6.203,
+            6.233,
+            6.077,
+            6.065,
+            6.317,
+            6.444,
+            6.576,
+            6.062,
+            6.317,
+            5.918,
+            6.228,
+            6.215,
+            6.35,
+            6.231,
+            6.153,
+            6.31,
+            6.331,
+            6.245,
+            6.464,
+            6.154,
+            6.357,
+            6.213,
+            5.793,
+            6.204,
+            6.264,
+            6.185,
+            6.326,
+            6.267,
+            6.306,
+            6.143,
+            6.334,
+            6.287,
+            6.241,
+            6.273,
+            6.349,
+            6.245,
+            6.247,
+            6.271,
+            6.32,
+            6.39,
+            6.322,
+            6.358,
+            6.411,
+            6.352,
+            6.289,
+            6.552,
+            6.02,
+            6.143,
+            6.092,
+            6.199,
+            6.206,
+            6.266,
+            5.782,
+            6.337,
+            6.138,
+            6.496,
+            6.816,
+            6.597,
+            6.104,
+            5.738,
+            5.807,
+            6.09,
+            5.784,
+            6.047,
+            5.901,
+            6.151,
+            6.16,
+            5.827,
+            6.096,
+            6.427,
+            5.7,
+            6.113,
+            6.116,
+            5.789,
+            6.093,
+            5.598,
+            6.081,
+            5.802,
+            6.155,
+            6.194,
+            6.157,
+            6.106,
+            6.081,
+            6.068,
+            6.139,
+            6.017,
+            6.048,
+            6.247,
+            6.445,
+            6.107,
+            6.06,
+            6.037,
+            5.703,
+            6.065,
+            5.982,
+            6.502,
+            5.756,
+            6.006,
+            5.654,
+            5.655,
+            5.63,
+            5.992,
+            5.698,
+            6.44,
+            5.53,
+            5.714,
+            6.679,
+            5.645,
+            6.145,
+            6.731,
+            5.995,
+            6.407,
+            6.557,
+            6.542,
+            6.588,
+            6.611,
+            6.233,
+            6.394,
+            6.016,
+            6.314,
+            5.786,
+            6.428,
+            5.962,
+            6.165,
+            6.396,
+            6.252,
+            null,
+            6.224,
+            6.144,
+            5.855,
+            5.952,
+            5.905,
+            6.464,
+            7.115,
+            6.034,
+            5.996,
+            6.35,
+            6.352,
+            6.355,
+            6.114,
+            6.764,
+            6.111,
+            6.011,
+            6.539,
+            6.32,
+            6.339,
+            6.201,
+            6.529,
+            6.273,
+            5.832,
+            5.961,
+            5.977,
+            6.394,
+            6.021,
+            6.522,
+            6.415,
+            6.126,
+            6.345,
+            6.857,
+            6.103,
+            6.788,
+            6.864,
+            6.076,
+            6.321,
+            5.944,
+            6.03,
+            6.409,
+            6.129,
+            6.462,
+            null,
+            6.013,
+            5.613,
+            5.869,
+            5.598,
+            5.886,
+            5.598,
+            5.163,
+            6.083
+         ],
+         "customdata": [
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               41
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               42
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               40
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               40
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               165,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               165,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               165,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               165,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               165,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               165,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               162,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               40
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               163,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               164,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               40
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               41
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               43
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               41
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               40
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               160,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               160,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               160,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               160,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               40
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               41
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               40
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               34
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               41
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               42
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               159,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               171,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               171,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               172,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               172,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               172,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               172,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               166,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               166,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               166,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               166,
+               34
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               166,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               166,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               166,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               166,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               166,
+               37
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               166,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               167,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               166,
+               34
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               167,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               167,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               167,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               167,
+               42
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               167,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               167,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               167,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               167,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               167,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               167,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               167,
+               40
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               34
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               169,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               169,
+               40
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               169,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               40
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               41
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               168,
+               37
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               169,
+               34
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               169,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               169,
+               38
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               169,
+               36
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               169,
+               38
+            ],
+            [
+               null,
+               null,
+               null
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               170,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               142,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               141,
+               42
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               141,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               141,
+               41
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               141,
+               39
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               141,
+               35
+            ],
+            [
+               "hipsycl::sycl::event hipsycl::sycl::queue::submit&lt;$&gt;(hipsycl::sycl::property_list const&amp;, double)",
+               141,
+               43
             ]
          ],
          "connectgaps": false,
@@ -28433,7 +28559,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             null,
@@ -28453,6 +28580,7 @@
             null,
             null,
             6.969,
+            null,
             null,
             null,
             null,
@@ -29769,6 +29897,11 @@
                null,
                null,
                null
+            ],
+            [
+               null,
+               null,
+               null
             ]
          ],
          "connectgaps": false,
@@ -30000,7 +30133,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             null,
@@ -30224,7 +30358,8 @@
             5.722,
             6.088,
             5.722,
-            5.857
+            5.857,
+            6.752
          ],
          "customdata": [
             [
@@ -31336,6 +31471,11 @@
                "std::_Function_handler&lt;$&gt;::_M_manager(std::_Any_data&amp;, std::_Any_data const&amp;, std::_Manager_operation)",
                5337,
                0
+            ],
+            [
+               "std::_Function_handler&lt;$&gt;::_M_manager(std::_Any_data&amp;, std::_Any_data const&amp;, std::_Manager_operation)",
+               5400,
+               1
             ]
          ],
          "connectgaps": false,
@@ -31567,7 +31707,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             null,
@@ -31791,7 +31932,8 @@
             5.425,
             6.019,
             5.425,
-            5.625
+            5.625,
+            6.281
          ],
          "customdata": [
             [
@@ -32903,6 +33045,11 @@
                "void test_comm&lt;$&gt;()",
                60,
                93
+            ],
+            [
+               "void test_comm&lt;$&gt;()",
+               60,
+               104
             ]
          ],
          "connectgaps": false,
@@ -33134,7 +33281,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             null,
@@ -33188,6 +33336,7 @@
             null,
             null,
             5.357,
+            null,
             null,
             null,
             null,
@@ -33615,6 +33764,11 @@
                "std::shared_ptr&lt;$&gt; hipsycl::sycl::queue::execute_submission&lt;$&gt;(hipsycl::sycl::vec&lt;$&gt;, hipsycl::sycl::handler&amp;)",
                632,
                8
+            ],
+            [
+               null,
+               null,
+               null
             ],
             [
                null,
@@ -34701,7 +34855,8 @@
             "2026-12-30T03:49:35Z",
             "2026-12-30T07:05:25Z",
             "2026-12-30T12:02:54Z",
-            "2026-12-30T15:38:18Z"
+            "2026-12-30T15:38:18Z",
+            "2026-12-31T01:16:14Z"
          ],
          "y": [
             null,
@@ -34738,6 +34893,7 @@
             null,
             null,
             5.395,
+            null,
             null,
             null,
             null,
@@ -35097,6 +35253,11 @@
                "pybind11::cpp_function::initialize_generic(std::unique_ptr&lt;$&gt;&amp;&amp;, char const*, std::type_info const* const*, unsigned long)",
                39,
                137
+            ],
+            [
+               null,
+               null,
+               null
             ],
             [
                null,

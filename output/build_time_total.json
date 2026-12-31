@@ -2220,6 +2220,16 @@
          "parsing_time_corrected_s": 4265.6,
          "codegen_time_corrected_s": 3055.7,
          "total_time_corrected_s": 7321.3
+      },
+      {
+         "datetime": "2026-12-31T01:16:14Z",
+         "translation_unit_count": 521,
+         "parsing_time_s": 4341.6,
+         "codegen_time_s": 3376.7,
+         "total_time_s": 7718.3,
+         "parsing_time_corrected_s": 4305.2,
+         "codegen_time_corrected_s": 3356.0,
+         "total_time_corrected_s": 7661.2
       }
    ]
 }

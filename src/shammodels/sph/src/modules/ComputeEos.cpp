@@ -572,6 +572,133 @@ namespace shammodels::common::modules {
 
 #define NODE_EDGES(X_RO, X_RW, X_RO_OPTIONAL, X_RW_OPTIONAL)                                       \
     /* ------------------- inputs ------------------- */                                           \
+    X_RO(shamrock::solvergraph::IDataEdge<Tscal>, cs0)                                             \
+    X_RO(shamrock::solvergraph::IDataEdge<Tscal>, r0)                                              \
+    X_RO(shamrock::solvergraph::IDataEdge<Tscal>, q)                                               \
+    X_RO(shamrock::solvergraph::IDataEdge<Tscal>, hfactd)                                          \
+    X_RO(shamrock::solvergraph::IDataEdge<Tscal>, pmass)                                           \
+    X_RO_OPTIONAL(shamrock::solvergraph::IFieldSpan<Tscal>, spans_rho)                             \
+    X_RO_OPTIONAL(shamrock::solvergraph::IFieldSpan<Tscal>, spans_h)                               \
+    X_RO(shamrock::solvergraph::IFieldSpan<Tvec>, spans_xyz)                                       \
+    X_RO(shamrock::solvergraph::Indexes<u32>, sizes)                                               \
+                                                                                                   \
+    /* ------------------- outputs ------------------- */                                          \
+    X_RW(shamrock::solvergraph::IFieldSpan<Tscal>, spans_pressure)                                 \
+    X_RW(shamrock::solvergraph::IFieldSpan<Tscal>, spans_soundspeed)
+
+namespace shammodels::common::modules {
+    template<class Tvec>
+    class ComputeEOSLocallyIsothermalLP07 : public shamrock::solvergraph::INode {
+
+        using Tscal = shambase::VecComponent<Tvec>;
+
+        public:
+        ComputeEOSLocallyIsothermalLP07() = default;
+
+        EXPAND_NODE_EDGES_OPTIONAL(NODE_EDGES)
+
+        inline static void internal_eos(
+            const Tvec &R,
+            const Tscal &cs0,
+            const Tscal &r0sq,
+            const Tscal &mq,
+            const Tscal &rho_a,
+            Tscal &pressure,
+            Tscal &soundspeed) noexcept {
+            using EOS    = shamphys::EOS_LocallyIsothermal<Tscal>;
+            Tscal Rsq    = sycl::dot(R, R);
+            Tscal cs_sq  = EOS::soundspeed_sq(cs0 * cs0, Rsq / r0sq, mq);
+            Tscal cs_out = sycl::sqrt(cs_sq);
+
+            Tscal P_a = EOS::pressure_from_cs(cs_sq, rho_a);
+
+            pressure   = P_a;
+            soundspeed = cs_out;
+        }
+
+        inline void _impl_evaluate_internal() {
+
+            __shamrock_stack_entry();
+
+            auto edges = get_edges();
+
+            bool has_rho = edges.spans_rho.has_value();
+            bool has_h   = edges.spans_h.has_value();
+
+            // must have either rho or h
+            if ((has_rho && has_h) || (!has_rho && !has_h)) {
+                throw shambase::make_except_with_loc<std::invalid_argument>(
+                    "Must have either rho or h");
+            }
+
+            edges.spans_pressure.ensure_sizes(edges.sizes.indexes);
+            edges.spans_soundspeed.ensure_sizes(edges.sizes.indexes);
+
+            Tscal cs0    = edges.cs0.data;
+            Tscal r0sq   = edges.r0.data * edges.r0.data;
+            Tscal mq     = -edges.q.data;
+            Tscal pmass  = edges.pmass.data;
+            Tscal hfactd = edges.hfactd.data;
+
+            auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
+
+            auto out_refs = sham::DDMultiRef{
+                edges.spans_pressure.get_spans(), edges.spans_soundspeed.get_spans()};
+
+            if (has_rho) {
+                auto &spans_rho = edges.spans_rho.value().get();
+                spans_rho.check_sizes(edges.sizes.indexes);
+
+                sham::distributed_data_kernel_call(
+                    dev_sched,
+                    sham::DDMultiRef{spans_rho.get_spans(), edges.spans_xyz.get_spans()},
+                    out_refs,
+                    edges.sizes.indexes,
+                    [cs0, r0sq, mq](
+                        u32 gid,
+                        const Tscal *rho,
+                        const Tvec *xyz,
+                        Tscal *pressure,
+                        Tscal *soundspeed) {
+                        Tvec R_a    = xyz[gid];
+                        Tscal rho_a = rho[gid];
+                        internal_eos(R_a, cs0, r0sq, mq, rho_a, pressure[gid], soundspeed[gid]);
+                    });
+            } else if (has_h) {
+                auto &spans_h = edges.spans_h.value().get();
+                spans_h.check_sizes(edges.sizes.indexes);
+
+                sham::distributed_data_kernel_call(
+                    dev_sched,
+                    sham::DDMultiRef{spans_h.get_spans(), edges.spans_xyz.get_spans()},
+                    out_refs,
+                    edges.sizes.indexes,
+                    [cs0, r0sq, mq, pmass, hfactd](
+                        u32 gid,
+                        const Tscal *h,
+                        const Tvec *xyz,
+                        Tscal *pressure,
+                        Tscal *soundspeed) {
+                        using namespace shamrock::sph;
+                        Tvec R_a    = xyz[gid];
+                        Tscal rho_a = rho_h(pmass, h[gid], hfactd);
+                        internal_eos(R_a, cs0, r0sq, mq, rho_a, pressure[gid], soundspeed[gid]);
+                    });
+            }
+        }
+
+        inline virtual std::string _impl_get_label() const {
+            return "ComputeEOSLocallyIsothermalLP07";
+        };
+
+        inline virtual std::string _impl_get_tex() const { return "TODO"; };
+    };
+} // namespace shammodels::common::modules
+
+#undef NODE_EDGES
+
+#define NODE_EDGES(X_RO, X_RW, X_RO_OPTIONAL, X_RW_OPTIONAL)                                       \
+    /* ------------------- inputs ------------------- */                                           \
     X_RO(shamrock::solvergraph::IDataEdge<Tscal>, mu_e)                                            \
     X_RO(shamrock::solvergraph::IDataEdge<Tscal>, density_unit)                                    \
     X_RO(shamrock::solvergraph::IDataEdge<Tscal>, pressure_unit)                                   \
@@ -835,14 +962,14 @@ void shammodels::sph::modules::ComputeEos<Tvec, SPHKernel>::compute_eos_internal
         SolverEOS_LocallyIsothermalLP07 *eos_config
         = std::get_if<SolverEOS_LocallyIsothermalLP07>(&solver_config.eos_config.config)) {
 
-        Tscal cs0  = eos_config->cs0;
-        Tscal r0sq = eos_config->r0 * eos_config->r0;
-        Tscal mq   = -eos_config->q;
+        auto cs0  = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("cs0", "c_{s,0}");
+        auto r0   = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("r0", "r_0");
+        auto q    = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("q", "q");
+        cs0->data = eos_config->cs0;
+        r0->data  = eos_config->r0;
+        q->data   = eos_config->q;
 
-        Tscal pmass_  = shambase::get_check_ref(pmass).data;
-        Tscal hfactd_ = shambase::get_check_ref(hfactd).data;
-
-        shamrock::solvergraph::FieldRefs<Tvec> xyz_refs{"", ""};
+        auto xyz_refs = shamrock::solvergraph::FieldRefs<Tvec>::make_shared("xyz", "\\mathbf{r}");
         auto refs
             = storage.merged_xyzh.get()
                   .template map<shamrock::solvergraph::PatchDataFieldRef<Tvec>>(
@@ -850,62 +977,22 @@ void shammodels::sph::modules::ComputeEos<Tvec, SPHKernel>::compute_eos_internal
                           PatchDataLayer &mpdat) -> shamrock::solvergraph::PatchDataFieldRef<Tvec> {
                           return mpdat.get_field<Tvec>(0);
                       });
-        xyz_refs.set_refs(refs);
+        xyz_refs->set_refs(refs);
 
-        using EOS = shamphys::EOS_LocallyIsothermal<Tscal>;
-
-        auto eos_internal = [](Tvec R,
-                               Tscal cs0,
-                               Tscal r0sq,
-                               Tscal mq,
-                               Tscal rho_a,
-                               Tscal &pressure,
-                               Tscal &soundspeed) {
-            Tscal Rsq    = sycl::dot(R, R);
-            Tscal cs_sq  = EOS::soundspeed_sq(cs0 * cs0, Rsq / r0sq, mq);
-            Tscal cs_out = sycl::sqrt(cs_sq);
-
-            Tscal P_a = EOS::pressure_from_cs(cs_sq, rho_a);
-
-            pressure   = P_a;
-            soundspeed = cs_out;
-        };
-
-        if (has_rho) {
-            auto &spans_rho_ = edges.spans_rho.value().get();
-            spans_rho_.check_sizes(sizes_indexes);
-            sham::distributed_data_kernel_call(
-                dev_sched,
-                sham::DDMultiRef{spans_rho_.get_spans(), xyz_refs.get_spans()},
-                out_refs,
-                sizes_indexes,
-                [cs0, r0sq, mq, eos_internal](
-                    u32 gid,
-                    const Tscal *rho,
-                    const Tvec *xyz,
-                    Tscal *pressure,
-                    Tscal *soundspeed) {
-                    Tvec R_a    = xyz[gid];
-                    Tscal rho_a = rho[gid];
-                    eos_internal(R_a, cs0, r0sq, mq, rho_a, pressure[gid], soundspeed[gid]);
-                });
-        } else if (has_h) {
-            auto &spans_h_ = edges.spans_h.value().get();
-            spans_h_.check_sizes(sizes_indexes);
-            sham::distributed_data_kernel_call(
-                dev_sched,
-                sham::DDMultiRef{spans_h_.get_spans(), xyz_refs.get_spans()},
-                out_refs,
-                sizes_indexes,
-                [cs0, r0sq, mq, pmass_, hfactd_, eos_internal](
-                    u32 gid, const Tscal *h, const Tvec *xyz, Tscal *pressure, Tscal *soundspeed) {
-                    using namespace shamrock::sph;
-                    Tvec R_a    = xyz[gid];
-                    Tscal rho_a = rho_h(pmass_, h[gid], hfactd_);
-                    eos_internal(R_a, cs0, r0sq, mq, rho_a, pressure[gid], soundspeed[gid]);
-                });
-        }
-
+        shammodels::common::modules::ComputeEOSLocallyIsothermalLP07<Tvec> node;
+        node.set_edges(
+            cs0,
+            r0,
+            q,
+            hfactd,
+            pmass,
+            spans_rho,
+            spans_h,
+            xyz_refs,
+            sizes,
+            spans_pressure,
+            spans_soundspeed);
+        node.evaluate();
     } else if (
         SolverEOS_LocallyIsothermalFA2014 *eos_config
         = std::get_if<SolverEOS_LocallyIsothermalFA2014>(&solver_config.eos_config.config)) {

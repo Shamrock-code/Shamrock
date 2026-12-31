@@ -136,7 +136,6 @@ dv_max = 1000000 * codeu.get("m") / codeu.get("s")
 Q = 5  # number of points for the Gauss-Legendre quadrature
 rhodust_eps_si = 1e-23  # dust density floor [kg/m^3], same as run_dustydisc.py
 rhodust_eps = rhodust_eps_si * codeu.get("kg") * codeu.get("m") ** -3
-tau_frac = 10.0  # the source term step moves at least tau_frac * rhodust_eps
 
 # Dust (monofluid TVA), same as run_dustydisc.py
 cfl_density_threshold = 1e-22 * codeu.get("kg") * codeu.get("m") ** -3  # 1e-22 kg/m^3
@@ -982,9 +981,7 @@ def setup_model():
     )
     cfg.set_dust_drag_epstein(gamma, mrn_distribution.grain_size, mrn_distribution.rho_grains)
     if use_coala:
-        cfg.set_dust_evol_coala_coag(
-            rhodust_eps, dv_max, massgrid_edges, tabflux_coag, tau_frac=tau_frac
-        )
+        cfg.set_dust_evol_coala_coag(rhodust_eps, dv_max, massgrid_edges, tabflux_coag)
     cfg.add_ext_force_vertical_disc_potential(central_mass=central_mass, R0=R0)
     cfg.add_ext_force_velocity_dissipation(eta=vel_dissipation_eta)
     cfg.set_neigh_cache_strategy(NeighCacheStrategy.SingleStage)

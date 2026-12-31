@@ -424,8 +424,7 @@ receiver radius only (default: False).
                Tscal rhodust_eps,
                Tscal vfrag_threshold,
                std::vector<Tscal> massgrid,
-               py::array_t<Tscal> tabflux_coag,
-               Tscal tau_frac) {
+               py::array_t<Tscal> tabflux_coag) {
                 if (massgrid.size() == 0) {
                     throw shambase::make_except_with_loc<std::invalid_argument>(
                         "massgrid must not be empty");
@@ -469,7 +468,6 @@ receiver radius only (default: False).
 
                 self.dust_config.set_dust_evol_coala(
                     {.rhodust_eps     = rhodust_eps,
-                     .tau_frac        = tau_frac,
                      .vfrag_threshold = vfrag_threshold,
                      .massgrid        = massgrid,
                      .tabflux_coag    = tabflux_coag_vec});
@@ -478,12 +476,20 @@ receiver radius only (default: False).
             py::arg("vfrag_threshold"),
             py::arg("massgrid"),
             py::arg("tabflux_coag"),
-            py::arg("tau_frac") = Tscal(10),
             R"pbdoc(
         Enable the COALA dust coagulation source term.
 
+        With the monofluid TVA dust mode, it should be used with
+        ``ensure_s_j_positivity=True`` (the default) in
+        ``set_dust_mode_monofluid_tva``: the source term is wrong where ``s_j < 0``.
+        ``False`` gives a warning if experimental features are enabled, an error
+        otherwise.
+
         Args:
-            rhodust_eps: Dust density floor.
+            rhodust_eps: Dust density floor, must be positive. The source term on
+                ``s_j`` is ``S / (2 * sqrt(max(s_j**2, S * dt_eff, rhodust_eps)))``
+                with ``dt_eff = max(dt, last CFL dt)``, so the floor also bounds
+                the rate of a nearly empty bin.
             vfrag_threshold: Fragmentation velocity threshold, must be positive.
                 In this coagulation-only mode, a pair of dust bins whose
                 differential velocity ``|dv_ij|`` exceeds this value gets
@@ -493,11 +499,6 @@ receiver radius only (default: False).
             massgrid: Dust mass grid bin edges, of size ``nbins + 1``.
             tabflux_coag: Tabulated coagulation flux, of shape
                 ``(nbins, nbins, nbins)``.
-            tau_frac: The source term on ``s_j`` is integrated implicitly over
-                ``dt_eff = max(dt, tau_frac * rhodust_eps / |S|)``, that is over at
-                least the time needed to move ``tau_frac * rhodust_eps``. This bounds
-                the rate of an empty bin when ``dt`` is null or tiny (e.g. right after
-                a dust injection). Must be positive.
         )pbdoc");
         config_cls.def(
             "set_dust_ballabio_ts_limiter",

@@ -964,10 +964,10 @@ void shammodels::sph::modules::ComputeEos<Tvec, SPHKernel>::compute_eos_internal
 
         auto cs0  = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("cs0", "c_{s,0}");
         auto r0   = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("r0", "r_0");
-        auto q    = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("q", "q");
+        auto q_   = shamrock::solvergraph::IDataEdge<Tscal>::make_shared("q", "q");
         cs0->data = eos_config->cs0;
         r0->data  = eos_config->r0;
-        q->data   = eos_config->q;
+        q_->data  = eos_config->q;
 
         auto xyz_refs = shamrock::solvergraph::FieldRefs<Tvec>::make_shared("xyz", "\\mathbf{r}");
         auto refs
@@ -983,7 +983,7 @@ void shammodels::sph::modules::ComputeEos<Tvec, SPHKernel>::compute_eos_internal
         node.set_edges(
             cs0,
             r0,
-            q,
+            q_,
             hfactd,
             pmass,
             spans_rho,

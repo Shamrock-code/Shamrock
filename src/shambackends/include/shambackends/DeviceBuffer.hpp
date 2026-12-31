@@ -23,6 +23,7 @@
 #include "shambackends/DeviceScheduler.hpp"
 #include "shambackends/USMPtrHolder.hpp"
 #include "shambackends/details/BufferEventHandler.hpp"
+#include "shambackends/details/TrackedUSMPtr.hpp"
 #include "shambackends/details/memoryHandle.hpp"
 #include "shambackends/sycl_utils.hpp"
 #include <memory>

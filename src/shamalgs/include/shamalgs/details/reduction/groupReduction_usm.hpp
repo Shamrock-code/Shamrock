@@ -17,7 +17,7 @@
  */
 
 #include "shamalgs/details/reduction/group_reduc_utils.hpp"
-#include "shamalgs/memory.hpp"
+#include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/math.hpp"
 #include "shambackends/sycl.hpp"
 #include "shambackends/sycl_utils.hpp"

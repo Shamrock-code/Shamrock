@@ -9,7 +9,6 @@
 
 #include "shambase/DistributedData.hpp"
 #include "shamalgs/collective/distributedDataComm.hpp"
-#include "shamalgs/memory.hpp"
 #include "shamalgs/primitives/equals.hpp"
 #include "shamalgs/random.hpp"
 #include "shamalgs/reduction.hpp"

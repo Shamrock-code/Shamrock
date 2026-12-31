@@ -47,6 +47,7 @@
 #include "shambackends/USMPtrHolder.hpp"
 #include "shambackends/details/BufferEventHandler.hpp"
 #include "shambackends/details/internal_alloc.hpp"
+#include "shamcomm/logs.hpp"
 #include <memory>
 #include <optional>
 #include <utility>
@@ -86,7 +87,15 @@ namespace sham::details {
         }
 
         /// Wait for the pending events then free the memory (does nothing if moved from)
-        ~TrackedUSMPtr();
+        ~TrackedUSMPtr() {
+            if (!pending) {
+                return; // moved from
+            }
+            shamcomm::logs::debug_alloc_ln("memoryHandle", "waiting event completion ...");
+            pending->wait_all();
+            shamcomm::logs::debug_alloc_ln("memoryHandle", "done, freeing memory");
+            hold.free_ptr();
+        }
 
         /// Get the holder of the USM pointer
         [[nodiscard]] const USMPtrHolder<target> &get_hold() const { return hold; }

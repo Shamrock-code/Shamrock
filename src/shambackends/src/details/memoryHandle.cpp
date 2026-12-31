@@ -20,22 +20,10 @@
 #include "shambase/stacktrace.hpp"
 #include "shambackends/MemPerfInfos.hpp"
 #include "shambackends/USMPtrHolder.hpp"
-#include "shamcomm/logs.hpp"
 #include "shamcomm/worldInfo.hpp"
 #include <shambackends/details/memoryHandle.hpp>
 
 namespace sham::details {
-
-    template<USMKindTarget target>
-    TrackedUSMPtr<target>::~TrackedUSMPtr() {
-        if (!pending) {
-            return; // moved from
-        }
-        shamcomm::logs::debug_alloc_ln("memoryHandle", "waiting event completion ...");
-        pending->wait_all();
-        shamcomm::logs::debug_alloc_ln("memoryHandle", "done, freeing memory");
-        hold.free_ptr();
-    }
 
     /// Allocate a new tracked USM pointer
     template<USMKindTarget target>
@@ -67,10 +55,6 @@ namespace sham::details {
     }
 
 #ifndef DOXYGEN
-    template class TrackedUSMPtr<device>;
-    template class TrackedUSMPtr<shared>;
-    template class TrackedUSMPtr<host>;
-
     template TrackedUSMPtr<device> acquire_usm_ptr<device>(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
     template TrackedUSMPtr<shared> acquire_usm_ptr<shared>(

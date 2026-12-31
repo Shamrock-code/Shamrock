@@ -13,6 +13,8 @@
 #include "shambackends/USMPtrHolder.hpp"
 #include "shamsys/NodeInstance.hpp"
 #include "shamtest/shamtest.hpp"
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 void fill(sham::DeviceQueue &q, sham::DeviceBuffer<int> &f_a, int value) {
@@ -452,4 +454,67 @@ NEW_TEST(Unittest, "shambackends/DeviceBuffer:copy_range", 1) {
         sham::DeviceBuffer<T> dest_buffer(2, dev_sched);
         REQUIRE_EXCEPTION_THROW(source_buffer.copy_range(0, 5, dest_buffer), std::invalid_argument);
     }
+}
+
+NEW_TEST(Unittest, "shambackends/DeviceBuffer:move", 1) {
+    using namespace sham;
+
+    auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
+
+    std::vector<int> data_a = {1, 2, 3};
+    std::vector<int> data_b = {4, 5, 6, 7, 8};
+
+    DeviceBuffer<int> a(data_a.size(), dev_sched);
+    DeviceBuffer<int> b(data_b.size(), dev_sched);
+    a.copy_from_stdvec(data_a);
+    b.copy_from_stdvec(data_b);
+
+    // the memory, its events and the size must be exchanged together
+    std::swap(a, b);
+    REQUIRE_EQUAL(a.copy_to_stdvec(), data_b);
+    REQUIRE_EQUAL(b.copy_to_stdvec(), data_a);
+
+    a = std::move(b);
+    REQUIRE_EQUAL(a.copy_to_stdvec(), data_a);
+    REQUIRE_EQUAL(b.copy_to_stdvec(), data_b);
+
+    DeviceBuffer<int> c(std::move(a));
+    REQUIRE_EQUAL(c.copy_to_stdvec(), data_a);
+}
+
+NEW_TEST(Unittest, "shambackends/details/memoryHandle:Block", 1) {
+    using namespace sham;
+
+    auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
+
+    static_assert(!std::is_copy_constructible_v<details::Block<device>>);
+    static_assert(!std::is_copy_assignable_v<details::Block<device>>);
+
+    auto block = details::acquire_usm_ptr<device>(1024, dev_sched);
+    void *ptr  = block.get_hold().get_raw_ptr();
+    REQUIRE(block.is_valid());
+    REQUIRE(block.get_events().is_empty());
+    REQUIRE(ptr != nullptr);
+
+    details::Block<device> moved = std::move(block);
+    REQUIRE(!block.is_valid());
+    REQUIRE(moved.is_valid());
+    REQUIRE(moved.get_hold().get_raw_ptr() == ptr);
+
+    // take the memory out of the block, then rebuild a block from it
+    USMPtrHolder<device> holder = moved.extract_holder();
+    REQUIRE(!moved.is_valid());
+    REQUIRE(holder.get_raw_ptr() == ptr);
+
+    details::Block<device> rebuilt(std::move(holder));
+    REQUIRE(rebuilt.is_valid());
+    REQUIRE(rebuilt.get_hold().get_raw_ptr() == ptr);
+
+    details::release_usm_ptr(std::move(rebuilt));
+    REQUIRE(!rebuilt.is_valid());
+
+    // empty allocations are valid blocks
+    auto empty = details::acquire_usm_ptr<device>(0, dev_sched);
+    REQUIRE(empty.is_valid());
+    REQUIRE(empty.get_hold().get_raw_ptr() == nullptr);
 }

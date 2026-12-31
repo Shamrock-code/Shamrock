@@ -24,14 +24,15 @@
  *
  * @code{.cpp}
  * // Allocate 1024 bytes of SYCL device memory
- * auto ptr = sham::details::acquire_usm_ptr<device>(1024, device_scheduler);
+ * auto block = sham::details::acquire_usm_ptr<device>(1024, device_scheduler);
  * @endcode
  *
- * After using the SYCL memory, make sure to deallocate it using the `deallocate_usm_ptr` method.
+ * The returned `Block` holds both the memory and the events still using it. After using the SYCL
+ * memory, give it back using the `release_usm_ptr` method.
  *
  * @code{.cpp}
  * // Give memory back to the memory manager (potentially pooling memory)
- * sham::details::memoryHandle::deallocate_usm_ptr(ptr_holder, events);
+ * sham::details::release_usm_ptr(std::move(block));
  * @endcode
  *
  * @section Implementation details
@@ -41,15 +42,77 @@
  * provides a way to safely allocate, use, and deallocate memory in USM.
  */
 
+#include "shambase/memory.hpp"
 #include "shambackends/MemPerfInfos.hpp"
 #include "shambackends/USMPtrHolder.hpp"
 #include "shambackends/details/BufferEventHandler.hpp"
 #include "shambackends/details/internal_alloc.hpp"
+#include <memory>
+#include <optional>
+#include <utility>
 
 namespace sham::details {
 
     /**
-     * @brief Acquire a USM pointer with at least the given size in bytes.
+     * @brief A USM allocation together with the events that are still using it
+     *
+     * This is a move-only object, the memory and its event handler always move together.
+     *
+     * @tparam target The target of the USM pointer.
+     */
+    template<USMKindTarget target>
+    class Block {
+        USMPtrHolder<target> hold;                   ///< The held memory
+        std::unique_ptr<BufferEventHandler> pending; ///< Events using it, null only if moved from
+
+        public:
+        /**
+         * @brief Construct a block from a USM pointer holder, with no pending events
+         *
+         * @param h The holder of the memory, no work should be using it
+         */
+        explicit Block(USMPtrHolder<target> &&h)
+            : hold(std::move(h)), pending(std::make_unique<BufferEventHandler>()) {}
+
+        /// Move constructor, the other block is left empty (see is_valid)
+        Block(Block &&) noexcept = default;
+
+        /// Move assignment, swap both members such that the memory is never separated from its
+        /// events
+        Block &operator=(Block &&other) noexcept {
+            std::swap(hold, other.hold);
+            std::swap(pending, other.pending);
+            return *this;
+        }
+
+        /// Wait for the pending events then free the memory (does nothing if moved from)
+        ~Block();
+
+        /// Get the holder of the USM pointer
+        [[nodiscard]] const USMPtrHolder<target> &get_hold() const { return hold; }
+
+        /// Get the event handler of the memory (throws if the block was moved from)
+        [[nodiscard]] BufferEventHandler &get_events() const {
+            return shambase::get_check_ref(pending);
+        }
+
+        /// Is the block holding an allocation (possibly of size 0), false if it was moved from
+        [[nodiscard]] bool is_valid() const { return bool(pending); }
+
+        /**
+         * @brief Wait for the pending events and take the USM pointer holder out of the block
+         *
+         * The block is left in the same state as if it was moved from. Throws if it already was.
+         */
+        [[nodiscard]] USMPtrHolder<target> extract_holder() {
+            get_events().wait_all();
+            pending.reset();
+            return std::move(hold);
+        }
+    };
+
+    /**
+     * @brief Acquire a block of USM memory with at least the given size in bytes.
      *
      * @note The USM pointer may have a larger allocation than the required size.
      *
@@ -58,22 +121,21 @@ namespace sham::details {
      * @param dev_sched Pointer to the device scheduler.
      * @param alignment The alignment of the USM pointer (optional).
      *
-     * @return USMPtrHolder<target> The acquired USM pointer.
+     * @return Block<target> The acquired memory and its event handler.
      */
     template<USMKindTarget target>
-    USMPtrHolder<target> acquire_usm_ptr(
+    Block<target> acquire_usm_ptr(
         size_t size,
         std::shared_ptr<DeviceScheduler> dev_sched,
         std::optional<size_t> alignment = std::nullopt);
 
     /**
-     * @brief Release a USM pointer.
+     * @brief Release a block of USM memory.
      *
      * @tparam target The target of the USM pointer.
-     * @param usm_ptr_hold The USM pointer holder to release.
-     * @param events The event handler to wait for completion.
+     * @param block The block to release, its pending events are waited for before freeing.
      */
     template<USMKindTarget target>
-    void release_usm_ptr(USMPtrHolder<target> &&usm_ptr_hold, details::BufferEventHandler &&events);
+    void release_usm_ptr(Block<target> &&block);
 
 } // namespace sham::details

@@ -27,49 +27,60 @@
 namespace sham::details {
 
     template<USMKindTarget target>
-    USMPtrHolder<target> acquire_usm_ptr(
+    Block<target>::~Block() {
+        if (!pending) {
+            return; // moved from
+        }
+        shamcomm::logs::debug_alloc_ln("memoryHandle", "waiting event completion ...");
+        pending->wait_all();
+        shamcomm::logs::debug_alloc_ln("memoryHandle", "done, freeing memory");
+        hold.free_ptr();
+    }
+
+    /// Allocate a new block of memory
+    template<USMKindTarget target>
+    static Block<target> new_block(
+        size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment) {
+        if (size > 0) {
+            return Block<target>(USMPtrHolder<target>::create(size, dev_sched, alignment));
+        } else {
+            return Block<target>(USMPtrHolder<target>::create_nullptr(dev_sched));
+        }
+    }
+
+    template<USMKindTarget target>
+    Block<target> acquire_usm_ptr(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment) {
 
         StackEntry __st{};
 
-        auto create = [&]() {
-            if (size > 0) {
-                return USMPtrHolder<target>::create(size, dev_sched, alignment);
-            } else {
-                return USMPtrHolder<target>::create_nullptr(dev_sched);
-            }
-        };
-
-        return create();
+        return new_block<target>(size, dev_sched, alignment);
     }
 
     template<USMKindTarget target>
-    void release_usm_ptr(
-        USMPtrHolder<target> &&usm_ptr_hold, details::BufferEventHandler &&events) {
+    void release_usm_ptr(Block<target> &&block) {
 
         StackEntry __st{};
 
-        shamcomm::logs::debug_alloc_ln("memoryHandle", "waiting event completion ...");
-        events.wait_all();
-        shamcomm::logs::debug_alloc_ln("memoryHandle", "done, freeing memory");
-        usm_ptr_hold.free_ptr();
+        // take ownership, the destructor waits for the events and frees the memory
+        Block<target> to_free = std::move(block);
     }
 
 #ifndef DOXYGEN
-    template USMPtrHolder<device> acquire_usm_ptr<device>(
+    template class Block<device>;
+    template class Block<shared>;
+    template class Block<host>;
+
+    template Block<device> acquire_usm_ptr<device>(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
-    template USMPtrHolder<shared> acquire_usm_ptr<shared>(
+    template Block<shared> acquire_usm_ptr<shared>(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
-    template USMPtrHolder<host> acquire_usm_ptr<host>(
+    template Block<host> acquire_usm_ptr<host>(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
 
-    template void release_usm_ptr<device>(
-        USMPtrHolder<device> &&usm_ptr_hold, details::BufferEventHandler &&events);
-    template void release_usm_ptr<shared>(
-        USMPtrHolder<shared> &&usm_ptr_hold, details::BufferEventHandler &&events);
-    template void release_usm_ptr<host>(
-        USMPtrHolder<host> &&usm_ptr_hold, details::BufferEventHandler &&events);
-
+    template void release_usm_ptr<device>(Block<device> &&block);
+    template void release_usm_ptr<shared>(Block<shared> &&block);
+    template void release_usm_ptr<host>(Block<host> &&block);
 #endif
 
 } // namespace sham::details

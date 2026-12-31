@@ -493,9 +493,17 @@ namespace shammodels::sph {
                     // the coagulation source term is converted to a rate of s_j assuming s_j >= 0
                     // (see NodeMonofluidTVAAddSourceTerm), for s_j < 0 it has the wrong sign
                     if (is_monofluid_tva() && !s_j_ensure_positivity()) {
-                        throw shambase::make_except_with_loc<std::invalid_argument>(
-                            "COALA dust evolution requires ensure_s_j_positivity=True in "
-                            "set_dust_mode_monofluid_tva");
+                        if (!shamrock::are_experimental_features_allowed()) {
+                            throw shambase::make_except_with_loc<std::invalid_argument>(
+                                "COALA dust evolution requires ensure_s_j_positivity=True in "
+                                "set_dust_mode_monofluid_tva");
+                        } else {
+                            ON_RANK_0(
+                                logger::warn_ln(
+                                    "SPH::config",
+                                    "COALA dust evolution is used with ensure_s_j_positivity=False,"
+                                    " the coagulation source term is wrong wherever s_j < 0"));
+                        }
                     }
 
                 } else {

@@ -207,18 +207,17 @@ for c in configs:
     if ndust > 0:
         cfg.set_dust_drag_epstein(gamma, grain_size, rho_grains)
 
-        # COALA requires ensure_s_j_positivity=True, whatever the limiter
         if limiter == DustLimiter.NONE:
             cfg.set_dust_mode_monofluid_tva(
-                nvar=ndust, ensure_s_j_positivity=use_coala, smooth_s_positivity_limiter=False
+                nvar=ndust, ensure_s_j_positivity=False, smooth_s_positivity_limiter=False
             )
         elif limiter == DustLimiter.SMOOTH:
             cfg.set_dust_mode_monofluid_tva(
-                nvar=ndust, ensure_s_j_positivity=use_coala, smooth_s_positivity_limiter=True
+                nvar=ndust, ensure_s_j_positivity=False, smooth_s_positivity_limiter=True
             )
         elif limiter == DustLimiter.BALLABIO:
             cfg.set_dust_mode_monofluid_tva(
-                nvar=ndust, ensure_s_j_positivity=use_coala, smooth_s_positivity_limiter=False
+                nvar=ndust, ensure_s_j_positivity=False, smooth_s_positivity_limiter=False
             )
             cfg.set_dust_ballabio_ts_limiter(True)
         elif limiter == DustLimiter.HARD:

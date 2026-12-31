@@ -20,8 +20,6 @@
 #include "shambase/integer.hpp"
 #include "shambase/numeric_limits.hpp"
 #include "shamalgs/details/algorithm/algorithm.hpp"
-#include "shamalgs/details/numeric/exclusiveScanAtomic.hpp"
-#include "shamalgs/details/numeric/exclusiveScanGPUGems39.hpp"
 #include "shamalgs/details/numeric/numericFallback.hpp"
 #include "shamalgs/details/numeric/scanDecoupledLookback.hpp"
 #include "shamalgs/details/numeric/streamCompactExclScan.hpp"
@@ -30,19 +28,6 @@
 #include <utility>
 
 namespace shamalgs::numeric {
-
-    template<class T>
-    sycl::buffer<T> scan_exclusive(sycl::queue &q, sycl::buffer<T> &buf1, u32 len) {
-#ifdef __MACH__ // decoupled lookback perf on mac os is awful
-        return details::exclusive_sum_fallback(q, buf1, len);
-#else
-    #ifdef SYCL2020_FEATURE_GROUP_REDUCTION
-        return details::exclusive_sum_atomic_decoupled_v5<T, 512>(q, buf1, len);
-    #else
-        return details::exclusive_sum_fallback(q, buf1, len);
-    #endif
-#endif
-    }
 
     template<class T>
     sham::DeviceBuffer<T> scan_exclusive(
@@ -58,14 +43,8 @@ namespace shamalgs::numeric {
 #endif
     }
 
-    template sycl::buffer<u32> scan_exclusive(sycl::queue &q, sycl::buffer<u32> &buf1, u32 len);
     template sham::DeviceBuffer<u32> scan_exclusive(
         sham::DeviceScheduler_ptr sched, sham::DeviceBuffer<u32> &buf1, u32 len);
-
-    std::tuple<std::optional<sycl::buffer<u32>>, u32> stream_compact(
-        sycl::queue &q, sycl::buffer<u32> &buf_flags, u32 len) {
-        return details::stream_compact_excl_scan(q, buf_flags, len);
-    };
 
     sham::DeviceBuffer<u32> stream_compact(
         const sham::DeviceScheduler_ptr &sched, sham::DeviceBuffer<u32> &buf_flags, u32 len) {

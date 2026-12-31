@@ -36,9 +36,9 @@ namespace shammodels::basegodunov::modules {
     /**
      * @brief Build the AMR block trees as CompressedLeafBVH
      *
-     * Same edges and same per patch bounding box as NodeBuildTrees, but builds a
-     * shamtree::CompressedLeafBVH from the block ranges [block_min, block_max] instead of the
-     * legacy RadixTree.
+     * Builds one shamtree::CompressedLeafBVH per merged patch from the block ranges
+     * [block_min, block_max]. The bounding box is the range covered by the blocks, with its extent
+     * rounded up to a power of 2 on each axis.
      *
      * A merged patch with no block is not supported and throws.
      */

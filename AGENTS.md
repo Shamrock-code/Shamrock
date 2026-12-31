@@ -158,7 +158,7 @@ acronym from a plain word typed in caps by mistake — it won't flag
   in CamelCase (e.g. `PatchDataField.hpp` for `class PatchDataField`).
 - A file that holds a free-function algorithm, a kernel, or a bag of
   related utilities (no single owning type) is named in `lower_case`
-  (e.g. `compute_ranges.hpp`, `key_morton_sort.hpp`).
+  (e.g. `geometry_utils.hpp`, `reduction_alg.hpp`).
 - This is not enforced by clang-tidy (no such check exists there); it's a
   review-time convention.
 

@@ -32,7 +32,7 @@ void shammodels::zeus::modules::FaceFlagger<Tvec, TgridVec>::flag_faces() {
     using namespace shammath;
     using MergedPDat = shamrock::MergedPatchData;
 
-    shambase::DistributedData<sycl::buffer<u8>> face_normals_dat_lookup;
+    shambase::DistributedData<sham::DeviceBuffer<u8>> face_normals_dat_lookup;
 
     scheduler().for_each_patchdata_nonempty([&](Patch p, PatchDataLayer &pdat) {
         MergedPDat &mpdat = storage.merged_patchdata_ghost.get().get(p.id_patch);
@@ -42,20 +42,19 @@ void shammodels::zeus::modules::FaceFlagger<Tvec, TgridVec>::flag_faces() {
 
         tree::ObjectCache &pcache = storage.neighbors_cache.get().get_cache(p.id_patch);
 
-        sycl::buffer<u8> face_normals_lookup(pcache.sum_neigh_cnt);
+        sham::DeviceBuffer<u8> face_normals_lookup(
+            pcache.sum_neigh_cnt, shamsys::instance::get_compute_scheduler_ptr());
 
         sham::DeviceQueue &q = shamsys::instance::get_compute_scheduler().get_queue();
 
         sham::EventList depends_list;
-        auto cell_min   = buf_cell_min.get_read_access(depends_list);
-        auto cell_max   = buf_cell_max.get_read_access(depends_list);
-        auto cloop_ptrs = pcache.get_read_access(depends_list);
+        auto cell_min       = buf_cell_min.get_read_access(depends_list);
+        auto cell_max       = buf_cell_max.get_read_access(depends_list);
+        auto cloop_ptrs     = pcache.get_read_access(depends_list);
+        auto normals_lookup = face_normals_lookup.get_write_access(depends_list);
 
         auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
             tree::ObjectCacheIterator cell_looper(cloop_ptrs);
-
-            sycl::accessor normals_lookup{
-                face_normals_lookup, cgh, sycl::write_only, sycl::no_init};
 
             shambase::parallel_for(cgh, mpdat.total_elements, "flag_neigh", [=](u64 id_a) {
                 TgridVec cell2_a = (cell_min[id_a] + cell_max[id_a]);
@@ -121,6 +120,7 @@ void shammodels::zeus::modules::FaceFlagger<Tvec, TgridVec>::flag_faces() {
 
         buf_cell_min.complete_event_state(e);
         buf_cell_max.complete_event_state(e);
+        face_normals_lookup.complete_event_state(e);
 
         sham::EventList resulting_events;
         resulting_events.add_event(e);
@@ -146,7 +146,8 @@ void shammodels::zeus::modules::FaceFlagger<Tvec, TgridVec>::split_face_list() {
     scheduler().for_each_patchdata_nonempty([&](Patch p, PatchDataLayer &pdat) {
         shamrock::tree::ObjectCache &cache = storage.neighbors_cache.get().get_cache(p.id_patch);
 
-        sycl::buffer<u8> &face_normals_lookup = storage.face_normals_lookup.get().get(p.id_patch);
+        sham::DeviceBuffer<u8> &face_normals_lookup
+            = storage.face_normals_lookup.get().get(p.id_patch);
 
         auto build_flist = [&](u8 lookup) -> OrientedNeighFaceList<Tvec> {
             return {isolate_lookups(cache, face_normals_lookup, lookup), lookup_to_normal(lookup)};
@@ -171,59 +172,11 @@ void shammodels::zeus::modules::FaceFlagger<Tvec, TgridVec>::split_face_list() {
     storage.face_lists.set(std::move(neigh_lst));
 }
 
-struct AMRNeighIds {
-    // since it's AMR with only delta = 1 in level
-    // only cases are :
-    //  - same level : block_id <-> block_id map
-    //  - increase level :  block_id <-> block_id map
-    //  - decrease level : block_id <-> block_id + divcoord map
-    //          divcoord are to see in which suboct of
-    //          the block the neigh is in.
-
-    u64 id_patch;
-
-    struct {
-
-        sycl::buffer<u32> block_ids;
-
-    } level_p1;
-
-    struct {
-
-        sycl::buffer<u32> block_ids;
-
-        sycl::buffer<u32> cell_xm;
-        sycl::buffer<u32> cell_xp;
-        sycl::buffer<u32> cell_ym;
-        sycl::buffer<u32> cell_yp;
-        sycl::buffer<u32> cell_zm;
-        sycl::buffer<u32> cell_zp;
-
-    } level_m1;
-
-    struct {
-
-        // ids of the blocks having
-        sycl::buffer<u32> block_ids;
-
-        // neigh[block_id*block_size + cell_id]
-        //     -> neighbourgh cell (block_id*block_size + cell_id)
-        sycl::buffer<u32> cell_xm;
-        sycl::buffer<u32> cell_xp;
-        sycl::buffer<u32> cell_ym;
-        sycl::buffer<u32> cell_yp;
-        sycl::buffer<u32> cell_zm;
-        sycl::buffer<u32> cell_zp;
-
-    } level_same;
-};
-
-template<class Tvec, class TgridVec>
-void shammodels::zeus::modules::FaceFlagger<Tvec, TgridVec>::compute_neigh_ids() {}
-
 template<class Tvec, class TgridVec>
 shamrock::tree::ObjectCache shammodels::zeus::modules::FaceFlagger<Tvec, TgridVec>::isolate_lookups(
-    shamrock::tree::ObjectCache &cache, sycl::buffer<u8> &face_normals_lookup, u8 lookup_value) {
+    shamrock::tree::ObjectCache &cache,
+    sham::DeviceBuffer<u8> &face_normals_lookup,
+    u8 lookup_value) {
 
     u32 obj_cnt = cache.cnt_neigh.get_size();
 
@@ -233,13 +186,12 @@ shamrock::tree::ObjectCache shammodels::zeus::modules::FaceFlagger<Tvec, TgridVe
         sham::DeviceQueue &q = shamsys::instance::get_compute_scheduler().get_queue();
         sham::EventList depends_list;
 
-        auto cloop_ptrs = cache.get_read_access(depends_list);
-        auto face_cnts  = face_count.get_write_access(depends_list);
+        auto cloop_ptrs     = cache.get_read_access(depends_list);
+        auto normals_lookup = face_normals_lookup.get_read_access(depends_list);
+        auto face_cnts      = face_count.get_write_access(depends_list);
 
         auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
             shamrock::tree::ObjectCacheIterator cell_looper(cloop_ptrs);
-
-            sycl::accessor normals_lookup{face_normals_lookup, cgh, sycl::read_only};
 
             u8 wanted_lookup = lookup_value;
 
@@ -259,6 +211,7 @@ shamrock::tree::ObjectCache shammodels::zeus::modules::FaceFlagger<Tvec, TgridVe
         resulting_events.add_event(e);
 
         cache.complete_event_state(resulting_events);
+        face_normals_lookup.complete_event_state(resulting_events);
         face_count.complete_event_state(resulting_events);
     }
 
@@ -273,6 +226,7 @@ shamrock::tree::ObjectCache shammodels::zeus::modules::FaceFlagger<Tvec, TgridVe
         sham::EventList depends_list;
 
         auto cloop_ptrs        = cache.get_read_access(depends_list);
+        auto normals_lookup    = face_normals_lookup.get_read_access(depends_list);
         auto scanned_neigh_cnt = pcache.scanned_cnt.get_read_access(depends_list);
         auto neigh             = pcache.index_neigh_map.get_write_access(depends_list);
 
@@ -281,8 +235,6 @@ shamrock::tree::ObjectCache shammodels::zeus::modules::FaceFlagger<Tvec, TgridVe
 
         auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
             shamrock::tree::ObjectCacheIterator cell_looper(cloop_ptrs);
-
-            sycl::accessor normals_lookup{face_normals_lookup, cgh, sycl::read_only};
 
             u8 wanted_lookup = lookup_value;
 
@@ -304,6 +256,7 @@ shamrock::tree::ObjectCache shammodels::zeus::modules::FaceFlagger<Tvec, TgridVe
             });
         });
 
+        face_normals_lookup.complete_event_state(e);
         pcache.scanned_cnt.complete_event_state(e);
         pcache.index_neigh_map.complete_event_state(e);
 

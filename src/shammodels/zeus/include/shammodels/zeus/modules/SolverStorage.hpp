@@ -18,6 +18,7 @@
 
 #include "shambase/StorageComponent.hpp"
 #include "shambase/stacktrace.hpp"
+#include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/vec.hpp"
 #include "shammodels/zeus/GhostZoneData.hpp"
 #include "shammodels/zeus/NeighFaceList.hpp"
@@ -27,8 +28,7 @@
 #include "shamrock/scheduler/ShamrockCtx.hpp"
 #include "shamsys/legacy/log.hpp"
 #include "shamtree/CompressedLeafBVH.hpp"
-#include "shamtree/RadixTree.hpp"
-#include "shamtree/TreeTraversalCache.hpp"
+#include "shamtree/ObjectCacheHandler.hpp"
 namespace shammodels::zeus {
 
     template<class T>
@@ -41,7 +41,6 @@ namespace shammodels::zeus {
         using Tgridscal          = shambase::VecComponent<TgridVec>;
         static constexpr u32 dim = shambase::VectorProperties<Tvec>::dimension;
 
-        using RTree = RadixTree<Tmorton, TgridVec>;
         using CLBVH = shamtree::CompressedLeafBVH<Tmorton, TgridVec, dim>;
 
         Component<SerialPatchTree<TgridVec>> serial_patch_tree;
@@ -53,8 +52,6 @@ namespace shammodels::zeus {
 
         Component<shambase::DistributedData<shamrock::MergedPatchData>> merged_patchdata_ghost;
         Component<shambase::DistributedData<shamrock::MergedPatchData>> merged_patchdata_ghost_Q;
-        Component<shambase::DistributedData<shammath::AABB<TgridVec>>> merge_patch_bounds;
-        Component<shambase::DistributedData<RTree>> trees;
 
         /// Per merged patch CLBVH over the cell ranges [field 0, field 1] (built by
         /// AMRTree::build_trees_clbvh)
@@ -74,7 +71,7 @@ namespace shammodels::zeus {
          * 5 = z+
          *
          */
-        Component<shambase::DistributedData<sycl::buffer<u8>>> face_normals_lookup;
+        Component<shambase::DistributedData<sham::DeviceBuffer<u8>>> face_normals_lookup;
 
         Component<shambase::DistributedData<NeighFaceList<Tvec>>> face_lists;
 

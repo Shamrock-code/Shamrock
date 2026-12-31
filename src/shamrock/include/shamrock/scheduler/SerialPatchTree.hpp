@@ -21,6 +21,8 @@
 
 #include "shambase/memory.hpp"
 #include "shambase/stacktrace.hpp"
+#include "shambackends/DeviceBuffer.hpp"
+#include "shambackends/kernel_call.hpp"
 #include "shamrock/patch/PatchField.hpp"
 #include "shamrock/scheduler/PatchScheduler.hpp"
 #include "shamrock/scheduler/PatchTree.hpp"
@@ -179,54 +181,78 @@ class SerialPatchTree {
             sched.patch_tree, sched.get_patch_transform<fp_prec_vec>());
     }
 
+    /**
+     * @brief Make a field on the tree nodes from a field on the patches
+     *
+     * The leaves get the value of their patch, and every other node the reduction of the values
+     * of its 8 childs. The tree buffers must be attached (see attach_buf).
+     *
+     * @param dev_sched device scheduler on which the field is allocated and computed
+     * @param pfield value of every (global) patch
+     * @param reducer functor returning the value of a node from the ones of its 8 childs (in order)
+     * @return the field, indexed like the serial tree
+     */
     template<class T, class Func>
-    inline shamrock::patch::PatchtreeFieldLegacy<T> make_patch_tree_field_legacy(
-        PatchScheduler &sched,
-        sycl::queue &queue,
+    inline shamrock::patch::PatchtreeField<T> make_patch_tree_field(
+        const sham::DeviceScheduler_ptr &dev_sched,
         const shamrock::patch::PatchField<T> &pfield,
         Func &&reducer) {
         __shamrock_stack_entry();
 
-        shamrock::patch::PatchtreeFieldLegacy<T> ptfield;
-        ptfield.allocate(get_element_count());
+        const u32 node_count = get_element_count();
 
+        // init reduction
+        std::vector<T> init_values(node_count);
         {
             __shamrock_stack_entry();
             sycl::host_accessor lpid{
                 shambase::get_check_ref(linked_patch_ids_buf), sycl::read_only};
-            sycl::host_accessor tree_field{
-                shambase::get_check_ref(ptfield.internal_buf), sycl::write_only, sycl::no_init};
-
-            // init reduction
-            std::unordered_map<u64, u64> &idp_to_gid = sched.patch_list.id_patch_to_global_idx;
 
 #pragma omp parallel for
-            for (u64 idx = 0; idx < get_element_count(); idx++) {
-                tree_field[idx] = (lpid[idx] != u64_max) ? pfield.get(lpid[idx]) : T();
+            for (u64 idx = 0; idx < node_count; idx++) {
+                init_values[idx] = (lpid[idx] != u64_max) ? pfield.get(lpid[idx]) : T();
             }
         }
 
-        sycl::range<1> range{get_element_count()};
-        u32 end_loop = get_level_count();
+        shamrock::patch::PatchtreeField<T> ptfield(dev_sched);
+        ptfield.allocate(node_count);
+        ptfield.internal_buf.copy_from_stdvec(init_values);
 
+        // each pass makes one more level final, starting from the deepest one, so that after
+        // get_level_count() passes the roots are final
+        const u32 end_loop = get_level_count();
         for (u32 level = 0; level < end_loop; level++) {
-            queue.submit([&](sycl::handler &cgh) {
-                sycl::accessor tree{shambase::get_check_ref(serial_tree_buf), cgh, sycl::read_only};
-                sycl::accessor f{
-                    shambase::get_check_ref(ptfield.internal_buf), cgh, sycl::read_write};
+            sham::kernel_call_hndl(
+                dev_sched->get_queue(),
+                sham::MultiRef{},
+                sham::MultiRef{ptfield.internal_buf},
+                node_count,
+                [&](u32 n, T *f) {
+                    return [&, n, f](sycl::handler &cgh) {
+                        sycl::accessor tree{
+                            shambase::get_check_ref(serial_tree_buf), cgh, sycl::read_only};
 
-                cgh.parallel_for(range, [=](sycl::item<1> item) {
-                    u64 i = (u64) item.get_id(0);
+                        cgh.parallel_for(sycl::range<1>{n}, [=](sycl::item<1> item) {
+                            u64 i = (u64) item.get_id(0);
 
-                    std::array<u64, 8> n = tree[i].childs_id;
+                            std::array<u64, 8> c = tree[i].childs_id;
 
-                    if (n[0] != u64_max) {
-                        f[i] = reducer(
-                            f[n[0]], f[n[1]], f[n[2]], f[n[3]], f[n[4]], f[n[5]], f[n[6]], f[n[7]]);
-                    }
+                            if (c[0] != u64_max) {
+                                f[i] = reducer(
+                                    f[c[0]],
+                                    f[c[1]],
+                                    f[c[2]],
+                                    f[c[3]],
+                                    f[c[4]],
+                                    f[c[5]],
+                                    f[c[6]],
+                                    f[c[7]]);
+                            }
+                        });
+                    };
                 });
-            });
         }
+
         return ptfield;
     }
 

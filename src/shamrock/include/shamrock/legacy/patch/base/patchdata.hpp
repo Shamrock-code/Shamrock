@@ -24,7 +24,6 @@
 #include "shamrock/legacy/utils/sycl_vector_utils.hpp"
 #include "shamrock/patch/PatchDataLayer.hpp"
 #include "shamrock/patch/PatchDataLayerLayout.hpp"
-#include "shamsys/legacy/sycl_mpi_interop.hpp"
 #include <random>
 #include <variant>
 #include <vector>

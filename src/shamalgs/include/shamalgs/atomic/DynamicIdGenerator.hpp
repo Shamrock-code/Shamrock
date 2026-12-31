@@ -17,7 +17,9 @@
  */
 
 #include "shambase/integer.hpp"
-#include "shamalgs/memory.hpp"
+#include "shambackends/DeviceBuffer.hpp"
+#include "shambackends/DeviceScheduler.hpp"
+#include "shambackends/EventList.hpp"
 #include "shambackends/sycl.hpp"
 
 namespace shamalgs::atomic {
@@ -34,10 +36,14 @@ namespace shamalgs::atomic {
      * Example :
      *
      * \code{.cpp}
-     * DynamicIdGenerator<i32, group_size> id_gen(q);
-     * q.submit([&](sycl::handler &cgh) {
+     * DynamicIdGenerator<i32, group_size> id_gen(dev_sched);
      *
-     *    auto dyn_id = id_gen.get_access(cgh);
+     * sham::EventList depends_list;
+     * i32 *group_id_ptr = id_gen.get_write_access(depends_list);
+     *
+     * sycl::event e = dev_sched->get_queue().submit(depends_list, [&](sycl::handler &cgh) {
+     *
+     *    AccessedDynamicIdGenerator<i32, group_size> dyn_id(cgh, group_id_ptr);
      *
      *    cgh.parallel_for(sycl::nd_range<1>{len, group_size},
      *        [=](sycl::nd_item<1> id) {
@@ -52,6 +58,8 @@ namespace shamalgs::atomic {
      *        });
      *
      * });
+     *
+     * id_gen.complete_event_state(e);
      * \endcode
      *
      * @tparam int_t the int type used by the counter (preferentially u32 or u64)
@@ -83,14 +91,13 @@ namespace shamalgs::atomic {
     template<class int_t, u32 group_size>
     class AccessedDynamicIdGenerator {
         public:
-        sycl::accessor<int_t, 1, sycl::access::mode::read_write, sycl::access::target::device>
-            group_id;
+        /// pointer to the counter, obtained from `DynamicIdGenerator::get_write_access`
+        int_t *group_id;
 
         sycl::local_accessor<int_t, 1> local_group_id;
 
-        inline AccessedDynamicIdGenerator(
-            sycl::handler &cgh, DynamicIdGenerator<int_t, group_size> &gen)
-            : group_id{gen.group_id, cgh, sycl::read_write}, local_group_id(1, cgh) {}
+        inline AccessedDynamicIdGenerator(sycl::handler &cgh, int_t *group_id)
+            : group_id(group_id), local_group_id(1, cgh) {}
 
         /**
          * @brief compute the local ids and return the result `DynamicId`
@@ -131,27 +138,37 @@ namespace shamalgs::atomic {
          * @brief the buffer used for group_id synchronization
          *
          */
-        sycl::buffer<int_t> group_id;
+        sham::DeviceBuffer<int_t> group_id;
 
         /**
          * @brief Construct `DynamicIdGenerator`
          *
-         * @param q the `SYCL` queue
+         * @param dev_sched the device scheduler
          */
-        inline explicit DynamicIdGenerator(sycl::queue &q) : group_id(1) {
-            memory::buf_fill_discard(q, group_id, 0);
+        inline explicit DynamicIdGenerator(sham::DeviceScheduler_ptr dev_sched)
+            : group_id(1, dev_sched) {
+            group_id.fill(0);
         }
 
         /**
-         * @brief Get the access to `DynamicIdGenerator` returning the accessed variants
-         * `AccessedDynamicIdGenerator`
+         * @brief Get the pointer to the counter, to be passed to `AccessedDynamicIdGenerator`
          *
-         * @param cgh the `SYCL` command group handler
-         * @return AccessedDynamicIdGenerator<int_t, group_size> the accessed `DynamicIdGenerator`
+         * Must be followed by a call to `complete_event_state` with the event of the kernel using
+         * it
+         *
+         * @param depends_list the event list to which the dependencies of the counter are added
+         * @return int_t* the pointer to the counter
          */
-        inline AccessedDynamicIdGenerator<int_t, group_size> get_access(sycl::handler &cgh) {
-            return {cgh, *this};
+        inline int_t *get_write_access(sham::EventList &depends_list) {
+            return group_id.get_write_access(depends_list);
         }
+
+        /**
+         * @brief Register the event of the kernel using the counter
+         *
+         * @param e the event of the kernel
+         */
+        inline void complete_event_state(sycl::event e) { group_id.complete_event_state(e); }
     };
 
 } // namespace shamalgs::atomic

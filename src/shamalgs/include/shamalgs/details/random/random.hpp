@@ -88,15 +88,4 @@ namespace shamalgs::random {
         return mock_buffer(seed, len, Prop::get_min(), Prop::get_max());
     }
 
-    template<class T>
-    inline std::unique_ptr<sycl::buffer<T>> mock_buffer_ptr(
-        u64 seed, u32 len, T min_bound, T max_bound) {
-        return std::make_unique<sycl::buffer<T>>(mock_buffer(seed, len, min_bound, max_bound));
-    }
-    template<class T>
-    inline std::unique_ptr<sycl::buffer<T>> mock_buffer_ptr(u64 seed, u32 len) {
-        using Prop = shambase::VectorProperties<T>;
-        return mock_buffer_ptr(seed, len, Prop::get_min(), Prop::get_max());
-    }
-
 } // namespace shamalgs::random

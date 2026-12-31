@@ -15,7 +15,7 @@
 #include "shamtest/shamtest.hpp"
 #include "shamtree/CLBVHObjectIterator.hpp"
 #include "shamtree/CompressedLeafBVH.hpp"
-#include "shamtree/TreeTraversal.hpp"
+#include "shamtree/ObjectCache.hpp"
 #include "tests/shamtree/tie_order_utils.hpp"
 #include <algorithm>
 #include <vector>

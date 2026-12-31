@@ -19,6 +19,8 @@
 #include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/DeviceQueue.hpp"
 #include "shamcomm/logs.hpp"
+#include <algorithm>
+#include <vector>
 
 // Layout of the SerializeHelper is
 // aligned on base 64 bits
@@ -90,17 +92,14 @@ std::vector<u8> extract_header(
     std::vector<u8> storage_header = std::vector<u8>(header_size);
 
     if (header_size > 0) {
-        sycl::buffer<u8> attach(storage_header.data(), header_size);
-
         sham::EventList depends_list;
         auto accbufstg = storage.get_read_access(depends_list);
 
-        auto e = q.submit(depends_list, [&, pre_head_length](sycl::handler &cgh) {
-            sycl::accessor buf_header{attach, cgh, sycl::write_only, sycl::no_init};
+        auto dest   = storage_header.data();
+        auto source = accbufstg + pre_head_length;
 
-            cgh.parallel_for(sycl::range<1>{header_size}, [=](sycl::item<1> id) {
-                buf_header[id] = accbufstg[id + pre_head_length];
-            });
+        auto e = q.submit(depends_list, [dest, source, header_size](sycl::handler &cgh) {
+            cgh.memcpy(dest, source, header_size);
         });
 
         e.wait_and_throw();
@@ -120,17 +119,14 @@ void write_header(
     u64 pre_head_length) {
 
     if (header_size > 0) {
-        sycl::buffer<u8> attach(storage_header.data(), header_size);
-
         sham::EventList depends_list;
         auto accbufstg = storage.get_write_access(depends_list);
 
-        auto e = q.submit(depends_list, [&, pre_head_length](sycl::handler &cgh) {
-            sycl::accessor buf_header{attach, cgh, sycl::read_only};
+        auto dest   = accbufstg + pre_head_length;
+        auto source = storage_header.data();
 
-            cgh.parallel_for(sycl::range<1>{header_size}, [=](sycl::item<1> id) {
-                accbufstg[id + pre_head_length] = buf_header[id];
-            });
+        auto e = q.submit(depends_list, [dest, source, header_size](sycl::handler &cgh) {
+            cgh.memcpy(dest, source, header_size);
         });
 
         e.wait_and_throw();
@@ -207,13 +203,8 @@ void shamalgs::SerializeHelper::write(std::string s) {
     StackEntry stack_loc{false};
     write(u32(s.size()));
 
-    sycl::buffer<char> buf(s.size());
-    {
-        sycl::host_accessor acc{buf, sycl::write_only, sycl::no_init};
-        for (u32 i = 0; i < s.size(); i++) {
-            acc[i] = s[i];
-        }
-    }
+    sham::DeviceBuffer<char> buf(s.size(), dev_sched);
+    buf.copy_from_stdvec(std::vector<char>(s.begin(), s.end()));
     write_buf(buf, s.size());
 }
 
@@ -223,12 +214,12 @@ void shamalgs::SerializeHelper::load(std::string &s) {
     load(len);
     s.resize(len);
 
-    sycl::buffer<char> buf(len);
+    // check before allocating, since a corrupted length could request up to 4GB
+    check_head_move_device<char>(align_repr(len), len);
+
+    sham::DeviceBuffer<char> buf(len, dev_sched);
     load_buf(buf, len);
-    {
-        sycl::host_accessor acc{buf, sycl::read_only};
-        for (u32 i = 0; i < len; i++) {
-            s[i] = acc[i];
-        }
-    }
+
+    std::vector<char> chars = buf.copy_to_stdvec();
+    std::copy(chars.begin(), chars.end(), s.begin());
 }

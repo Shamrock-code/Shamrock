@@ -16,8 +16,8 @@
  */
 
 #include "shambase/DistributedData.hpp"
-#include "shambackends/sycl.hpp"
-#include <memory>
+#include "shambackends/DeviceBuffer.hpp"
+#include "shambackends/DeviceScheduler.hpp"
 #include <utility>
 namespace shamrock::patch {
 
@@ -32,13 +32,25 @@ namespace shamrock::patch {
         const T &get(u64 id) const { return field_all.get(id); }
     };
 
+    /**
+     * @brief Field holding one value per node of a SerialPatchTree
+     *
+     * @tparam T type of the value stored on each tree node
+     */
     template<class T>
-    class PatchtreeFieldLegacy {
+    class PatchtreeField {
         public:
-        std::unique_ptr<sycl::buffer<T>> internal_buf;
+        /// Value of each tree node, indexed like the serial tree (empty if not allocated)
+        sham::DeviceBuffer<T> internal_buf;
 
-        inline void reset() { internal_buf.reset(); }
+        /// Make an empty field, whose buffer lives on the device of `dev_sched`
+        explicit PatchtreeField(sham::DeviceScheduler_ptr dev_sched)
+            : internal_buf(0, std::move(dev_sched)) {}
 
-        inline void allocate(u32 size) { internal_buf = std::make_unique<sycl::buffer<T>>(size); }
+        /// Free the field
+        inline void reset() { internal_buf.free_alloc(); }
+
+        /// Allocate the field for `size` tree nodes, the values are not initialized
+        inline void allocate(u32 size) { internal_buf.resize_discard_data(size); }
     };
 } // namespace shamrock::patch

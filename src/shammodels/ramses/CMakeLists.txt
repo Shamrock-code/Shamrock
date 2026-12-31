@@ -45,7 +45,6 @@ set(Sources
     src/modules/EulerTimeDerivativeDust.cpp
     src/modules/ComputeCellAABB.cpp
     src/modules/NodeBuildCLBVH.cpp
-    src/modules/NodeBuildTrees.cpp
     src/modules/FindBlockNeigh.cpp
     src/modules/BlockNeighToCellNeigh.cpp
     src/modules/SlopeLimitedGradient.cpp

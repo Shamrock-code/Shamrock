@@ -260,64 +260,6 @@ namespace shamalgs {
         void load(std::string &s);
 
         template<class T>
-        inline void write_buf(sycl::buffer<T> &buf, u64 len) {
-            StackEntry stack_loc{false};
-
-            using Helper     = details::SerializeHelperMember<T>;
-            u64 current_head = head_device;
-
-            u64 offset = align_repr(len * Helper::szrepr);
-            check_head_move_device<T>(offset, len);
-
-            sham::EventList depends_list;
-
-            auto accbufbyte = storage.get_write_access(depends_list);
-
-            auto e = dev_sched->get_queue().submit(
-                depends_list, [&, current_head](sycl::handler &cgh) {
-                    sycl::accessor accbuf{buf, cgh, sycl::read_only};
-
-                    cgh.parallel_for(sycl::range<1>{len}, [=](sycl::item<1> id) {
-                        u64 head = current_head + id.get_linear_id() * Helper::szrepr;
-                        Helper::store(&accbufbyte[head], accbuf[id]);
-                    });
-                });
-
-            storage.complete_event_state(e);
-
-            head_device += offset;
-        }
-
-        template<class T>
-        inline void load_buf(sycl::buffer<T> &buf, u64 len) {
-            StackEntry stack_loc{false};
-
-            using Helper     = details::SerializeHelperMember<T>;
-            u64 current_head = head_device;
-
-            u64 offset = align_repr(len * Helper::szrepr);
-            check_head_move_device<T>(offset, len);
-
-            sham::EventList depends_list;
-
-            auto accbufbyte = storage.get_read_access(depends_list);
-
-            auto e = dev_sched->get_queue().submit(
-                depends_list, [&, current_head](sycl::handler &cgh) {
-                    sycl::accessor accbuf{buf, cgh, sycl::write_only, sycl::no_init};
-
-                    cgh.parallel_for(sycl::range<1>{len}, [=](sycl::item<1> id) {
-                        u64 head   = current_head + id.get_linear_id() * Helper::szrepr;
-                        accbuf[id] = Helper::load(&accbufbyte[head]);
-                    });
-                });
-
-            storage.complete_event_state(e);
-
-            head_device += offset;
-        }
-
-        template<class T>
         inline void write_buf(sham::DeviceBuffer<T> &buf, u64 len) {
             StackEntry stack_loc{false};
 
@@ -326,6 +268,10 @@ namespace shamalgs {
 
             u64 offset = align_repr(len * Helper::szrepr);
             check_head_move_device<T>(offset, len);
+
+            if (len == 0) { // avoid launching zero sized kernels
+                return;
+            }
 
             sham::EventList depends_list;
             const T *accbuf = buf.get_read_access(depends_list);
@@ -361,6 +307,10 @@ namespace shamalgs {
                     "len={}",
                     buf.get_size(),
                     len));
+            }
+
+            if (len == 0) { // avoid launching zero sized kernels
+                return;
             }
 
             sham::EventList depends_list;

@@ -139,10 +139,11 @@ Then build normally in `build/`, and after a **full** successful `shammake` run:
 .claude/tools/shared-ccache.sh save
 ```
 
-Always call `save`; the script decides whether to write. It replaces the
-archive only from a clean, up-to-date `main`, or from any branch when no
-archive matches the current clang and `ACPP_VERSION`. Otherwise it says why it
-skipped, which is not an error.
+Always call `save`, also from a feature branch; the script decides whether to
+write. It updates the archive from any branch that contains the latest `main`
+of `origin`, or from any branch when no archive matches the current clang and
+`ACPP_VERSION`, and merges what other threads saved meanwhile. Otherwise it
+says why it skipped, which is not an error.
 
 - Keep the repo path and the `build` directory name unchanged: absolute paths
   are part of the ccache key, so another path probably misses.

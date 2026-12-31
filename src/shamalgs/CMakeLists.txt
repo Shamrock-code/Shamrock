@@ -12,17 +12,12 @@ project(Shamalgs CXX C)
 set(Sources
     src/container/BufferEventHandler.cpp
     src/details/numeric/streamCompactExclScan.cpp
-    src/details/numeric/exclusiveScanGPUGems39.cpp
     src/details/numeric/numeric.cpp
     src/details/numeric/numericFallback.cpp
-    src/details/memory/avoidCopyMemory.cpp
     src/details/memory/memory.cpp
     src/details/memory/fallbackMemory.cpp
-    src/details/algorithm/bitonicSort_updated_xor_swap.cpp
     src/details/algorithm/algorithm.cpp
-    src/details/algorithm/bitonicSort_updated.cpp
     src/details/algorithm/bitonicSort_updated_usm.cpp
-    src/details/algorithm/bitonicSort_legacy.cpp
     src/details/algorithm/batcherOddEvenSort.cpp
     src/details/random/random.cpp
     src/details/reduction/reduction.cpp

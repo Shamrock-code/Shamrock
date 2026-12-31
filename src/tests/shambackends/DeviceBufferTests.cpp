@@ -91,40 +91,6 @@ NEW_TEST(Unittest, "shambackends/DeviceBuffer:copy_to_stdvec", 1) {
     }
 }
 
-NEW_TEST(Unittest, "shambackends/DeviceBuffer:copy_to_sycl_buffer", 1) {
-    using T = int;
-
-    std::shared_ptr<sham::DeviceScheduler> dev_sched
-        = shamsys::instance::get_compute_scheduler_ptr();
-
-    sycl::queue &q = dev_sched->get_queue().q;
-
-    // mock a sycl buffer
-    sycl::buffer<T> b1(10);
-    {
-        sycl::host_accessor acc(b1, sycl::write_only, sycl::no_init);
-        for (size_t i = 0; i < 10; ++i) {
-            acc[i] = i;
-        }
-    }
-
-    sham::DeviceBuffer<T> b(10, dev_sched);
-    b.copy_from_sycl_buffer(b1);
-
-    sycl::buffer<T> b2 = b.copy_to_sycl_buffer();
-
-    REQUIRE_EQUAL(b1.size(), b2.size());
-    REQUIRE_EQUAL(b.get_size(), b1.size());
-
-    if (b1.size() == b2.size() && b.get_size() == b1.size()) {
-        sycl::host_accessor acc1(b1, sycl::read_only);
-        sycl::host_accessor acc2(b2, sycl::read_only);
-        for (size_t i = 0; i < b1.size(); ++i) {
-            REQUIRE_EQUAL(acc1[i], acc2[i]);
-        }
-    }
-}
-
 NEW_TEST(Unittest, "shambackends/DeviceBuffer:fill", 1) {
     std::shared_ptr<sham::DeviceScheduler> dev_sched
         = shamsys::instance::get_compute_scheduler_ptr();

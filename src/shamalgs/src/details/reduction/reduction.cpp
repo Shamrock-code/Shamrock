@@ -17,11 +17,8 @@
 #include "shamalgs/details/reduction/reduction.hpp"
 #include "shambase/floats.hpp"
 #include "shambase/memory.hpp"
-#include "shamalgs/details/reduction/fallbackReduction.hpp"
 #include "shamalgs/details/reduction/fallbackReduction_usm.hpp"
-#include "shamalgs/details/reduction/groupReduction.hpp"
 #include "shamalgs/details/reduction/groupReduction_usm.hpp"
-#include "shamalgs/details/reduction/sycl2020reduction.hpp"
 #include "shamalgs/memory.hpp"
 #include "shamalgs/primitives/is_all_true.hpp"
 #include "shambackends/kernel_call.hpp"
@@ -29,33 +26,6 @@
 #include "shambackends/vec.hpp"
 
 namespace shamalgs::reduction {
-
-    template<class T>
-    T sum(sycl::queue &q, sycl::buffer<T> &buf1, u32 start_id, u32 end_id) {
-#ifdef SYCL2020_FEATURE_GROUP_REDUCTION
-        return details::GroupReduction<T, 32>::sum(q, buf1, start_id, end_id);
-#else
-        return details::FallbackReduction<T>::sum(q, buf1, start_id, end_id);
-#endif
-    }
-
-    template<class T>
-    T max(sycl::queue &q, sycl::buffer<T> &buf1, u32 start_id, u32 end_id) {
-#ifdef SYCL2020_FEATURE_GROUP_REDUCTION
-        return details::GroupReduction<T, 32>::max(q, buf1, start_id, end_id);
-#else
-        return details::FallbackReduction<T>::max(q, buf1, start_id, end_id);
-#endif
-    }
-
-    template<class T>
-    T min(sycl::queue &q, sycl::buffer<T> &buf1, u32 start_id, u32 end_id) {
-#ifdef SYCL2020_FEATURE_GROUP_REDUCTION
-        return details::GroupReduction<T, 32>::min(q, buf1, start_id, end_id);
-#else
-        return details::FallbackReduction<T>::min(q, buf1, start_id, end_id);
-#endif
-    }
 
     template<class T>
     bool has_nan(sham::DeviceBuffer<T> &buf, u64 cnt) {
@@ -150,9 +120,6 @@ namespace shamalgs::reduction {
         X(i32_3)
 
     #define X(_arg_)                                                                               \
-        template _arg_ sum(sycl::queue &q, sycl::buffer<_arg_> &buf1, u32 start_id, u32 end_id);   \
-        template _arg_ max(sycl::queue &q, sycl::buffer<_arg_> &buf1, u32 start_id, u32 end_id);   \
-        template _arg_ min(sycl::queue &q, sycl::buffer<_arg_> &buf1, u32 start_id, u32 end_id);   \
         template bool has_nan(sham::DeviceBuffer<_arg_> &buf1, u64 cnt);                           \
         template bool has_inf(sham::DeviceBuffer<_arg_> &buf1, u64 cnt);                           \
         template bool has_nan_or_inf(sham::DeviceBuffer<_arg_> &buf1, u64 cnt);

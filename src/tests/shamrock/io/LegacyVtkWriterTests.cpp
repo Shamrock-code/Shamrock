@@ -11,10 +11,47 @@
 #include "shamrock/io/LegacyVtkWriter.hpp"
 #include "shamsys/NodeInstance.hpp"
 #include "shamtest/shamtest.hpp"
+#include <cstring>
 #include <fstream>
 #include <iterator>
 #include <string>
 #include <vector>
+
+namespace {
+
+    template<class T>
+    sham::DeviceBuffer<T> to_device_buffer(const std::vector<T> &vec) {
+        sham::DeviceBuffer<T> buf(vec.size(), shamsys::instance::get_compute_scheduler_ptr());
+        buf.copy_from_stdvec(vec);
+        return buf;
+    }
+
+    std::string read_file_bytes(const std::string &fname) {
+        std::ifstream f(fname, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    }
+
+    /// Append a 32 bits value in big endian, as expected in a binary legacy VTK file
+    template<class T>
+    void append_big_endian(std::string &out, T val) {
+        static_assert(sizeof(T) == 4);
+        u32 bits;
+        std::memcpy(&bits, &val, sizeof(bits));
+        for (i32 shift = 24; shift >= 0; shift -= 8) {
+            out.push_back(static_cast<char>((bits >> shift) & 0xffu));
+        }
+    }
+
+    void append_vec(std::string &out, f64 x, f64 y, f64 z) {
+        append_big_endian(out, static_cast<f32>(x));
+        append_big_endian(out, static_cast<f32>(y));
+        append_big_endian(out, static_cast<f32>(z));
+    }
+
+    const std::string vtk_header
+        = "# vtk DataFile Version 4.2\nvtk output\nBINARY\nDATASET UNSTRUCTURED_GRID";
+
+} // namespace
 
 NEW_TEST(Unittest, "vtk-write-parts", -1) {
 
@@ -30,7 +67,7 @@ NEW_TEST(Unittest, "vtk-write-parts", -1) {
         f32_3{1 + offset, 1 + offset, 0 + offset},
     };
 
-    sycl::buffer<f32_3> buf(pos.data(), pos.size());
+    auto buf = to_device_buffer(pos);
 
     writer.write_points(buf, 5);
 
@@ -40,8 +77,8 @@ NEW_TEST(Unittest, "vtk-write-parts", -1) {
     std::vector<f32> field_1 = {0, 1, 2, 3, 4};
     std::vector<f32> field_2 = {11, 9, 7, 15, 20};
 
-    sycl::buffer<f32> buffield_1(field_1.data(), field_1.size());
-    sycl::buffer<f32> buffield_2(field_2.data(), field_2.size());
+    auto buffield_1 = to_device_buffer(field_1);
+    auto buffield_2 = to_device_buffer(field_2);
 
     writer.write_field("field1", buffield_1, 5);
     writer.write_field("field2", buffield_2, 5);
@@ -69,8 +106,8 @@ NEW_TEST(Unittest, "vtk-write-cells", -1) {
         f32_3{2 + offset, 2 + offset, 1 + offset},
     };
 
-    sycl::buffer<f32_3> buf(pos.data(), pos.size());
-    sycl::buffer<f32_3> buf2(pos2.data(), pos2.size());
+    auto buf  = to_device_buffer(pos);
+    auto buf2 = to_device_buffer(pos2);
 
     writer.write_voxel_cells(buf, buf2, 5);
 
@@ -80,23 +117,14 @@ NEW_TEST(Unittest, "vtk-write-cells", -1) {
     std::vector<f32> field_1 = {0, 1, 2, 3, 4};
     std::vector<f32> field_2 = {11, 9, 7, 15, 20};
 
-    sycl::buffer<f32> buffield_1(field_1.data(), field_1.size());
-    sycl::buffer<f32> buffield_2(field_2.data(), field_2.size());
+    auto buffield_1 = to_device_buffer(field_1);
+    auto buffield_2 = to_device_buffer(field_2);
 
     writer.write_field("field1", buffield_1, 5);
     writer.write_field("field2", buffield_2, 5);
 }
 
-namespace {
-    std::string read_file_bytes(const std::string &fname) {
-        std::ifstream f(fname, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
-    }
-} // namespace
-
-NEW_TEST(Unittest, "vtk-write-devicebuffer-matches-sycl", 1) {
-
-    auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
+NEW_TEST(Unittest, "vtk-write-file-content", 1) {
 
     std::vector<f64_3> pos = {
         f64_3{0.1, 0, 0},
@@ -115,14 +143,14 @@ NEW_TEST(Unittest, "vtk-write-devicebuffer-matches-sycl", 1) {
     std::vector<f64> field_f = {0.5, 1, 2, 3, 4};
     std::vector<u32> field_u = {11, 9, 7, 15, 20};
 
-    // reference file through the sycl::buffer overloads
-    {
-        shamrock::LegacyVtkWriter writer("out-ref-sycl.vtk", true, shamrock::UnstructuredGrid);
+    auto buf   = to_device_buffer(pos);
+    auto buf2  = to_device_buffer(pos2);
+    auto buf_f = to_device_buffer(field_f);
+    auto buf_u = to_device_buffer(field_u);
 
-        sycl::buffer<f64_3> buf(pos.data(), pos.size());
-        sycl::buffer<f64_3> buf2(pos2.data(), pos2.size());
-        sycl::buffer<f64> buf_f(field_f.data(), field_f.size());
-        sycl::buffer<u32> buf_u(field_u.data(), field_u.size());
+    // cells path
+    {
+        shamrock::LegacyVtkWriter writer("out-content-cells.vtk", true, shamrock::UnstructuredGrid);
 
         writer.write_voxel_cells(buf, buf2, 5);
         writer.add_cell_data_section();
@@ -132,50 +160,64 @@ NEW_TEST(Unittest, "vtk-write-devicebuffer-matches-sycl", 1) {
         writer.write_field("field_v", buf, 5);
     }
 
-    // same content through the sham::DeviceBuffer overloads
-    {
-        shamrock::LegacyVtkWriter writer("out-ref-devbuf.vtk", true, shamrock::UnstructuredGrid);
+    std::string expected = vtk_header;
 
-        sham::DeviceBuffer<f64_3> buf(pos.size(), dev_sched);
-        sham::DeviceBuffer<f64_3> buf2(pos2.size(), dev_sched);
-        sham::DeviceBuffer<f64> buf_f(field_f.size(), dev_sched);
-        sham::DeviceBuffer<u32> buf_u(field_u.size(), dev_sched);
-        buf.copy_from_stdvec(pos);
-        buf2.copy_from_stdvec(pos2);
-        buf_f.copy_from_stdvec(field_f);
-        buf_u.copy_from_stdvec(field_u);
-
-        writer.write_voxel_cells(buf, buf2, 5);
-        writer.add_cell_data_section();
-        writer.add_field_data_section(3);
-        writer.write_field("field_f", buf_f, 5);
-        writer.write_field("field_u", buf_u, 5);
-        writer.write_field("field_v", buf, 5);
+    expected += "\n\nPOINTS 40 float\n";
+    for (u32 i = 0; i < 5; i++) {
+        f64_3 a = pos[i];
+        f64_3 b = pos2[i];
+        append_vec(expected, a.x(), a.y(), a.z());
+        append_vec(expected, b.x(), a.y(), a.z());
+        append_vec(expected, a.x(), b.y(), a.z());
+        append_vec(expected, b.x(), b.y(), a.z());
+        append_vec(expected, a.x(), a.y(), b.z());
+        append_vec(expected, b.x(), a.y(), b.z());
+        append_vec(expected, a.x(), b.y(), b.z());
+        append_vec(expected, b.x(), b.y(), b.z());
     }
 
-    std::string ref    = read_file_bytes("out-ref-sycl.vtk");
-    std::string devbuf = read_file_bytes("out-ref-devbuf.vtk");
+    expected += "\n\nCELLS 5 45\n";
+    for (i32 i = 0; i < 5; i++) {
+        append_big_endian(expected, i32(8));
+        for (i32 k = 0; k < 8; k++) {
+            append_big_endian(expected, i32(i * 8 + k));
+        }
+    }
 
-    REQUIRE(ref.size() > 0);
-    REQUIRE(ref == devbuf);
+    expected += "\n\nCELL_TYPES 5\n";
+    for (u32 i = 0; i < 5; i++) {
+        append_big_endian(expected, i32(11)); // VTK_VOXEL
+    }
 
-    // points path, with the sycl::buffer reference
+    expected += "\n\nCELL_DATA 5\nFIELD FieldData 3";
+
+    expected += "\nfield_f 1 5 float\n";
+    for (f64 v : field_f) {
+        append_big_endian(expected, static_cast<f32>(v));
+    }
+
+    expected += "\nfield_u 1 5 int\n";
+    for (u32 v : field_u) {
+        append_big_endian(expected, static_cast<i32>(v));
+    }
+
+    expected += "\nfield_v 3 5 float\n";
+    for (f64_3 v : pos) {
+        append_vec(expected, v.x(), v.y(), v.z());
+    }
+
+    REQUIRE(read_file_bytes("out-content-cells.vtk") == expected);
+
+    // points path
     {
-        shamrock::LegacyVtkWriter writer("out-ref-sycl-pts.vtk", true, shamrock::UnstructuredGrid);
-        sycl::buffer<f64_3> buf(pos.data(), pos.size());
+        shamrock::LegacyVtkWriter writer("out-content-pts.vtk", true, shamrock::UnstructuredGrid);
         writer.write_points(buf, 5);
     }
-    {
-        shamrock::LegacyVtkWriter writer(
-            "out-ref-devbuf-pts.vtk", true, shamrock::UnstructuredGrid);
-        sham::DeviceBuffer<f64_3> buf(pos.size(), dev_sched);
-        buf.copy_from_stdvec(pos);
-        writer.write_points(buf, 5);
+
+    std::string expected_pts = vtk_header + "\n\nPOINTS 5 float\n";
+    for (f64_3 v : pos) {
+        append_vec(expected_pts, v.x(), v.y(), v.z());
     }
 
-    std::string ref_pts    = read_file_bytes("out-ref-sycl-pts.vtk");
-    std::string devbuf_pts = read_file_bytes("out-ref-devbuf-pts.vtk");
-
-    REQUIRE(ref_pts.size() > 0);
-    REQUIRE(ref_pts == devbuf_pts);
+    REQUIRE(read_file_bytes("out-content-pts.vtk") == expected_pts);
 }

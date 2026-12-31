@@ -34,16 +34,24 @@ skip() {
 
 read_acpp_version() { sed -n 's/^export ACPP_VERSION=//p'; }
 
+archive_id() { stat -c '%s %Y' "$archive" 2>/dev/null || echo "no archive"; }
+
 # What the local cache was last synchronized with: versions + archive identity.
-write_marker() {
-  {
-    echo "$versions"
-    stat -c '%s %Y' "$archive" 2>/dev/null || echo "no archive"
-  } >"$marker"
-}
+write_marker() { printf '%s\n' "$versions" "$1" >"$marker"; }
 
 archive_is_usable() {
   [ -f "$archive" ] && [ "$(cat "$versions_file" 2>/dev/null)" = "$versions" ]
+}
+
+# Add the archive's entries to the local cache, keeping the newer files.
+merge_archive() {
+  # Extract aside first so that a bad archive never reaches the local cache.
+  # The stats stay local: save uses them to know if this container added entries.
+  tmp=$(mktemp -d "$cache_dir.merge.XXXXXX") &&
+    tar --zstd -xf "$archive" --strip-components=1 --exclude=stats -C "$tmp" &&
+    cp -a --update "$tmp/." "$cache_dir/" &&
+    rm -rf "$tmp" &&
+    ccache --cleanup >/dev/null # recompute the size counters
 }
 
 restore() {
@@ -55,26 +63,21 @@ restore() {
   fi
 
   if ! archive_is_usable; then
-    write_marker
+    write_marker "$(archive_id)"
     if [ -f "$archive" ]; then
       skip "archive was built with other versions, ignoring it (cold build)"
     fi
     skip "no archive yet (cold build)"
   fi
 
-  if [ -f "$marker" ] && [ "$(tail -n 1 "$marker")" = "$(stat -c '%s %Y' "$archive")" ]; then
+  local id # read before extracting, in case the archive is replaced meanwhile
+  id=$(archive_id)
+  if [ -f "$marker" ] && [ "$(tail -n 1 "$marker")" = "$id" ]; then
     skip "already up to date with the archive"
   fi
 
-  # Extract aside first so that a bad archive never reaches the local cache.
-  tmp=$(mktemp -d "$cache_dir.restore.XXXXXX")
-  if ! tar --zstd -xf "$archive" --strip-components=1 -C "$tmp"; then
-    skip "could not extract the archive, ignoring it (cold build)"
-  fi
-  cp -a --update "$tmp/." "$cache_dir/"
-  ccache --cleanup >/dev/null # recompute the size counters after the merge
-  ccache --zero-stats >/dev/null
-  write_marker
+  merge_archive || skip "could not extract the archive, ignoring it (cold build)"
+  write_marker "$id"
   log "restored $(du -sh "$cache_dir" | cut -f1) into $cache_dir"
 }
 
@@ -86,48 +89,69 @@ build_is_complete() {
     timeout -s INT -k 5 60 build/shamenv_do shammake >/dev/null 2>&1
 }
 
+pack_and_upload() {
+  ccache --evict-older-than "$max_entry_age" >/dev/null
+  tmp=$(mktemp -d "$cache_dir.save.XXXXXX")
+  tar --zstd -cf "$tmp/archive" -C "$cache_dir" --transform 's,^\.,ccache,' \
+    --exclude=./tmp --exclude=./lock --exclude=./ccache.conf \
+    --exclude="./$(basename "$marker")" .
+  cp "$tmp/archive" "$upload"
+  cmp "$tmp/archive" "$upload" || skip "not saved: the uploaded copy is corrupted"
+  rm -rf "$tmp"
+}
+
 save() {
   [ "$(ccache --get-config compiler_check)" = content ] ||
     skip "not saved: run 'restore' before building"
   [ -f "$marker" ] && [ "$(head -n 2 "$marker")" = "$versions" ] ||
     skip "not saved: the local cache was not filled with the current versions"
   git fetch --quiet origin main || skip "not saved: could not fetch origin/main"
+  # Main could not use what a branch that changes ACPP_VERSION saves.
+  [ "$(git show "FETCH_HEAD:$acpp_env" | read_acpp_version)" = "$acpp_version" ] ||
+    skip "not saved: ACPP_VERSION differs from main"
+  # Any branch may create a missing or outdated archive. Entries are keyed on
+  # file contents, so those of a branch (or of uncommitted changes) are safe.
   if archive_is_usable; then
-    if [ "$(git rev-parse HEAD)" != "$(git rev-parse FETCH_HEAD)" ] ||
-      [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-      skip "not saved: only a clean, up-to-date main replaces the archive"
-    fi
+    git merge-base --is-ancestor FETCH_HEAD HEAD ||
+      skip "not saved: the branch does not contain the latest main"
     if [ "$(ccache --print-stats | awk '$1 == "cache_miss" {print $2}')" = 0 ]; then
       skip "not saved: everything was already in the archive"
     fi
-  elif [ "$(git show "FETCH_HEAD:$acpp_env" | read_acpp_version)" != "$acpp_version" ]; then
-    # Any branch may create a missing or outdated archive, except one that
-    # changes ACPP_VERSION: main could not use what it saves.
-    skip "not saved: ACPP_VERSION differs from main"
   fi
   build_is_complete || skip "not saved: the build in build/ is not complete"
 
-  ccache --evict-older-than "$max_entry_age" >/dev/null
-
   mkdir -p "$share_dir"
-  tmp=$(mktemp -d "$cache_dir.save.XXXXXX")
-  tar --zstd -cf "$tmp/archive" -C "$cache_dir" --transform 's,^\.,ccache,' \
-    --exclude=./tmp --exclude=./lock --exclude=./ccache.conf \
-    --exclude="./$(basename "$marker")" .
-
-  # Threads run in parallel: upload under a unique name, then rename.
+  # Threads run in parallel: merge what the others saved, upload under a unique
+  # name, then rename. Start over if the archive was replaced meanwhile. There
+  # is no lock (a dead container would keep it): a save landing between the last
+  # check and the rename loses its new entries, which only costs a recompile.
+  local id synced attempt
+  synced=$(tail -n 1 "$marker")
   upload="$archive.tmp.$(hostname).$$"
-  cp "$tmp/archive" "$upload"
-  cmp "$tmp/archive" "$upload" || skip "not saved: the uploaded copy is corrupted"
+  for attempt in 1 2 3 give_up; do
+    [ "$attempt" != give_up ] || skip "not saved: other threads keep replacing the archive"
+    id=$(archive_id)
+    if [ "$id" != "$synced" ] && archive_is_usable; then
+      log "merging the archive saved by another thread"
+      merge_archive || {
+        rm -rf "$tmp"
+        log "could not extract the archive, replacing it"
+      }
+    fi
+    synced=$id
+    pack_and_upload
+    [ "$(archive_id)" != "$id" ] || break
+  done
 
   # An archive without a versions file is ignored, so an interruption between
   # the two renames can't pair the archive with the wrong versions.
   echo "$versions" >"$upload.versions"
   archive_is_usable || rm -f "$versions_file"
+  id=$(stat -c '%s %Y' "$upload")
   mv -f "$upload" "$archive"
   mv -f "$upload.versions" "$versions_file"
   ccache --zero-stats >/dev/null # so that a repeated save has nothing to do
-  write_marker
+  write_marker "$id"
   log "saved $(du -h "$archive" | cut -f1) to $archive"
 }
 

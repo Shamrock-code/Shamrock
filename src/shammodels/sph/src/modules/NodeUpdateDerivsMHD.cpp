@@ -24,7 +24,7 @@
 #include "shammodels/sph/modules/NodeUpdateDerivsMHD.hpp"
 #include "shamrock/patch/PatchDataFieldSpan.hpp"
 #include "shamsys/NodeInstance.hpp"
-#include "shamtree/TreeTraversal.hpp"
+#include "shamtree/ObjectCache.hpp"
 #include <stdexcept>
 
 namespace {

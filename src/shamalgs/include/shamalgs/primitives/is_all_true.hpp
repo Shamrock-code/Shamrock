@@ -40,21 +40,23 @@ namespace shamalgs::primitives {
      * @param cnt Number of elements to check from the beginning of the buffer
      * @return true if all elements are non-zero, false otherwise
      *
-     * @note Currently implemented by copying to sycl::buffer and using CPU processing
+     * @note The implementation (on host or on device) is selected through shamalgs::impl_registry
      * @note The function only checks the first `cnt` elements of the buffer
      *
      * @code{.cpp}
      * // Example: Check device buffer elements
      * std::vector<u8> flags = {1, 1, 1, 1};
-     * sham::DeviceBuffer<u8> device_buffer(flags);
+     * sham::DeviceBuffer<u8> device_buffer(flags.size(), dev_sched);
+     * device_buffer.copy_from_stdvec(flags);
      *
      * // Check all flags
      * bool all_set = is_all_true(device_buffer, flags.size());
      * // Result: true (all flags are set)
      *
      * // Example with boolean conditions
-     * std::vector<i32> conditions = {5 > 0, 3 > 0, 0 > 0, 1 > 0};
-     * sham::DeviceBuffer<i32> cond_buffer(conditions);
+     * std::vector<u8> conditions = {5 > 0, 3 > 0, 0 > 0, 1 > 0};
+     * sham::DeviceBuffer<u8> cond_buffer(conditions.size(), dev_sched);
+     * cond_buffer.copy_from_stdvec(conditions);
      * bool all_conditions_met = is_all_true(cond_buffer, conditions.size());
      * // Result: false (third condition evaluates to 0)
      * @endcode

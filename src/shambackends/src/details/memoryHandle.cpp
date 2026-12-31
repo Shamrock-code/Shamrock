@@ -27,7 +27,7 @@
 namespace sham::details {
 
     template<USMKindTarget target>
-    Block<target>::~Block() {
+    TrackedUSMPtr<target>::~TrackedUSMPtr() {
         if (!pending) {
             return; // moved from
         }
@@ -37,50 +37,50 @@ namespace sham::details {
         hold.free_ptr();
     }
 
-    /// Allocate a new block of memory
+    /// Allocate a new tracked USM pointer
     template<USMKindTarget target>
-    static Block<target> new_block(
+    static TrackedUSMPtr<target> new_tracked_ptr(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment) {
         if (size > 0) {
-            return Block<target>(USMPtrHolder<target>::create(size, dev_sched, alignment));
+            return TrackedUSMPtr<target>(USMPtrHolder<target>::create(size, dev_sched, alignment));
         } else {
-            return Block<target>(USMPtrHolder<target>::create_nullptr(dev_sched));
+            return TrackedUSMPtr<target>(USMPtrHolder<target>::create_nullptr(dev_sched));
         }
     }
 
     template<USMKindTarget target>
-    Block<target> acquire_usm_ptr(
+    TrackedUSMPtr<target> acquire_usm_ptr(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment) {
 
         StackEntry __st{};
 
-        return new_block<target>(size, dev_sched, alignment);
+        return new_tracked_ptr<target>(size, dev_sched, alignment);
     }
 
     template<USMKindTarget target>
-    void release_usm_ptr(Block<target> &&block) {
+    void release_usm_ptr(TrackedUSMPtr<target> &&tracked_ptr) {
 
         StackEntry __st{};
 
         // take ownership, the destructor waits for the events and frees the memory
-        Block<target> to_free = std::move(block);
+        TrackedUSMPtr<target> to_free = std::move(tracked_ptr);
     }
 
 #ifndef DOXYGEN
-    template class Block<device>;
-    template class Block<shared>;
-    template class Block<host>;
+    template class TrackedUSMPtr<device>;
+    template class TrackedUSMPtr<shared>;
+    template class TrackedUSMPtr<host>;
 
-    template Block<device> acquire_usm_ptr<device>(
+    template TrackedUSMPtr<device> acquire_usm_ptr<device>(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
-    template Block<shared> acquire_usm_ptr<shared>(
+    template TrackedUSMPtr<shared> acquire_usm_ptr<shared>(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
-    template Block<host> acquire_usm_ptr<host>(
+    template TrackedUSMPtr<host> acquire_usm_ptr<host>(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
 
-    template void release_usm_ptr<device>(Block<device> &&block);
-    template void release_usm_ptr<shared>(Block<shared> &&block);
-    template void release_usm_ptr<host>(Block<host> &&block);
+    template void release_usm_ptr<device>(TrackedUSMPtr<device> &&tracked_ptr);
+    template void release_usm_ptr<shared>(TrackedUSMPtr<shared> &&tracked_ptr);
+    template void release_usm_ptr<host>(TrackedUSMPtr<host> &&tracked_ptr);
 #endif
 
 } // namespace sham::details

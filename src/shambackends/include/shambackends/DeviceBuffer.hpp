@@ -169,16 +169,17 @@ namespace sham {
          * `sz` parameter, and the USM pointer is given by the `_hold` parameter.
          */
         DeviceBuffer(size_t sz, USMPtrHolder<target> &&_hold)
-            : DeviceBuffer(sz, details::Block<target>(std::move(_hold))) {}
+            : DeviceBuffer(sz, details::TrackedUSMPtr<target>(std::move(_hold))) {}
 
         /**
-         * @brief Construct a new Device Buffer object from a block of memory
+         * @brief Construct a new Device Buffer object from a tracked USM pointer
          *
          * @param sz The size of the buffer in number of elements
-         * @param _block The memory to use and its event handler (see details::acquire_usm_ptr)
+         * @param _tracked_ptr The memory to use and its event handler (see
+         * details::acquire_usm_ptr)
          */
-        DeviceBuffer(size_t sz, details::Block<target> &&_block)
-            : block(std::move(_block)), size(sz) {}
+        DeviceBuffer(size_t sz, details::TrackedUSMPtr<target> &&_tracked_ptr)
+            : tracked_ptr(std::move(_tracked_ptr)), size(sz) {}
 
         /**
          * @brief Construct a new Device Buffer object
@@ -187,7 +188,7 @@ namespace sham {
          * @param dev_sched A shared pointer to the Device Scheduler
          *
          * This constructor creates a new Device Buffer object with the given size.
-         * It acquires a block of USM memory, which comes with its event handler, and
+         * It acquires a tracked USM pointer, which comes with its event handler, and
          * stores it along with the size in the respective member variables.
          */
         DeviceBuffer(size_t sz, DeviceScheduler_ptr dev_sched)
@@ -214,7 +215,7 @@ namespace sham {
          * from the other object to this object.
          */
         DeviceBuffer(DeviceBuffer &&other) noexcept
-            : block(std::move(other.block)), size(other.size) {}
+            : tracked_ptr(std::move(other.tracked_ptr)), size(other.size) {}
 
         /**
          * @brief Move assignment operator for DeviceBuffer
@@ -223,7 +224,7 @@ namespace sham {
          * of the two buffers.
          */
         DeviceBuffer &operator=(DeviceBuffer &&other) noexcept {
-            std::swap(block, other.block);
+            std::swap(tracked_ptr, other.tracked_ptr);
             std::swap(size, other.size);
             return *this;
         }
@@ -235,9 +236,9 @@ namespace sham {
          * by transfering them back to the memory handler
          */
         ~DeviceBuffer() {
-            // The block is not valid if this object was moved from
-            if (block.is_valid()) {
-                details::release_usm_ptr(std::move(block));
+            // The tracked pointer is not valid if this object was moved from
+            if (tracked_ptr.is_valid()) {
+                details::release_usm_ptr(std::move(tracked_ptr));
             }
         }
 
@@ -258,8 +259,8 @@ namespace sham {
          */
         [[nodiscard]] inline const T *get_read_access(
             sham::EventList &depends_list, SourceLocation src_loc = SourceLocation{}) const {
-            block.get_events().read_access(depends_list, src_loc);
-            return block.get_hold().template ptr_cast<T>();
+            tracked_ptr.get_events().read_access(depends_list, src_loc);
+            return tracked_ptr.get_hold().template ptr_cast<T>();
         }
 
         /**
@@ -276,8 +277,8 @@ namespace sham {
          */
         [[nodiscard]] inline T *get_write_access(
             sham::EventList &depends_list, SourceLocation src_loc = SourceLocation{}) {
-            block.get_events().write_access(depends_list, src_loc);
-            return block.get_hold().template ptr_cast<T>();
+            tracked_ptr.get_events().write_access(depends_list, src_loc);
+            return tracked_ptr.get_hold().template ptr_cast<T>();
         }
 
         /**
@@ -293,7 +294,9 @@ namespace sham {
          *
          * @param e The SYCL event resulting of the queried access.
          */
-        void complete_event_state(sycl::event e) const { block.get_events().complete_state(e); }
+        void complete_event_state(sycl::event e) const {
+            tracked_ptr.get_events().complete_state(e);
+        }
 
         /**
          * @brief Complete the event state of the buffer.
@@ -309,7 +312,7 @@ namespace sham {
          * @param e The SYCL event resulting of the queried access.
          */
         void complete_event_state(const std::vector<sycl::event> &e) const {
-            block.get_events().complete_state(e);
+            tracked_ptr.get_events().complete_state(e);
         }
 
         /**
@@ -326,7 +329,7 @@ namespace sham {
          * @param e The SYCL event resulting of the queried access.
          */
         void complete_event_state(sham::EventList &e) const {
-            block.get_events().complete_state(e);
+            tracked_ptr.get_events().complete_state(e);
         }
 
         /**
@@ -336,7 +339,7 @@ namespace sham {
          * completed. The events are associated with the buffer by calling
          * complete_event_state.
          */
-        void synchronize() const { block.get_events().wait_all(); }
+        void synchronize() const { tracked_ptr.get_events().wait_all(); }
 
         ///////////////////////////////////////////////////////////////////////
         // Event handling (End)
@@ -354,7 +357,7 @@ namespace sham {
          * @return The Device scheduler
          */
         [[nodiscard]] inline DeviceScheduler &get_dev_scheduler() const {
-            return block.get_hold().get_dev_scheduler();
+            return tracked_ptr.get_hold().get_dev_scheduler();
         }
 
         /**
@@ -363,7 +366,7 @@ namespace sham {
          * @return The Device scheduler pointer corresponding to the held allocation
          */
         [[nodiscard]] inline const std::shared_ptr<DeviceScheduler> &get_dev_scheduler_ptr() const {
-            return block.get_hold().get_dev_scheduler_ptr();
+            return tracked_ptr.get_hold().get_dev_scheduler_ptr();
         }
 
         /**
@@ -372,7 +375,7 @@ namespace sham {
          * @return The DeviceQueue associated with the held allocation
          */
         [[nodiscard]] inline DeviceQueue &get_queue() const {
-            return block.get_hold().get_dev_scheduler().get_queue();
+            return tracked_ptr.get_hold().get_dev_scheduler().get_queue();
         }
 
         ///////////////////////////////////////////////////////////////////////
@@ -398,7 +401,7 @@ namespace sham {
          * @return The amount of memory used by the buffer
          */
         [[nodiscard]] inline size_t get_mem_usage() const {
-            return block.get_hold().get_bytesize();
+            return tracked_ptr.get_hold().get_bytesize();
         }
 
         /**
@@ -894,7 +897,8 @@ namespace sham {
         ///////////////////////////////////////////////////////////////////////
 
         inline size_t get_max_alloc_size() const {
-            auto &dev_prop = block.get_hold().get_dev_scheduler().get_queue().get_device_prop();
+            auto &dev_prop
+                = tracked_ptr.get_hold().get_dev_scheduler().get_queue().get_device_prop();
 
             if constexpr (target == device) {
                 return dev_prop.max_mem_alloc_size_dev;
@@ -918,11 +922,12 @@ namespace sham {
          */
         inline void resize(size_t new_size, bool keep_data = true) {
 
-            auto dev_sched = block.get_hold().get_dev_scheduler_ptr();
+            auto dev_sched = tracked_ptr.get_hold().get_dev_scheduler_ptr();
 
             StackEntry __st{};
 
-            if (alloc_request_size_fct(new_size, dev_sched) > block.get_hold().get_bytesize()) {
+            if (alloc_request_size_fct(new_size, dev_sched)
+                > tracked_ptr.get_hold().get_bytesize()) {
                 // expand storage
 
                 size_t max_alloc_size           = get_max_alloc_size();
@@ -969,7 +974,7 @@ namespace sham {
 
             } else if (
                 alloc_request_size_fct(new_size, dev_sched)
-                < block.get_hold().get_bytesize() * 0.5) {
+                < tracked_ptr.get_hold().get_bytesize() * 0.5) {
                 // shrink storage
 
                 size_t new_storage_size = alloc_request_size_fct(new_size, dev_sched);
@@ -1092,10 +1097,10 @@ namespace sham {
          *
          * The event handler keeps track of the events associated with read and write
          * accesses to the buffer. It is used to ensure that the buffer is not accessed
-         * before the data is in a complete state. It can be updated through a const block, to allow
-         * DeviceBuffer to be const while registering events.
+         * before the data is in a complete state. It can be updated through a const tracked
+         * pointer, to allow DeviceBuffer to be const while registering events.
          */
-        details::Block<target> block;
+        details::TrackedUSMPtr<target> tracked_ptr;
 
         /**
          * @brief The number of elements in the buffer

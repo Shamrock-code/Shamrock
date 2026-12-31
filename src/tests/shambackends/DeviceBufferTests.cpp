@@ -482,38 +482,38 @@ NEW_TEST(Unittest, "shambackends/DeviceBuffer:move", 1) {
     REQUIRE_EQUAL(c.copy_to_stdvec(), data_a);
 }
 
-NEW_TEST(Unittest, "shambackends/details/memoryHandle:Block", 1) {
+NEW_TEST(Unittest, "shambackends/details/memoryHandle:TrackedUSMPtr", 1) {
     using namespace sham;
 
     auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
 
-    static_assert(!std::is_copy_constructible_v<details::Block<device>>);
-    static_assert(!std::is_copy_assignable_v<details::Block<device>>);
+    static_assert(!std::is_copy_constructible_v<details::TrackedUSMPtr<device>>);
+    static_assert(!std::is_copy_assignable_v<details::TrackedUSMPtr<device>>);
 
-    auto block = details::acquire_usm_ptr<device>(1024, dev_sched);
-    void *ptr  = block.get_hold().get_raw_ptr();
-    REQUIRE(block.is_valid());
-    REQUIRE(block.get_events().is_empty());
+    auto tracked_ptr = details::acquire_usm_ptr<device>(1024, dev_sched);
+    void *ptr        = tracked_ptr.get_hold().get_raw_ptr();
+    REQUIRE(tracked_ptr.is_valid());
+    REQUIRE(tracked_ptr.get_events().is_empty());
     REQUIRE(ptr != nullptr);
 
-    details::Block<device> moved = std::move(block);
-    REQUIRE(!block.is_valid());
+    details::TrackedUSMPtr<device> moved = std::move(tracked_ptr);
+    REQUIRE(!tracked_ptr.is_valid());
     REQUIRE(moved.is_valid());
     REQUIRE(moved.get_hold().get_raw_ptr() == ptr);
 
-    // take the memory out of the block, then rebuild a block from it
+    // take the memory out of the tracked pointer, then rebuild a tracked pointer from it
     USMPtrHolder<device> holder = moved.extract_holder();
     REQUIRE(!moved.is_valid());
     REQUIRE(holder.get_raw_ptr() == ptr);
 
-    details::Block<device> rebuilt(std::move(holder));
+    details::TrackedUSMPtr<device> rebuilt(std::move(holder));
     REQUIRE(rebuilt.is_valid());
     REQUIRE(rebuilt.get_hold().get_raw_ptr() == ptr);
 
     details::release_usm_ptr(std::move(rebuilt));
     REQUIRE(!rebuilt.is_valid());
 
-    // empty allocations are valid blocks
+    // empty allocations are valid tracked pointers
     auto empty = details::acquire_usm_ptr<device>(0, dev_sched);
     REQUIRE(empty.is_valid());
     REQUIRE(empty.get_hold().get_raw_ptr() == nullptr);

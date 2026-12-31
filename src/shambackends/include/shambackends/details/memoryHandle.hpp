@@ -24,15 +24,15 @@
  *
  * @code{.cpp}
  * // Allocate 1024 bytes of SYCL device memory
- * auto block = sham::details::acquire_usm_ptr<device>(1024, device_scheduler);
+ * auto tracked_ptr = sham::details::acquire_usm_ptr<device>(1024, device_scheduler);
  * @endcode
  *
- * The returned `Block` holds both the memory and the events still using it. After using the SYCL
- * memory, give it back using the `release_usm_ptr` method.
+ * The returned `TrackedUSMPtr` holds both the memory and the events still using it. After using the
+ * SYCL memory, give it back using the `release_usm_ptr` method.
  *
  * @code{.cpp}
  * // Give memory back to the memory manager (potentially pooling memory)
- * sham::details::release_usm_ptr(std::move(block));
+ * sham::details::release_usm_ptr(std::move(tracked_ptr));
  * @endcode
  *
  * @section Implementation details
@@ -61,48 +61,51 @@ namespace sham::details {
      * @tparam target The target of the USM pointer.
      */
     template<USMKindTarget target>
-    class Block {
+    class TrackedUSMPtr {
         USMPtrHolder<target> hold;                   ///< The held memory
         std::unique_ptr<BufferEventHandler> pending; ///< Events using it, null only if moved from
 
         public:
         /**
-         * @brief Construct a block from a USM pointer holder, with no pending events
+         * @brief Construct a tracked pointer from a USM pointer holder, with no pending events
          *
          * @param h The holder of the memory, no work should be using it
          */
-        explicit Block(USMPtrHolder<target> &&h)
+        explicit TrackedUSMPtr(USMPtrHolder<target> &&h)
             : hold(std::move(h)), pending(std::make_unique<BufferEventHandler>()) {}
 
-        /// Move constructor, the other block is left empty (see is_valid)
-        Block(Block &&) noexcept = default;
+        /// Move constructor, the other tracked pointer is left empty (see is_valid)
+        TrackedUSMPtr(TrackedUSMPtr &&) noexcept = default;
 
         /// Move assignment, swap both members such that the memory is never separated from its
         /// events
-        Block &operator=(Block &&other) noexcept {
+        TrackedUSMPtr &operator=(TrackedUSMPtr &&other) noexcept {
             std::swap(hold, other.hold);
             std::swap(pending, other.pending);
             return *this;
         }
 
         /// Wait for the pending events then free the memory (does nothing if moved from)
-        ~Block();
+        ~TrackedUSMPtr();
 
         /// Get the holder of the USM pointer
         [[nodiscard]] const USMPtrHolder<target> &get_hold() const { return hold; }
 
-        /// Get the event handler of the memory (throws if the block was moved from)
+        /// Get the event handler of the memory (throws if the tracked pointer was moved from)
         [[nodiscard]] BufferEventHandler &get_events() const {
             return shambase::get_check_ref(pending);
         }
 
-        /// Is the block holding an allocation (possibly of size 0), false if it was moved from
+        /// Is the tracked pointer holding an allocation (possibly of size 0), false if it was moved
+        /// from
         [[nodiscard]] bool is_valid() const { return bool(pending); }
 
         /**
-         * @brief Wait for the pending events and take the USM pointer holder out of the block
+         * @brief Wait for the pending events and take the USM pointer holder out of the tracked
+         * pointer
          *
-         * The block is left in the same state as if it was moved from. Throws if it already was.
+         * The tracked pointer is left in the same state as if it was moved from. Throws if it
+         * already was.
          */
         [[nodiscard]] USMPtrHolder<target> extract_holder() {
             get_events().wait_all();
@@ -112,7 +115,7 @@ namespace sham::details {
     };
 
     /**
-     * @brief Acquire a block of USM memory with at least the given size in bytes.
+     * @brief Acquire a tracked USM pointer with at least the given size in bytes.
      *
      * @note The USM pointer may have a larger allocation than the required size.
      *
@@ -121,21 +124,21 @@ namespace sham::details {
      * @param dev_sched Pointer to the device scheduler.
      * @param alignment The alignment of the USM pointer (optional).
      *
-     * @return Block<target> The acquired memory and its event handler.
+     * @return TrackedUSMPtr<target> The acquired memory and its event handler.
      */
     template<USMKindTarget target>
-    Block<target> acquire_usm_ptr(
+    TrackedUSMPtr<target> acquire_usm_ptr(
         size_t size,
         std::shared_ptr<DeviceScheduler> dev_sched,
         std::optional<size_t> alignment = std::nullopt);
 
     /**
-     * @brief Release a block of USM memory.
+     * @brief Release a tracked USM pointer.
      *
      * @tparam target The target of the USM pointer.
-     * @param block The block to release, its pending events are waited for before freeing.
+     * @param tracked_ptr The pointer to release, its pending events are waited for before freeing.
      */
     template<USMKindTarget target>
-    void release_usm_ptr(Block<target> &&block);
+    void release_usm_ptr(TrackedUSMPtr<target> &&tracked_ptr);
 
 } // namespace sham::details

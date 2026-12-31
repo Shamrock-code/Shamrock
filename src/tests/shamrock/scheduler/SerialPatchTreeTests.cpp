@@ -169,16 +169,6 @@ namespace {
         return a.x() == b.x() && a.y() == b.y() && a.z() == b.z();
     }
 
-    template<class T>
-    std::vector<T> buf_to_vec(sycl::buffer<T> &buf, u32 len) {
-        std::vector<T> ret(len);
-        sycl::host_accessor acc{buf, sycl::read_only};
-        for (u32 i = 0; i < len; i++) {
-            ret[i] = acc[i];
-        }
-        return ret;
-    }
-
     template<class Tvec>
     void test_compute_patch_owner(
         std::array<u32, 3> root_grid, u32 base_level, u32 extra_splits, u32 seed) {
@@ -278,12 +268,12 @@ namespace {
             sham::DeviceBuffer<Tvec> pos_buf(len, dev_sched);
             pos_buf.copy_from_stdvec(pos);
 
-            sycl::buffer<u64> ref_buf = sptree.compute_patch_owner(dev_sched, pos_buf, len);
-            sycl::buffer<u64> new_buf = sptree.compute_patch_owner(
+            sham::DeviceBuffer<u64> ref_buf = sptree.compute_patch_owner(dev_sched, pos_buf, len);
+            sham::DeviceBuffer<u64> new_buf = sptree.compute_patch_owner(
                 dev_sched, pos_buf, len, cur_p.id_patch, box.lower, box.upper);
 
-            std::vector<u64> ref = buf_to_vec(ref_buf, len);
-            std::vector<u64> res = buf_to_vec(new_buf, len);
+            std::vector<u64> ref = ref_buf.copy_to_stdvec();
+            std::vector<u64> res = new_buf.copy_to_stdvec();
 
             for (u32 i = 0; i < len; i++) {
                 bool in = Patch::is_in_patch_converted(pos[i], box.lower, box.upper);
@@ -428,7 +418,7 @@ namespace {
                 q.q.wait();
                 shambase::Timer t;
                 t.start();
-                sycl::buffer<u64> buf
+                sham::DeviceBuffer<u64> buf
                     = (new_version)
                           ? sptree.compute_patch_owner(
                                 dev_sched, pos_buf, npart, cur_p.id_patch, box.lower, box.upper)

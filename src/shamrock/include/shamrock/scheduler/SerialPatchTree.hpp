@@ -279,7 +279,7 @@ class SerialPatchTree {
         }
     }
 
-    sycl::buffer<u64> compute_patch_owner(
+    sham::DeviceBuffer<u64> compute_patch_owner(
         sham::DeviceScheduler_ptr dev_sched,
         sham::DeviceBuffer<fp_prec_vec> &position_buffer,
         u32 len,
@@ -289,14 +289,14 @@ class SerialPatchTree {
 };
 
 template<class vec>
-sycl::buffer<u64> SerialPatchTree<vec>::compute_patch_owner(
+sham::DeviceBuffer<u64> SerialPatchTree<vec>::compute_patch_owner(
     sham::DeviceScheduler_ptr dev_sched,
     sham::DeviceBuffer<vec> &position_buffer,
     u32 len,
     u64 current_patch_id,
     vec current_patch_min,
     vec current_patch_max) {
-    sycl::buffer<u64> new_owned_id(len);
+    sham::DeviceBuffer<u64> new_owned_id(len, dev_sched);
 
     using namespace shamrock::patch;
 
@@ -308,12 +308,12 @@ sycl::buffer<u64> SerialPatchTree<vec>::compute_patch_owner(
     sham::EventList depends_list;
     auto pos      = position_buffer.get_read_access(depends_list);
     auto roots_id = roots.get_read_access(depends_list);
+    auto new_id   = new_owned_id.get_write_access(depends_list);
 
     auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
         sycl::accessor tnode{shambase::get_check_ref(serial_tree_buf), cgh, sycl::read_only};
         sycl::accessor linked_node_id{
             shambase::get_check_ref(linked_patch_ids_buf), cgh, sycl::read_only};
-        sycl::accessor new_id{new_owned_id, cgh, sycl::write_only, sycl::no_init};
 
         u32 root_cnt = roots_ids.size();
         auto max_lev = get_level_count();
@@ -417,6 +417,7 @@ sycl::buffer<u64> SerialPatchTree<vec>::compute_patch_owner(
 
     position_buffer.complete_event_state(e);
     roots.complete_event_state(e);
+    new_owned_id.complete_event_state(e);
 
     return new_owned_id;
 }

@@ -476,6 +476,9 @@ receiver radius only (default: False).
             R"pbdoc(
         Enable the COALA dust coagulation source term.
 
+        With the monofluid TVA dust mode, it requires ``ensure_s_j_positivity=True``
+        (the default) in ``set_dust_mode_monofluid_tva``.
+
         Args:
             rhodust_eps: Dust density floor, must be positive. The source term on
                 ``s_j`` is ``S / (2 * sqrt(max(s_j**2, S * dt_eff, rhodust_eps)))``

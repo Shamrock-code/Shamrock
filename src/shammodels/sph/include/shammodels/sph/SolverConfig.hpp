@@ -490,6 +490,14 @@ namespace shammodels::sph {
                             + std::to_string(cfg->vfrag_threshold));
                     }
 
+                    // the coagulation source term is converted to a rate of s_j assuming s_j >= 0
+                    // (see NodeMonofluidTVAAddSourceTerm), for s_j < 0 it has the wrong sign
+                    if (is_monofluid_tva() && !s_j_ensure_positivity()) {
+                        throw shambase::make_except_with_loc<std::invalid_argument>(
+                            "COALA dust evolution requires ensure_s_j_positivity=True in "
+                            "set_dust_mode_monofluid_tva");
+                    }
+
                 } else {
                     shambase::throw_unimplemented();
                 }

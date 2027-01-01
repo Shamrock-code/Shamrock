@@ -121,16 +121,16 @@ namespace sham {
         /**
          * @brief Move assignment operator
          *
-         * Moves the contents of the other USMPtrHolder into this one, leaving the other
-         * one in a valid but unspecified state. The other USMPtrHolder will not free the
-         * USM buffer on destruction.
+         * Swaps the contents (pointer, size and scheduler) of the two USMPtrHolder. The USM
+         * buffer previously held by this one, if any, is therefore freed when the other one is
+         * destroyed.
          *
          * @param other The USMPtrHolder to be moved from
          */
         USMPtrHolder &operator=(USMPtrHolder &&other) noexcept {
-            dev_sched = other.dev_sched;
-            size      = other.size;
             std::swap(usm_ptr, other.usm_ptr);
+            std::swap(size, other.size);
+            std::swap(dev_sched, other.dev_sched);
             return *this;
         }
 

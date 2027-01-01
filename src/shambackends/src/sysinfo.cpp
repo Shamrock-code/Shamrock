@@ -15,6 +15,8 @@
  */
 
 #include "shambackends/sysinfo.hpp"
+#include "shambackends/Device.hpp"
+#include "shambackends/sycl.hpp"
 
 // Mac OSX implementation:
 #if defined(__MACH__)
@@ -99,3 +101,50 @@ std::optional<std::size_t> sham::getHostPhysicalMemory() { return std::nullopt; 
 std::optional<std::size_t> sham::getHostAvailableMemory() { return std::nullopt; }
 
 #endif
+
+namespace {
+
+    /// Query the free memory using the SYCL extensions, without any error handling
+    std::optional<std::size_t> query_sycl_free_memory([[maybe_unused]] const sham::Device &dev) {
+#if defined(SYCL_COMP_ACPP) && defined(ACPP_EXT_DEVICE_FREE_MEMORY)
+        if (dev.dev.has(sycl::aspect::AdaptiveCpp_free_memory)) {
+            // AdaptiveCpp (at least up to 26.10) calls cudaMemGetInfo/hipMemGetInfo without first
+            // selecting the queried device, so it reports the GPU currently active in the calling
+            // thread. Allocating on a device makes it the active one, hence this dummy allocation.
+            // It is freed before the query to not be counted. Its result does not matter since the
+            // device is selected before trying to allocate.
+            sycl::context ctx{dev.dev};
+            if (void *ptr = sycl::malloc_device(1, dev.dev, ctx)) {
+                sycl::free(ptr, ctx);
+            }
+
+            return dev.dev.get_info<sycl::info::device::AdaptiveCpp_free_memory>();
+        }
+#elif defined(SYCL_EXT_INTEL_DEVICE_INFO) && SYCL_EXT_INTEL_DEVICE_INFO >= 4
+        if (dev.dev.has(sycl::aspect::ext_intel_free_memory)) {
+            return dev.dev.get_info<sycl::ext::intel::info::device::free_memory>();
+        }
+#endif
+        return std::nullopt;
+    }
+
+} // namespace
+
+std::optional<std::size_t> sham::getDeviceAvailableMemory(const Device &dev) {
+
+    // The memory of a CPU device is the host memory
+    if (dev.prop.type == DeviceType::CPU) {
+        return getHostAvailableMemory();
+    }
+
+    try {
+        auto free_mem = query_sycl_free_memory(dev);
+        // SYCL implementations return 0 when the backend query fails
+        if (free_mem && *free_mem == 0) {
+            return std::nullopt;
+        }
+        return free_mem;
+    } catch (const sycl::exception &) {
+        return std::nullopt;
+    }
+}

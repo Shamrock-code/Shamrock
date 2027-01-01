@@ -11,6 +11,7 @@
 #include "shambase/string.hpp"
 #include "fmt/std.h"
 #include "shamcomm/logs.hpp"
+#include "shamsys/NodeInstance.hpp"
 #include "shamtest/shamtest.hpp"
 
 NEW_TEST(Unittest, "shambackends/sysinfo:getHostPhysicalMemory", 1) {
@@ -33,4 +34,26 @@ NEW_TEST(Unittest, "shambackends/sysinfo:getHostAvailableMemory", 1) {
     }
 
     REQUIRE(bool(avail_mem));
+}
+
+NEW_TEST(Unittest, "shambackends/sysinfo:getDeviceAvailableMemory", 1) {
+    const sham::Device &dev = shambase::get_check_ref(
+        shambase::get_check_ref(shamsys::instance::get_compute_scheduler_ptr()).ctx->device);
+
+    auto avail_mem = sham::getDeviceAvailableMemory(dev);
+
+    logger::raw_ln("Device available memory: bool(result)", bool(avail_mem));
+    if (avail_mem) {
+        logger::raw_ln("Device available memory: size =", shambase::readable_sizeof(*avail_mem));
+    }
+
+    // Other devices may not support the query
+    if (dev.prop.type == sham::DeviceType::CPU) {
+        REQUIRE(bool(avail_mem));
+    }
+
+    if (avail_mem) {
+        REQUIRE(*avail_mem > 0);
+        REQUIRE(*avail_mem <= dev.prop.global_mem_size);
+    }
 }

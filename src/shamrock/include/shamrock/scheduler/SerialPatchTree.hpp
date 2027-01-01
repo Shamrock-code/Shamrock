@@ -26,6 +26,7 @@
 #include "shamrock/patch/PatchField.hpp"
 #include "shamrock/scheduler/PatchScheduler.hpp"
 #include "shamrock/scheduler/PatchTree.hpp"
+#include "shamsys/NodeInstance.hpp"
 #include "shamsys/legacy/log.hpp"
 #include "shamsys/legacy/sycl_handler.hpp"
 #include <array>
@@ -102,7 +103,9 @@ class SerialPatchTree {
     }
 
     inline SerialPatchTree(
-        PatchTree &ptree, const shamrock::patch::PatchCoordTransform<fp_prec_vec> box_transform) {
+        PatchTree &ptree,
+        const shamrock::patch::PatchCoordTransform<fp_prec_vec> box_transform,
+        const sham::DeviceScheduler_ptr &dev_sched) {
         StackEntry stack_loc{};
         build_from_patch_tree(ptree, box_transform);
     }
@@ -181,7 +184,9 @@ class SerialPatchTree {
 
     inline static SerialPatchTree<fp_prec_vec> build(PatchScheduler &sched) {
         return SerialPatchTree<fp_prec_vec>(
-            sched.patch_tree, sched.get_patch_transform<fp_prec_vec>());
+            sched.patch_tree,
+            sched.get_patch_transform<fp_prec_vec>(),
+            shamsys::instance::get_compute_scheduler_ptr());
     }
 
     /**

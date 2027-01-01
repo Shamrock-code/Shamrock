@@ -494,7 +494,9 @@ namespace shammodels::sph {
                 auto [m, M] = sched.get_box_tranform<Tvec>();
 
                 SerialPatchTree<Tvec> sptree(
-                    sched.patch_tree, sched.get_sim_box().get_patch_transform<Tvec>());
+                    sched.patch_tree,
+                    sched.get_sim_box().get_patch_transform<Tvec>(),
+                    shamsys::instance::get_compute_scheduler_ptr());
 
                 // sptree.print_status();
 
@@ -647,7 +649,9 @@ namespace shammodels::sph {
                 auto [m, M] = sched.get_box_tranform<Tvec>();
 
                 SerialPatchTree<Tvec> sptree(
-                    sched.patch_tree, sched.get_sim_box().get_patch_transform<Tvec>());
+                    sched.patch_tree,
+                    sched.get_sim_box().get_patch_transform<Tvec>(),
+                    shamsys::instance::get_compute_scheduler_ptr());
 
                 // sptree.print_status();
 

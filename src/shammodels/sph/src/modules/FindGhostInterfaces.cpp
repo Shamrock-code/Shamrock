@@ -282,8 +282,8 @@ void shammodels::sph::modules::FindGhostInterfacesFree<Tvec>::_impl_evaluate_int
     // sender translation
     Tvec periodic_offset = Tvec{0, 0, 0};
 
-    sycl::host_accessor tree{shambase::get_check_ref(sptree.serial_tree_buf), sycl::read_only};
-    sycl::host_accessor lpid{shambase::get_check_ref(sptree.linked_patch_ids_buf), sycl::read_only};
+    const auto &tree = sptree.get_serial_tree();
+    const auto &lpid = sptree.get_linked_patch_ids();
 
 #pragma omp parallel for
     for (u32 i = 0; i < senders.size(); i++) {
@@ -374,10 +374,8 @@ void shammodels::sph::modules::FindGhostInterfacesPeriodic<Tvec>::_impl_evaluate
                 // sender translation
                 Tvec periodic_offset = Tvec{xoff * bsize.x(), yoff * bsize.y(), zoff * bsize.z()};
 
-                sycl::host_accessor tree{
-                    shambase::get_check_ref(sptree.serial_tree_buf), sycl::read_only};
-                sycl::host_accessor lpid{
-                    shambase::get_check_ref(sptree.linked_patch_ids_buf), sycl::read_only};
+                const auto &tree = sptree.get_serial_tree();
+                const auto &lpid = sptree.get_linked_patch_ids();
 
 #pragma omp parallel for
                 for (u32 i = 0; i < senders.size(); i++) {
@@ -475,9 +473,8 @@ void shammodels::sph::modules::FindGhostInterfacesShearingPeriodic<
 
         Tvec offset = shift.shift;
 
-        sycl::host_accessor tree{shambase::get_check_ref(sptree.serial_tree_buf), sycl::read_only};
-        sycl::host_accessor lpid{
-            shambase::get_check_ref(sptree.linked_patch_ids_buf), sycl::read_only};
+        const auto &tree = sptree.get_serial_tree();
+        const auto &lpid = sptree.get_linked_patch_ids();
 
 #pragma omp parallel for
         for (u32 i = 0; i < senders.size(); i++) {

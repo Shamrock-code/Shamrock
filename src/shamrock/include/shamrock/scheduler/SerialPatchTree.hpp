@@ -150,10 +150,7 @@ class SerialPatchTree {
         std::function<void(u64, PtNode)> found_case) {
         StackEntry stack_loc{false};
 
-        sycl::host_accessor tree{shambase::get_check_ref(serial_tree_buf), sycl::read_only};
-        sycl::host_accessor lpid{shambase::get_check_ref(linked_patch_ids_buf), sycl::read_only};
-
-        host_for_each_leafs_internal(interact_cd, found_case, tree, lpid);
+        host_for_each_leafs_internal(interact_cd, found_case, serial_tree, linked_patch_ids);
     }
 
     /**
@@ -175,6 +172,12 @@ class SerialPatchTree {
      * PatchTree::roots_id
      */
     inline const std::vector<u64> &get_roots_ids() const { return roots_ids; }
+
+    /// accessor to the nodes of the serial tree, on the host
+    inline const std::vector<PtNode> &get_serial_tree() const { return serial_tree; }
+
+    /// accessor to the patch id linked to each node (u64_max if none), on the host
+    inline const std::vector<u64> &get_linked_patch_ids() const { return linked_patch_ids; }
 
     inline static SerialPatchTree<fp_prec_vec> build(PatchScheduler &sched) {
         return SerialPatchTree<fp_prec_vec>(

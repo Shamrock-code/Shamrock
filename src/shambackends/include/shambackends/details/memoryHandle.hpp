@@ -66,7 +66,7 @@ namespace sham::details {
     template<USMKindTarget target>
     TrackedUSMPtr<target> acquire_usm_ptr(
         size_t size,
-        std::shared_ptr<DeviceScheduler> dev_sched,
+        const std::shared_ptr<DeviceScheduler> &dev_sched,
         std::optional<size_t> alignment = std::nullopt);
 
     /**

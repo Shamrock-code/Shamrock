@@ -23,6 +23,7 @@
 #include "shambackends/DeviceScheduler.hpp"
 #include "shambackends/USMPtrHolder.hpp"
 #include "shambackends/details/BufferEventHandler.hpp"
+#include "shambackends/details/TrackedUSMPtr.hpp"
 #include "shambackends/details/memoryHandle.hpp"
 #include "shambackends/sycl_utils.hpp"
 #include <memory>
@@ -167,12 +168,19 @@ namespace sham {
          * This constructor is used to create a Device Buffer object with a
          * pre-allocated USM pointer. The size of the buffer is given by the
          * `sz` parameter, and the USM pointer is given by the `_hold` parameter.
-         * The constructor forwards the `_hold` parameter to the USMPtrHolder
-         * constructor.
          */
         DeviceBuffer(size_t sz, USMPtrHolder<target> &&_hold)
-            : hold(std::forward<USMPtrHolder<target>>(_hold)), size(sz),
-              events_hndl(std::make_unique<details::BufferEventHandler>()) {}
+            : DeviceBuffer(sz, details::TrackedUSMPtr<target>(std::move(_hold))) {}
+
+        /**
+         * @brief Construct a new Device Buffer object from a tracked USM pointer
+         *
+         * @param sz The size of the buffer in number of elements
+         * @param _tracked_ptr The memory to use and its event handler (see
+         * details::acquire_usm_ptr)
+         */
+        DeviceBuffer(size_t sz, details::TrackedUSMPtr<target> &&_tracked_ptr)
+            : tracked_ptr(std::move(_tracked_ptr)), size(sz) {}
 
         /**
          * @brief Construct a new Device Buffer object
@@ -181,10 +189,8 @@ namespace sham {
          * @param dev_sched A shared pointer to the Device Scheduler
          *
          * This constructor creates a new Device Buffer object with the given size.
-         * It allocates the buffer as USM memory and stores the USM pointer and the
-         * size in the respective member variables. The constructor also creates a
-         * BufferEventHandler object and stores it in the `events_hndl` member
-         * variable.
+         * It acquires a tracked USM pointer, which comes with its event handler, and
+         * stores it along with the size in the respective member variables.
          */
         DeviceBuffer(size_t sz, DeviceScheduler_ptr dev_sched)
             : DeviceBuffer(
@@ -210,19 +216,17 @@ namespace sham {
          * from the other object to this object.
          */
         DeviceBuffer(DeviceBuffer &&other) noexcept
-            : hold(std::move(other.hold)), size(other.size),
-              events_hndl(std::move(other.events_hndl)) {}
+            : tracked_ptr(std::move(other.tracked_ptr)), size(other.size) {}
 
         /**
          * @brief Move assignment operator for DeviceBuffer
          *
-         * This move assignment operator moves the USM pointer and the event handler
-         * from the other object to this object.
+         * This move assignment operator swaps the memory, the event handler and the size
+         * of the two buffers.
          */
         DeviceBuffer &operator=(DeviceBuffer &&other) noexcept {
-            std::swap(hold, other.hold);
-            std::swap(events_hndl, other.events_hndl);
-            size = other.size;
+            std::swap(tracked_ptr, other.tracked_ptr);
+            std::swap(size, other.size);
             return *this;
         }
 
@@ -233,20 +237,10 @@ namespace sham {
          * by transfering them back to the memory handler
          */
         ~DeviceBuffer() {
-            if (!bool(events_hndl)) {
-                // If this is not allocated it must be a moved object
-                if (hold.get_raw_ptr() != nullptr) {
-                    shambase::throw_with_loc<std::runtime_error>(
-                        "you have an event handler but not pointer, like how ???");
-                }
-                return;
+            // The tracked pointer is not valid if this object was moved from
+            if (tracked_ptr.is_valid()) {
+                details::release_usm_ptr(std::move(tracked_ptr));
             }
-            // This object is empty, it was probably moved
-            if (hold.get_raw_ptr() == nullptr && events_hndl->is_empty()) {
-                return;
-            }
-            // give the ptr holder and event handler to the memory handler
-            details::release_usm_ptr(std::move(hold), shambase::extract_pointer(events_hndl));
         }
 
         ///////////////////////////////////////////////////////////////////////
@@ -266,8 +260,8 @@ namespace sham {
          */
         [[nodiscard]] inline const T *get_read_access(
             sham::EventList &depends_list, SourceLocation src_loc = SourceLocation{}) const {
-            shambase::get_check_ref(events_hndl).read_access(depends_list, src_loc);
-            return hold.template ptr_cast<T>();
+            tracked_ptr.get_events().read_access(depends_list, src_loc);
+            return tracked_ptr.get_hold().template ptr_cast<T>();
         }
 
         /**
@@ -284,8 +278,8 @@ namespace sham {
          */
         [[nodiscard]] inline T *get_write_access(
             sham::EventList &depends_list, SourceLocation src_loc = SourceLocation{}) {
-            shambase::get_check_ref(events_hndl).write_access(depends_list, src_loc);
-            return hold.template ptr_cast<T>();
+            tracked_ptr.get_events().write_access(depends_list, src_loc);
+            return tracked_ptr.get_hold().template ptr_cast<T>();
         }
 
         /**
@@ -302,7 +296,7 @@ namespace sham {
          * @param e The SYCL event resulting of the queried access.
          */
         void complete_event_state(sycl::event e) const {
-            shambase::get_check_ref(events_hndl).complete_state(e);
+            tracked_ptr.get_events().complete_state(e);
         }
 
         /**
@@ -319,7 +313,7 @@ namespace sham {
          * @param e The SYCL event resulting of the queried access.
          */
         void complete_event_state(const std::vector<sycl::event> &e) const {
-            shambase::get_check_ref(events_hndl).complete_state(e);
+            tracked_ptr.get_events().complete_state(e);
         }
 
         /**
@@ -336,7 +330,7 @@ namespace sham {
          * @param e The SYCL event resulting of the queried access.
          */
         void complete_event_state(sham::EventList &e) const {
-            shambase::get_check_ref(events_hndl).complete_state(e);
+            tracked_ptr.get_events().complete_state(e);
         }
 
         /**
@@ -346,7 +340,7 @@ namespace sham {
          * completed. The events are associated with the buffer by calling
          * complete_event_state.
          */
-        void synchronize() const { shambase::get_check_ref(events_hndl).wait_all(); }
+        void synchronize() const { tracked_ptr.get_events().wait_all(); }
 
         ///////////////////////////////////////////////////////////////////////
         // Event handling (End)
@@ -364,16 +358,7 @@ namespace sham {
          * @return The Device scheduler
          */
         [[nodiscard]] inline DeviceScheduler &get_dev_scheduler() const {
-            return hold.get_dev_scheduler();
-        }
-
-        /**
-         * @brief Gets the Device scheduler pointer corresponding to the held allocation
-         *
-         * @return The Device scheduler pointer corresponding to the held allocation
-         */
-        [[nodiscard]] inline std::shared_ptr<DeviceScheduler> &get_dev_scheduler_ptr() {
-            return hold.get_dev_scheduler_ptr();
+            return tracked_ptr.get_hold().get_dev_scheduler();
         }
 
         /**
@@ -382,7 +367,7 @@ namespace sham {
          * @return The Device scheduler pointer corresponding to the held allocation
          */
         [[nodiscard]] inline const std::shared_ptr<DeviceScheduler> &get_dev_scheduler_ptr() const {
-            return hold.get_dev_scheduler_ptr();
+            return tracked_ptr.get_hold().get_dev_scheduler_ptr();
         }
 
         /**
@@ -391,7 +376,7 @@ namespace sham {
          * @return The DeviceQueue associated with the held allocation
          */
         [[nodiscard]] inline DeviceQueue &get_queue() const {
-            return hold.get_dev_scheduler().get_queue();
+            return tracked_ptr.get_hold().get_dev_scheduler().get_queue();
         }
 
         ///////////////////////////////////////////////////////////////////////
@@ -416,7 +401,9 @@ namespace sham {
          *
          * @return The amount of memory used by the buffer
          */
-        [[nodiscard]] inline size_t get_mem_usage() const { return hold.get_bytesize(); }
+        [[nodiscard]] inline size_t get_mem_usage() const {
+            return tracked_ptr.get_hold().get_bytesize();
+        }
 
         /**
          * @brief Check if the buffer is empty
@@ -911,7 +898,8 @@ namespace sham {
         ///////////////////////////////////////////////////////////////////////
 
         inline size_t get_max_alloc_size() const {
-            auto &dev_prop = hold.get_dev_scheduler().get_queue().get_device_prop();
+            auto &dev_prop
+                = tracked_ptr.get_hold().get_dev_scheduler().get_queue().get_device_prop();
 
             if constexpr (target == device) {
                 return dev_prop.max_mem_alloc_size_dev;
@@ -935,11 +923,12 @@ namespace sham {
          */
         inline void resize(size_t new_size, bool keep_data = true) {
 
-            auto dev_sched = hold.get_dev_scheduler_ptr();
+            auto dev_sched = tracked_ptr.get_hold().get_dev_scheduler_ptr();
 
             StackEntry __st{};
 
-            if (alloc_request_size_fct(new_size, dev_sched) > hold.get_bytesize()) {
+            if (alloc_request_size_fct(new_size, dev_sched)
+                > tracked_ptr.get_hold().get_bytesize()) {
                 // expand storage
 
                 size_t max_alloc_size           = get_max_alloc_size();
@@ -984,7 +973,9 @@ namespace sham {
                 // override old buffer
                 std::swap(new_buf, *this);
 
-            } else if (alloc_request_size_fct(new_size, dev_sched) < hold.get_bytesize() * 0.5) {
+            } else if (
+                alloc_request_size_fct(new_size, dev_sched)
+                < tracked_ptr.get_hold().get_bytesize() * 0.5) {
                 // shrink storage
 
                 size_t new_storage_size = alloc_request_size_fct(new_size, dev_sched);
@@ -1103,26 +1094,19 @@ namespace sham {
 
         private:
         /**
-         * @brief The USM pointer holder
+         * @brief The USM memory and its event handler
+         *
+         * The event handler keeps track of the events associated with read and write
+         * accesses to the buffer. It is used to ensure that the buffer is not accessed
+         * before the data is in a complete state. It can be updated through a const tracked
+         * pointer, to allow DeviceBuffer to be const while registering events.
          */
-        USMPtrHolder<target> hold;
+        details::TrackedUSMPtr<target> tracked_ptr;
 
         /**
          * @brief The number of elements in the buffer
          */
         size_t size = 0;
-
-        /**
-         * @brief Event handler for the buffer
-         *
-         * This event handler keeps track of the events associated with read and write
-         * accesses to the buffer. It is used to ensure that the buffer is not accessed
-         * before the data is in a complete state.
-         *
-         * This is wrapped in a unique_ptr to allow DeviceBuffer to be const while registering
-         * events
-         */
-        std::unique_ptr<details::BufferEventHandler> events_hndl;
     };
 
 } // namespace sham

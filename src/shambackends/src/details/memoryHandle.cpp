@@ -20,56 +20,51 @@
 #include "shambase/stacktrace.hpp"
 #include "shambackends/MemPerfInfos.hpp"
 #include "shambackends/USMPtrHolder.hpp"
-#include "shamcomm/logs.hpp"
 #include "shamcomm/worldInfo.hpp"
 #include <shambackends/details/memoryHandle.hpp>
 
 namespace sham::details {
 
+    /// Allocate a new tracked USM pointer
     template<USMKindTarget target>
-    USMPtrHolder<target> acquire_usm_ptr(
+    static TrackedUSMPtr<target> new_tracked_ptr(
+        size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment) {
+        if (size > 0) {
+            return TrackedUSMPtr<target>(USMPtrHolder<target>::create(size, dev_sched, alignment));
+        } else {
+            return TrackedUSMPtr<target>(USMPtrHolder<target>::create_nullptr(dev_sched));
+        }
+    }
+
+    template<USMKindTarget target>
+    TrackedUSMPtr<target> acquire_usm_ptr(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment) {
 
         StackEntry __st{};
 
-        auto create = [&]() {
-            if (size > 0) {
-                return USMPtrHolder<target>::create(size, dev_sched, alignment);
-            } else {
-                return USMPtrHolder<target>::create_nullptr(dev_sched);
-            }
-        };
-
-        return create();
+        return new_tracked_ptr<target>(size, dev_sched, alignment);
     }
 
     template<USMKindTarget target>
-    void release_usm_ptr(
-        USMPtrHolder<target> &&usm_ptr_hold, details::BufferEventHandler &&events) {
+    void release_usm_ptr(TrackedUSMPtr<target> &&tracked_ptr) {
 
         StackEntry __st{};
 
-        shamcomm::logs::debug_alloc_ln("memoryHandle", "waiting event completion ...");
-        events.wait_all();
-        shamcomm::logs::debug_alloc_ln("memoryHandle", "done, freeing memory");
-        usm_ptr_hold.free_ptr();
+        // take ownership, the destructor waits for the events and frees the memory
+        TrackedUSMPtr<target> to_free = std::move(tracked_ptr);
     }
 
 #ifndef DOXYGEN
-    template USMPtrHolder<device> acquire_usm_ptr<device>(
+    template TrackedUSMPtr<device> acquire_usm_ptr<device>(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
-    template USMPtrHolder<shared> acquire_usm_ptr<shared>(
+    template TrackedUSMPtr<shared> acquire_usm_ptr<shared>(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
-    template USMPtrHolder<host> acquire_usm_ptr<host>(
+    template TrackedUSMPtr<host> acquire_usm_ptr<host>(
         size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
 
-    template void release_usm_ptr<device>(
-        USMPtrHolder<device> &&usm_ptr_hold, details::BufferEventHandler &&events);
-    template void release_usm_ptr<shared>(
-        USMPtrHolder<shared> &&usm_ptr_hold, details::BufferEventHandler &&events);
-    template void release_usm_ptr<host>(
-        USMPtrHolder<host> &&usm_ptr_hold, details::BufferEventHandler &&events);
-
+    template void release_usm_ptr<device>(TrackedUSMPtr<device> &&tracked_ptr);
+    template void release_usm_ptr<shared>(TrackedUSMPtr<shared> &&tracked_ptr);
+    template void release_usm_ptr<host>(TrackedUSMPtr<host> &&tracked_ptr);
 #endif
 
 } // namespace sham::details

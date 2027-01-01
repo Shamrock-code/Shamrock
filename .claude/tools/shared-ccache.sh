@@ -26,6 +26,11 @@ acpp_env=env/machine/debian-generic/acpp/env_built_acpp.sh
 # Entries unused for this long are dropped on save, to bound the archive size.
 max_entry_age=14d
 
+# /mnt/project-files refuses files above 500 MiB (524 MB) and the archive is
+# about as large as the cache, so bound the cache below that. ccache removes the
+# least recently used entries first.
+max_cache_size=499MB
+
 log() { echo "shared-ccache: $*"; }
 skip() {
   log "$*"
@@ -91,6 +96,7 @@ build_is_complete() {
 
 pack_and_upload() {
   ccache --evict-older-than "$max_entry_age" >/dev/null
+  ccache --cleanup >/dev/null # apply max_size
   tmp=$(mktemp -d "$cache_dir.save.XXXXXX")
   tar --zstd -cf "$tmp/archive" -C "$cache_dir" --transform 's,^\.,ccache,' \
     --exclude=./tmp --exclude=./lock --exclude=./ccache.conf \
@@ -184,5 +190,6 @@ ACPP_VERSION $acpp_version"
 cache_dir=$(ccache --get-config cache_dir)
 marker="$cache_dir/shamrock-shared-ccache"
 mkdir -p "$cache_dir"
+ccache --set-config max_size="$max_cache_size"
 
 "$1"

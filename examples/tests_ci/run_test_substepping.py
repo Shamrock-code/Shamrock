@@ -2,8 +2,8 @@
 CI test: substepping of the external forces (RESPA)
 ====================================================
 
-Checks the substepping of the external forces (Phantom's, i.e. the hybrid leapfrog of Liptai &
-Price 2019, MNRAS 485, 819, Sec. 6.3, with the velocity dependent forces in the slow part):
+Checks the substepping of the external forces (hybrid leapfrog of Liptai & Price 2019,
+MNRAS 485, 819, Sec. 6.3, in the Newtonian limit):
 
 1. Without any fast acceleration (no external force, no sink), a step with substepping is a
    single zero-acceleration substep, so the run must be bitwise identical to the same run
@@ -14,10 +14,16 @@ Price 2019, MNRAS 485, 819, Sec. 6.3, with the velocity dependent forces in the 
 3. The same blob around a sink particle: the gas <-> sink gravity is integrated with the same
    (sub)steps on both sides, so the total momentum is conserved to round-off, and two identical
    runs are bitwise identical (determinism).
-4. A Lense-Thirring external force (velocity dependent, so integrated with the SPH step), and a
-   dump / reload in the middle of the run gives the same result as the continuous run.
+4. A Lense-Thirring external force with velocity dissipation (velocity dependent, so integrated
+   by the implicit / explicit substep kicks), and a dump / reload in the middle of the run gives
+   the same result as the continuous run.
 5. The same blob around an equal mass binary of sinks: the sink <-> sink timestep limits the
    substeps instead of the SPH step, and the binary orbit matches the run without substepping.
+6. A blob with a bulk velocity and velocity dissipation: the SPH forces conserve the momentum, so
+   the mean velocity decays as exp(-eta t), and the frozen particles keep their velocity.
+7. A blob orbiting a spinning black hole (G = c = M = 1) whose spin is tilted out of the orbital
+   plane: the Lense-Thirring force builds a vertical velocity, and the run matches the one without
+   substepping.
 """
 
 import os
@@ -337,11 +343,150 @@ def test_binary():
         print("test_binary: OK")
 
 
+################################################################################
+# 6. & 7. velocity dependent forces in the substeps
+################################################################################
+ETA = 2.0  # velocity dissipation, yr^-1
+V0 = (0.1, 0.05, 0.0)  # bulk velocity, au/yr
+R_LT = 20.0  # orbital radius around the black hole, in G M / c^2
+
+
+def make_vdep_model(substepping, kind, freeze=False):
+    """
+    kind: "dissipation" (blob at rest at the origin with a bulk velocity V0) or "lense_thirring"
+    (blob on a circular orbit at R_LT around a black hole of spin 0.9 along x, G = c = M = 1)
+    """
+    ctx = shamrock.Context()
+    ctx.pdata_layout_new()
+
+    model = shamrock.get_Model_SPH(context=ctx, vector_type="f64_3", sph_kernel="M4")
+
+    cfg = model.gen_default_config()
+    cfg.set_artif_viscosity_Constant(alpha_u=1.0, alpha_AV=1.0, beta_AV=2.0)
+    cfg.set_boundary_free()
+    cfg.set_particle_tracking(True)
+    if freeze:
+        cfg.set_boundary_particles(True)
+
+    if kind == "dissipation":
+        cfg.set_units(codeu)
+        cfg.set_eos_isothermal(0.05)
+        cfg.add_ext_force_velocity_dissipation(eta=ETA)
+        center, half_size, dr = (0.0, 0.0, 0.0), BLOB_HALF_SIZE, DR
+    else:
+        geou = shamrock.UnitSystem(
+            unit_time=sicte.G() * sicte.sol_mass() / sicte.c() ** 3,
+            unit_length=sicte.G() * sicte.sol_mass() / sicte.c() ** 2,
+            unit_mass=sicte.sol_mass(),
+        )
+        cfg.set_units(geou)
+        cfg.set_eos_isothermal(1e-3)
+        cfg.add_ext_force_lense_thirring(
+            central_mass=1.0, Racc=2.0, a_spin=0.9, dir_spin=(1.0, 0.0, 0.0)
+        )
+        center, half_size, dr = (R_LT, 0.0, 0.0), 0.5, 0.12
+
+    if substepping:
+        cfg.set_substepping(True)
+
+    n_part_est = np.sqrt(2) * (2 * half_size / dr) ** 3
+    cfg.set_particle_mass(1e-6 / n_part_est)
+
+    model.set_solver_config(cfg)
+    if kind != "dissipation":
+        model.set_cfl_force(0.05)
+
+    model.init_scheduler(int(1e8), 1)
+    model.resize_simulation_box((-50.0, -50.0, -50.0), (50.0, 50.0, 50.0))
+
+    setup = model.get_setup()
+    bmin = tuple(c - half_size for c in center)
+    bmax = tuple(c + half_size for c in center)
+    setup.apply_setup(setup.make_generator_lattice_hcp(dr, bmin, bmax))
+
+    if kind == "dissipation":
+        model.set_field_value_lambda_f64_3("vxyz", lambda r: V0)
+        if freeze:
+            model.set_field_value_lambda_u32("freeze_flag", lambda r: 1 if r[0] > 0.02 else 0)
+    else:
+
+        def vel_func(r):
+            x, y, z = r
+            rc = np.sqrt(x * x + y * y)
+            vk = np.sqrt(1.0 / rc)
+            return (-vk * y / rc, vk * x / rc, 0.0)
+
+        model.set_field_value_lambda_f64_3("vxyz", vel_func)
+
+    return ctx, model
+
+
+def test_velocity_dissipation():
+    t_end = 0.3
+
+    for substepping in [False, True]:
+        ctx, model = make_vdep_model(substepping, "dissipation")
+        model.timestep()
+        evolve_to(model, t_end)
+        dic = collect(ctx)
+        if is_root():
+            v_mean = np.mean(dic["vxyz"], axis=0)
+            expected = np.array(V0) * np.exp(-ETA * model.get_time())
+            err = np.linalg.norm(v_mean - expected) / np.linalg.norm(expected)
+            print(f"velocity dissipation, substepping={substepping}: relative error {err:.2e}")
+            assert err < 2e-3, err
+
+    # the frozen particles are not kicked by the velocity dependent forces
+    ctx, model = make_vdep_model(True, "dissipation", freeze=True)
+    model.timestep()
+    evolve_to(model, t_end)
+    dic = collect(ctx)
+    if is_root():
+        frozen = dic["freeze_flag"] != 0
+        assert frozen.any() and (~frozen).any()
+        assert np.all(dic["vxyz"][frozen] == np.array(V0)), "frozen particles were kicked"
+        assert np.all(np.linalg.norm(dic["vxyz"][~frozen], axis=1) < np.linalg.norm(V0))
+        print("test_velocity_dissipation: OK")
+
+
+def test_lense_thirring():
+    t_end = 2 * np.pi * R_LT**1.5 / 8  # 1/8 of an orbit
+
+    res = {}
+    for substepping in [False, True]:
+        ctx, model = make_vdep_model(substepping, "lense_thirring")
+        model.timestep()
+        n_steps, max_substeps = evolve_to(model, t_end)
+        dic = collect(ctx)
+        if is_root():
+            com = np.mean(dic["xyz"], axis=0)
+            v_mean = np.mean(dic["vxyz"], axis=0)
+            res[substepping] = (com, v_mean, n_steps, max_substeps)
+            print(
+                f"Lense-Thirring, substepping={substepping}: n_steps={n_steps}, "
+                f"max_substeps={max_substeps}, com={com}, v_mean={v_mean}"
+            )
+
+    if is_root():
+        com_ref, v_ref, n_ref, _ = res[False]
+        com_sub, v_sub, n_sub, m_sub = res[True]
+
+        assert m_sub > 1, "expected several substeps per step"
+        assert n_sub < n_ref, "expected fewer SPH steps with substepping"
+        # the tilted spin drives a vertical velocity, which must not be lost by the substeps
+        assert abs(v_ref[2]) > 1e-3, v_ref
+        assert abs(v_sub[2] - v_ref[2]) < 1e-3 * abs(v_ref[2]), (v_sub, v_ref)
+        assert np.linalg.norm(com_sub - com_ref) < 1e-3, com_sub - com_ref
+        print("test_lense_thirring: OK")
+
+
 test_no_fast_forces()
 test_point_mass()
 test_sink()
 test_lense_thirring_restart()
 test_binary()
+test_velocity_dissipation()
+test_lense_thirring()
 
 if is_root():
     print("run_test_substepping: OK")

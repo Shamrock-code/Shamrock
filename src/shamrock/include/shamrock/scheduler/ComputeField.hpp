@@ -86,10 +86,10 @@ namespace shamrock {
             return ret;
         }
 
-        inline T compute_rank_min() {
+        inline T compute_rank_min() const {
             StackEntry stack_loc{};
             T ret = shambase::VectorProperties<T>::get_max();
-            field_data.for_each([&](u64 id, PatchDataField<T> &cfield) {
+            field_data.for_each([&](u64 id, const PatchDataField<T> &cfield) {
                 if (!cfield.is_empty()) {
                     ret = sham::min(ret, cfield.compute_min());
                 }

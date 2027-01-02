@@ -94,6 +94,7 @@
 #include "shammodels/sph/modules/SinkParticlesEvictAccretedParticles.hpp"
 #include "shammodels/sph/modules/SinkParticlesFlagAccreteHard.hpp"
 #include "shammodels/sph/modules/SinkSelfGravityHost.hpp"
+#include "shammodels/sph/modules/SubstepKickExt.hpp"
 #include "shammodels/sph/modules/Substepping.hpp"
 #include "shammodels/sph/modules/UpdateDerivs.hpp"
 #include "shammodels/sph/modules/UpdateViscosity.hpp"
@@ -1399,19 +1400,21 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
     ////////////////////////////////////////////////////////////////////////////////////////
     // leapfrog predictor with substepping of the external forces (RESPA)
     ////////////////////////////////////////////////////////////////////////////////////////
-    // Phantom's Newtonian substepping, i.e. the hybrid leapfrog of Liptai & Price (2019) with a
-    // fixed number of substeps (eq. 85), but with the velocity dependent external forces in the
-    // slow part instead of the implicit kick of eq. 83: the slow accelerations (axyz: SPH, self
-    // gravity, velocity dependent external forces) kick over the SPH half steps, the fast ones
-    // (axyz_ext: velocity independent external forces and sink gravity) are integrated with m
-    // kick drift kick substeps in between.
+    // Liptai & Price (2019) hybrid leapfrog (Sec. 6.3, eqs. 78-85) in the Newtonian limit: the
+    // slow accelerations (axyz: SPH and self gravity) kick over the SPH half steps (eqs. 78 and
+    // 84), all the external forces are integrated with m kick drift kick substeps in between. In
+    // the substeps, the velocity independent ones and the sink gravity are held by axyz_ext,
+    // while the velocity dependent ones are applied by the kicks themselves, implicitly in the
+    // first kick (eq. 79) and explicitly in the second one (eq. 83), see SubstepKickExt. As in
+    // Phantom, the external force timestep (eq. 95) only uses the velocity independent ones.
     //
     // the sinks only feel fast accelerations
     // (sink <-> gas and sink <-> sink gravity): they are kicked and drifted in the substeps with
     // the gas, and the accretion is done at the end of every substep, when gas and sinks are
     // synchronised. The sink predictor and corrector are then not used.
     //
-    // axyz_ext only holds the fast accelerations, which are not added to axyz in the corrector.
+    // axyz_ext only holds the velocity independent fast accelerations, which are not added to
+    // axyz in the corrector.
     // Without self gravity they are kept after the step, as without substepping, and reused by
     // the next one with free boundaries (see keep_substep_fast_forces and
     // reuse_substep_fast_forces). With self gravity, evolve_once resets axyz_ext after the
@@ -1521,15 +1524,56 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                 substep_dt,
                 substep_dt_half);
 
-        // v <- v + dt_ext/2 axyz_ext (eqs. 79 and 83)
-        auto make_kick = [&](const std::string &name) {
-            auto kick = solver_graph.register_node(
-                name, shammodels::common::modules::ForwardEuler<Tvec>{});
-            shambase::get_check_ref(kick).set_edges(
-                substep_dt_half,
-                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"),
-                solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
-                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("vxyz"));
+        // the velocity dependent external forces (shearing box excluded by check_config)
+        modules::LinearVelocityDependentForces<Tvec> vdep_forces{};
+        bool has_vdep_forces = false;
+        for (auto &var_force : solver_config.ext_force_config.ext_forces) {
+            using EF = typename Config::ExtForceConfig;
+            if (auto *ext_force = std::get_if<typename EF::LenseThirring>(&var_force.val)) {
+                // as in AddForceLenseThirring, with the central object at rest
+                Tscal G  = solver_config.get_constant_G();
+                Tscal c  = solver_config.get_constant_c();
+                Tscal GM = ext_force->central_mass * G;
+                vdep_forces.add_lense_thirring(
+                    ext_force->central_pos,
+                    ext_force->a_spin * GM * GM * ext_force->dir_spin / (c * c * c));
+                has_vdep_forces = true;
+            } else if (
+                auto *ext_force = std::get_if<typename EF::VelocityDissipation>(&var_force.val)) {
+                vdep_forces.eta += ext_force->eta;
+                has_vdep_forces = true;
+            }
+        }
+
+        // v <- v + dt_ext/2 (axyz_ext + a_dep(x, v)), implicit in a_dep for the first kick of the
+        // substep (eq. 79), explicit for the second one (eq. 83)
+        auto make_kick = [&](const std::string &name, bool implicit) {
+            std::shared_ptr<INode> kick;
+            if (has_vdep_forces) {
+                auto kick_ext = solver_graph.register_node(
+                    name, modules::SubstepKickExt<Tvec>{vdep_forces, implicit});
+                std::optional<std::shared_ptr<FieldRefs<u32>>> freeze_flag = std::nullopt;
+                if (has_freeze_flag_field) {
+                    freeze_flag = solver_graph.get_edge_ptr<FieldRefs<u32>>("freeze_flag");
+                }
+                shambase::get_check_ref(kick_ext).set_edges(
+                    substep_dt_half,
+                    solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+                    solver_graph.get_edge_ptr<FieldRefs<Tvec>>("xyz"),
+                    solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"),
+                    freeze_flag,
+                    solver_graph.get_edge_ptr<FieldRefs<Tvec>>("vxyz"));
+                kick = kick_ext;
+            } else {
+                auto euler = solver_graph.register_node(
+                    name, shammodels::common::modules::ForwardEuler<Tvec>{});
+                shambase::get_check_ref(euler).set_edges(
+                    substep_dt_half,
+                    solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"),
+                    solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+                    solver_graph.get_edge_ptr<FieldRefs<Tvec>>("vxyz"));
+                kick = euler;
+            }
             return kick;
         };
 
@@ -1760,13 +1804,13 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             OperationSequence(
                 "substep",
                 {
-                    make_kick("substep_kick1"),
+                    make_kick("substep_kick1", true),
                     make_sink_kick("substep_sink_kick1"),
                     drift,
                     if_sink_drift,
                     // fast accelerations at the new positions (eq. 82)
                     compute_ext_forces,
-                    make_kick("substep_kick2"),
+                    make_kick("substep_kick2", false),
                     make_sink_kick("substep_sink_kick2"),
                     accretion,
                 }));
@@ -3865,7 +3909,11 @@ void shammodels::sph::Solver<Tvec, Kern>::init_add_ext_forces_graph() {
             seq_nodes.push_back(add_axyz_ext_seq);
         }
         seq_nodes.push_back(set_has_ext_forces);
-        seq_nodes.push_back(if_has_ext_forces);
+        if (!solver_config.do_substepping()) {
+            // with substepping, the velocity dependent forces are fast: they are integrated by
+            // the substep kicks (see SubstepKickExt)
+            seq_nodes.push_back(if_has_ext_forces);
+        }
 
         auto seq = solver_graph.register_node(
             "external_forces", OperationSequence("External forces", std::move(seq_nodes)));
@@ -4888,6 +4936,20 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
             }
             need_rerun_corrector = true;
             set_cfl_multipler(get_cfl_multipler() / 2);
+
+            if (solver_config.do_substepping()) {
+                // the gas external force timestep of the next step was computed in the predictor
+                // with the previous multiplier, to which it is proportional (exact halving)
+                Tscal &dt_ext_gas = scheduler()
+                                        .synchronized_data
+                                        .template get_edge_ref<
+                                            shamrock::solvergraph::IDataEdgeSerializable<Tscal>>(
+                                            "substep_dt_ext_gas")
+                                        .data;
+                if (dt_ext_gas != shambase::get_max<Tscal>()) {
+                    dt_ext_gas /= 2;
+                }
+            }
 
             // logger::info_ln("rerun corrector ...");
         } else {

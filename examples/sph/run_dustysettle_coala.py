@@ -318,8 +318,9 @@ def compute_sj_new_j(patchdata, j):
     rho = pmass * (model.get_hfact() / np.array(hpart)) ** 3
 
     z = patchdata["xyz"][:, 2]
-    # mask to only modify particles with |z| < H
-    mask = 1 / (1 + np.exp((np.abs(z) - 1.75 * H) / (H / 16)))
+    mask = 1.0
+    # uncomment to taper the dust vertically, to only have dust in |z| < 1.75 H
+    # mask = 1 / (1 + np.exp((np.abs(z) - 1.75 * H) / (H / 16)))
 
     epsilon_target = epsilon_base * mrn_distribution.mrn_weight[j] * mask
     print(f"epsilon_target = {epsilon_target} {j}")

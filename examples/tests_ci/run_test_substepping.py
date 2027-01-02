@@ -30,9 +30,16 @@ MNRAS 485, 819, Sec. 6.3, in the Newtonian limit):
    velocity decays as exp(-eta t) without changing sign.
 10. A converging flow slowed down by velocity dissipation, with and without self gravity: the
    Cullen & Dehnen viscosity switch sees the external forces, so it stays off.
+11. A blob close to a sink: the substeps resolve the dynamical time of the innermost particle.
+12. The accelerations of the gas and of the sink in the conservation log cancel out, and the
+   gravitational wave output is the same with and without substepping.
 """
 
+import ctypes
 import os
+import re
+import sys
+import tempfile
 
 import numpy as np
 
@@ -64,7 +71,7 @@ def is_root():
     return shamrock.sys.world_rank() == 0
 
 
-def make_model(substepping, central="none"):
+def make_model(substepping, central="none", gw=False):
     """
     central: "none" (gas cube at rest-ish, no fast acceleration), "point_mass", "sink", "binary",
     "eccentric_binary" (binary of eccentricity ECC starting at the apocenter),
@@ -94,6 +101,8 @@ def make_model(substepping, central="none"):
 
     if substepping:
         cfg.set_substepping(True)
+    if gw:
+        cfg.compute_GW(True)
 
     # total blob mass ~1e-6 Msun, negligible next to the central mass (the hcp lattice has
     # sqrt(2) particles per dr^3)
@@ -600,6 +609,78 @@ def test_cd10_switch():
         print("test_cd10_switch: OK")
 
 
+################################################################################
+# 11. & 12. blob close to a sink
+################################################################################
+def capture_log(func):
+    """returns what func prints (the C++ logs included)"""
+    sys.stdout.flush()
+    with tempfile.TemporaryFile(mode="w+") as tmp:
+        saved = os.dup(1)
+        os.dup2(tmp.fileno(), 1)
+        try:
+            func()
+            sys.stdout.flush()
+            ctypes.CDLL(None).fflush(None)
+        finally:
+            os.dup2(saved, 1)
+            os.close(saved)
+        tmp.seek(0)
+        return tmp.read()
+
+
+def parse_log_values(log, name):
+    """the numbers logged as `name = (...)`"""
+    line = re.search(rf"\b{re.escape(name)} = (.*)", log).group(1)
+    return np.array([float(x) for x in re.findall(r"[-+]?\d+\.?\d*(?:e[-+]?\d+)?", line)])
+
+
+def test_sink_gas_timestep():
+    c_force, eta_sink = 0.05, 0.05  # see make_model, eta_sink is the default value
+
+    ctx, model = make_model(True, central="sink")
+    model.timestep()
+    evolve_to(model, 0.05)
+    t0 = model.get_time()
+    model.timestep()
+    dt = model.get_time() - t0
+    dic = collect(ctx)
+    if is_root():
+        r_min = np.min(np.linalg.norm(dic["xyz"] - np.array(model.get_sinks()[0]["pos"]), axis=1))
+        dt_ext = c_force * eta_sink * np.sqrt(r_min**3 / (G * CENTRAL_MASS))
+        ratio = dt / model.get_last_substep_count() / dt_ext
+        print(f"sink - gas: substep / (C_force eta_sink sqrt(r^3 / G M)) = {ratio}")
+        # 1 % for the variation of r_min during the step
+        assert ratio < 1.01, ratio
+        print("test_sink_gas_timestep: OK")
+
+
+def test_diagnostics():
+    # without net force on the gas and the sink, their accelerations cancel out
+    ctx, model = make_model(True, central="sink")
+    model.timestep()
+    evolve_to(model, 0.02)
+    log = capture_log(model.timestep)
+    dic = collect(ctx)
+    if is_root():
+        sum_a = np.linalg.norm(parse_log_values(log, "sum a"))
+        scale = model.get_particle_mass() * len(dic["xyz"]) * G * CENTRAL_MASS / R_ORBIT**2
+        print(f"conservation log: sum a / gas weight = {sum_a / scale:.2e}")
+        assert sum_a < 1e-10 * scale, (sum_a, scale)
+
+    # the zero length first step has the same particles with and without substepping
+    ddq = {}
+    for substepping in [False, True]:
+        ctx, model = make_model(substepping, central="point_mass", gw=True)
+        log = capture_log(model.timestep)
+        if is_root():
+            ddq[substepping] = parse_log_values(log, "ddq")
+            print(f"gravitational waves, substepping={substepping}: ddq={ddq[substepping]}")
+    if is_root():
+        assert np.allclose(ddq[True], ddq[False], rtol=1e-10, atol=1e-10 * np.max(ddq[False])), ddq
+        print("test_diagnostics: OK")
+
+
 test_no_fast_forces()
 test_point_mass()
 test_sink()
@@ -610,6 +691,8 @@ test_lense_thirring()
 test_eccentric_binary()
 test_strong_velocity_dissipation()
 test_cd10_switch()
+test_sink_gas_timestep()
+test_diagnostics()
 
 if is_root():
     print("run_test_substepping: OK")

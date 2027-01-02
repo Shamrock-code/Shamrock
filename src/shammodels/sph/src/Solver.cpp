@@ -63,6 +63,7 @@
 #include "shammodels/sph/modules/ComputeCFLForce.hpp"
 #include "shammodels/sph/modules/ComputeCFLNIMHD.hpp"
 #include "shammodels/sph/modules/ComputeCFLNIMHDVaryingEta.hpp"
+#include "shammodels/sph/modules/ComputeCFLSinkGas.hpp"
 #include "shammodels/sph/modules/ComputeCFLSinkSink.hpp"
 #include "shammodels/sph/modules/ComputeEos.hpp"
 #include "shammodels/sph/modules/ComputeEtaSemiConstant.hpp"
@@ -116,6 +117,7 @@
 #include "shamrock/scheduler/ReattributeDataUtility.hpp"
 #include "shamrock/scheduler/SchedulerUtility.hpp"
 #include "shamrock/scheduler/SerialPatchTree.hpp"
+#include "shamrock/solvergraph/CopyPatchDataField.hpp"
 #include "shamrock/solvergraph/CopyPatchDataFieldFromLayer.hpp"
 #include "shamrock/solvergraph/DDSharedScalar.hpp"
 #include "shamrock/solvergraph/DistributedBuffers.hpp"
@@ -1469,7 +1471,8 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                 Tscal GM = ext_force->central_mass * G;
                 vdep_forces.add_lense_thirring(
                     ext_force->central_pos,
-                    ext_force->a_spin * GM * GM * ext_force->dir_spin / (c * c * c));
+                    shammodels::common::modules::lense_thirring_spin(
+                        GM, c, ext_force->a_spin, ext_force->dir_spin));
                 has_vdep_forces = true;
             } else if (
                 auto *ext_force = std::get_if<typename EF::VelocityDissipation>(&var_force.val)) {
@@ -1539,6 +1542,28 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             }));
         shambase::get_check_ref(set_eta_phi).set_edges(substep_eta_phi);
 
+        // sink <-> gas timestep: eq. 95 alone is looser than Phantom's close to a sink, where h is
+        // not small compared to the distance to the sink
+        auto compute_dt_sink_gas = solver_graph.register_node(
+            "substep_compute_dt_sink_gas", modules::ComputeCFLSinkGas<Tvec>{});
+        shambase::get_check_ref(compute_dt_sink_gas)
+            .set_edges(
+                solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_G"),
+                substep_C_force,
+                substep_eta_phi,
+                solver_graph.get_edge_ptr<IDataEdge<Tscal>>("gpart_mass"),
+                solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("xyz"),
+                sink_pos,
+                sink_mass,
+                sync_data.get_edge_ptr<SinkScalEdge>("sink_accretion_radius"),
+                substep_dt_ext_part);
+
+        auto if_compute_dt_sink_gas = solver_graph.register_node(
+            "if_substep_compute_dt_sink_gas",
+            OperationIf("if_substep_compute_dt_sink_gas", compute_dt_sink_gas));
+        shambase::get_check_ref(if_compute_dt_sink_gas).set_edges(has_sinks);
+
         auto compute_dt_sink_sink = solver_graph.register_node(
             "substep_compute_dt_sink_sink", ComputeCFLSinkSink<Tvec>{});
         shambase::get_check_ref(compute_dt_sink_sink)
@@ -1566,7 +1591,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     "substep_compute_dt_sink_sink_body",
                     OperationSequence(
                         "substep compute dt sink sink",
-                        {set_eta_phi, compute_dt_sink_sink, cap_dt_sink_sink}))));
+                        {compute_dt_sink_sink, cap_dt_sink_sink}))));
         shambase::get_check_ref(if_compute_dt_sink_sink).set_edges(has_sinks);
 
         auto compute_dt_ext_cfl = solver_graph.register_node(
@@ -1574,8 +1599,10 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             OperationSequence(
                 "substep compute dt ext",
                 {set_C_force,
+                 set_eta_phi,
                  reset_dt_ext_part,
                  compute_dt_ext_part,
+                 if_compute_dt_sink_gas,
                  reduce_dt_ext_gas,
                  limit_dt_ext_dissipation,
                  if_compute_dt_sink_sink}));
@@ -1657,9 +1684,9 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             return kick;
         };
 
-        if (solver_config.has_axyz_in_ghost()) {
-            // d(div v)/dt needs the total acceleration, while axyz only holds the slow one: store
-            // the fast one after the substeps (see communicate_merge_ghosts_fields)
+        {
+            // d(div v)/dt and the diagnostics need the total acceleration, while axyz only holds
+            // the slow one: store the fast one after the substeps, to be added to axyz
             auto compute_axyz_fast = solver_graph.register_node(
                 "substep_compute_axyz_fast_body",
                 modules::SubstepFastAcceleration<Tvec>{vdep_forces});
@@ -1683,6 +1710,28 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                 OperationSequence(
                     "substep compute axyz_fast",
                     {solver_graph.get_node_ptr_base("attach_axyz_ext"), compute_axyz_fast}));
+
+            auto axyz_total = solver_graph.register_edge(
+                "substep_axyz_total", Field<Tvec>(1, "axyz_total", "\\mathbf{a}_{\\rm total}"));
+
+            auto copy_axyz
+                = solver_graph.register_node("substep_copy_axyz_total", CopyPatchDataField<Tvec>{});
+            shambase::get_check_ref(copy_axyz).set_edges(
+                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz"), axyz_total);
+
+            auto add_axyz_fast
+                = solver_graph.register_node("substep_add_axyz_fast", NodeXPY<Tvec>{1});
+            shambase::get_check_ref(add_axyz_fast)
+                .set_edges(
+                    solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+                    solver_graph.get_edge_ptr<Field<Tvec>>("substep_axyz_fast"),
+                    axyz_total);
+
+            solver_graph.register_node(
+                "substep_compute_axyz_total",
+                OperationSequence(
+                    "substep compute axyz_total",
+                    {solver_graph.get_node_ptr_base("attach_axyz"), copy_axyz, add_axyz_fast}));
         }
 
         // x <- x + dt_ext v (eq. 81)
@@ -3131,30 +3180,18 @@ void shammodels::sph::Solver<Tvec, Kern>::communicate_merge_ghosts_fields() {
     shamrock::solvergraph::Field<Tscal> &omega    = shambase::get_check_ref(storage.omega);
 
     // The acceleration in the ghosts is used for d(div v)/dt, which needs the total acceleration.
-    // With substepping axyz only holds the slow one, so send axyz + axyz_fast instead.
+    // With substepping axyz only holds the slow one, so send axyz_total instead.
     const bool ghost_axyz_total
         = solver_config.has_axyz_in_ghost() && solver_config.do_substepping();
-    shambase::DistributedData<PatchDataField<Tvec>> axyz_total{};
     if (ghost_axyz_total) {
-        auto &axyz_fast
-            = storage.solver_graph.template get_edge_ref<shamrock::solvergraph::Field<Tvec>>(
-                "substep_axyz_fast");
-        auto &q = shamsys::instance::get_compute_scheduler().get_queue();
-        scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
-            PatchDataField<Tvec> a_tot = pdat.get_field<Tvec>(iaxyz).duplicate();
-            sham::kernel_call(
-                q,
-                sham::MultiRef{axyz_fast.get(p.id_patch).get_buf()},
-                sham::MultiRef{a_tot.get_buf()},
-                pdat.get_obj_cnt(),
-                [](u32 i, const Tvec *__restrict a_fast, Tvec *__restrict a) {
-                    a[i] += a_fast[i];
-                });
-            axyz_total.add_obj(p.id_patch, std::move(a_tot));
-        });
+        storage.solver_graph.get_node_ref_base("substep_compute_axyz_total").evaluate();
     }
     auto get_axyz_src = [&](u64 id_patch, PatchDataLayer &pdat) -> PatchDataField<Tvec> & {
-        return ghost_axyz_total ? axyz_total.get(id_patch) : pdat.get_field<Tvec>(iaxyz);
+        return ghost_axyz_total ? storage.solver_graph
+                                      .template get_edge_ref<shamrock::solvergraph::Field<Tvec>>(
+                                          "substep_axyz_total")
+                                      .get(id_patch)
+                                : pdat.get_field<Tvec>(iaxyz);
     };
 
     auto pdat_interf = ghost_handle.template build_interface_native<PatchDataLayer>(
@@ -4494,9 +4531,7 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
     sph_prestep(t_current, dt);
 
     if (solver_config.do_substepping()) {
-        if (solver_config.has_axyz_in_ghost()) {
-            storage.solver_graph.get_node_ref_base("substep_compute_axyz_fast").evaluate();
-        }
+        storage.solver_graph.get_node_ref_base("substep_compute_axyz_fast").evaluate();
         if (!keep_substep_fast_forces()) {
             // the fast accelerations were integrated by the substeps of the predictor, axyz_ext
             // now only receives self gravity for the corrector
@@ -4762,6 +4797,11 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
 
         update_derivs(dt);
 
+        if (solver_config.do_substepping()) {
+            // total acceleration for the gravitational waves and the conservation check
+            storage.solver_graph.get_node_ref_base("substep_compute_axyz_total").evaluate();
+        }
+
         ////////////////////////////////////////////////////////////////////////////////////////
         // Gravitational Wave emission
         ////////////////////////////////////////////////////////////////////////////////////////
@@ -4805,11 +4845,19 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
             auto hx     = IDataEdge<typename GW::Th>::make_shared("hx", "h_x");
             auto hp     = IDataEdge<typename GW::Th>::make_shared("hp", "h_+");
 
+            // with substepping axyz does not contain the external forces
+            std::shared_ptr<shamrock::solvergraph::IFieldSpan<Tvec>> spans_accel
+                = storage.solver_graph.template get_edge_ptr<FieldRefs<Tvec>>("axyz");
+            if (solver_config.do_substepping()) {
+                spans_accel
+                    = storage.solver_graph.template get_edge_ptr<Field<Tvec>>("substep_axyz_total");
+            }
+
             GW node_computeGW{};
             node_computeGW.set_edges(
                 storage.solver_graph.template get_edge_ptr<FieldRefs<Tvec>>("xyz"),
                 storage.solver_graph.template get_edge_ptr<FieldRefs<Tvec>>("vxyz"),
-                storage.solver_graph.template get_edge_ptr<FieldRefs<Tvec>>("axyz"),
+                spans_accel,
                 spans_masses,
                 spans_accel_ext,
                 central_pos,

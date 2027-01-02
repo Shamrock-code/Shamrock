@@ -21,6 +21,7 @@
 #include "shambackends/kernel_call_distrib.hpp"
 #include "shambackends/math.hpp"
 #include "shambackends/vec.hpp"
+#include "shammodels/common/modules/AddForceLenseThirring.hpp"
 #include "shamrock/solvergraph/IFieldSpan.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamsolvergraph/edge/IDataEdge.hpp"
@@ -70,13 +71,8 @@ namespace shammodels::sph::modules {
         inline Tvec omega(Tvec x) const {
             Tvec ret = {0, 0, 0};
             for (u32 i = 0; i < lense_thirring_count; i++) {
-                Tvec r_a       = x - central_pos[i];
-                Tvec S         = spin[i];
-                Tscal abs_ra   = sycl::length(r_a);
-                Tscal abs_ra_2 = abs_ra * abs_ra;
-                Tscal abs_ra_3 = abs_ra_2 * abs_ra;
-                Tscal abs_ra_5 = abs_ra_2 * abs_ra_2 * abs_ra;
-                ret += (S * (2 / abs_ra_3)) - (6 * sham::dot(S, r_a) * r_a) / abs_ra_5;
+                ret += shammodels::common::modules::lense_thirring_omega(
+                    x - central_pos[i], spin[i]);
             }
             return ret;
         }

@@ -30,7 +30,8 @@ namespace sham::details {
     TrackedUSMPtr<target> acquire_usm_ptr(
         size_t size,
         const std::shared_ptr<DeviceScheduler> &dev_sched,
-        std::optional<size_t> alignment) {
+        std::optional<size_t> alignment,
+        [[maybe_unused]] u32 pool_id) {
 
         __shamrock_stack_entry();
 
@@ -42,7 +43,7 @@ namespace sham::details {
     }
 
     template<USMKindTarget target>
-    void release_usm_ptr(TrackedUSMPtr<target> &&tracked_ptr) {
+    void release_usm_ptr(TrackedUSMPtr<target> &&tracked_ptr, [[maybe_unused]] u32 pool_id) {
 
         __shamrock_stack_entry();
 
@@ -52,15 +53,15 @@ namespace sham::details {
 
 #ifndef DOXYGEN
     template TrackedUSMPtr<device> acquire_usm_ptr<device>(
-        size_t, const DeviceScheduler_ptr &, std::optional<size_t>);
+        size_t, const DeviceScheduler_ptr &, std::optional<size_t>, u32);
     template TrackedUSMPtr<shared> acquire_usm_ptr<shared>(
-        size_t, const DeviceScheduler_ptr &, std::optional<size_t>);
+        size_t, const DeviceScheduler_ptr &, std::optional<size_t>, u32);
     template TrackedUSMPtr<host> acquire_usm_ptr<host>(
-        size_t, const DeviceScheduler_ptr &, std::optional<size_t>);
+        size_t, const DeviceScheduler_ptr &, std::optional<size_t>, u32);
 
-    template void release_usm_ptr<device>(TrackedUSMPtr<device> &&tracked_ptr);
-    template void release_usm_ptr<shared>(TrackedUSMPtr<shared> &&tracked_ptr);
-    template void release_usm_ptr<host>(TrackedUSMPtr<host> &&tracked_ptr);
+    template void release_usm_ptr<device>(TrackedUSMPtr<device> &&tracked_ptr, u32 pool_id);
+    template void release_usm_ptr<shared>(TrackedUSMPtr<shared> &&tracked_ptr, u32 pool_id);
+    template void release_usm_ptr<host>(TrackedUSMPtr<host> &&tracked_ptr, u32 pool_id);
 #endif
 
 } // namespace sham::details

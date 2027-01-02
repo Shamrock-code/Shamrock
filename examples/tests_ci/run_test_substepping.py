@@ -24,6 +24,8 @@ MNRAS 485, 819, Sec. 6.3, in the Newtonian limit):
 7. A blob orbiting a spinning black hole (G = c = M = 1) whose spin is tilted out of the orbital
    plane: the Lense-Thirring force builds a vertical velocity, and the run matches the one without
    substepping.
+8. An eccentric binary of sinks (e = 0.8): a SPH step covers a large part of the orbit, so the
+   substeps must get shorter at the pericenter for the orbit to be conserved.
 """
 
 import os
@@ -46,6 +48,7 @@ G = ucte.G()
 
 CENTRAL_MASS = 1.0
 R_ORBIT = 1.0
+ECC = 0.8  # eccentricity of the eccentric binary
 A_BINARY = 0.1  # binary period 2 pi sqrt(A^3 / (G M)) ~ 0.0316 yr
 BLOB_HALF_SIZE = 0.05
 DR = 0.012
@@ -60,6 +63,7 @@ def is_root():
 def make_model(substepping, central="none"):
     """
     central: "none" (gas cube at rest-ish, no fast acceleration), "point_mass", "sink", "binary",
+    "eccentric_binary" (binary of eccentricity ECC starting at the apocenter),
     "lense_thirring" (Lense-Thirring + velocity dissipation, i.e. velocity dependent forces)
     """
     ctx = shamrock.Context()
@@ -135,6 +139,17 @@ def make_model(substepping, central="none"):
         m_bin = 0.5 * CENTRAL_MASS
         model.add_sink(m_bin, (0.5 * A_BINARY, 0.0, 0.0), (0.0, v_bin, 0.0), 0.005)
         model.add_sink(m_bin, (-0.5 * A_BINARY, 0.0, 0.0), (0.0, -v_bin, 0.0), 0.005)
+
+    elif central == "eccentric_binary":
+        r_apo = A_BINARY * (1 + ECC)
+        v_apo = np.sqrt(G * CENTRAL_MASS * (1 - ECC) / r_apo)
+        for sign in [1.0, -1.0]:
+            model.add_sink(
+                0.5 * CENTRAL_MASS,
+                (sign * 0.5 * r_apo, 0.0, 0.0),
+                (0.0, sign * 0.5 * v_apo, 0.0),
+                0.001,
+            )
 
     return ctx, model
 
@@ -480,6 +495,34 @@ def test_lense_thirring():
         print("test_lense_thirring: OK")
 
 
+################################################################################
+# 8. eccentric binary: the substeps must follow the sink <-> sink timestep within a SPH step
+################################################################################
+def test_eccentric_binary():
+    GM = G * CENTRAL_MASS
+    period = 2 * np.pi * np.sqrt(A_BINARY**3 / GM)
+
+    ctx, model = make_model(True, central="eccentric_binary")
+    model.set_cfl_force(0.25)
+    model.timestep()  # zero length first step
+    n_steps, max_substeps = evolve_to(model, 3 * period)
+
+    s = model.get_sinks()
+    r = np.array(s[0]["pos"]) - np.array(s[1]["pos"])
+    v = np.array(s[0]["velocity"]) - np.array(s[1]["velocity"])
+    a = -GM / (np.dot(v, v) - 2 * GM / np.linalg.norm(r))
+    err = abs(a / A_BINARY - 1)
+    if is_root():
+        print(
+            f"eccentric binary: n_steps={n_steps}, max_substeps={max_substeps}, "
+            f"semi-major axis error={err:.2e}"
+        )
+        assert max_substeps > 1, "expected several substeps per step"
+        # ~5e-3 with a number of substeps fixed at the beginning of the SPH steps
+        assert err < 2e-4, err
+        print("test_eccentric_binary: OK")
+
+
 test_no_fast_forces()
 test_point_mass()
 test_sink()
@@ -487,6 +530,7 @@ test_lense_thirring_restart()
 test_binary()
 test_velocity_dissipation()
 test_lense_thirring()
+test_eccentric_binary()
 
 if is_root():
     print("run_test_substepping: OK")

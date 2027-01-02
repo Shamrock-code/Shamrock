@@ -100,7 +100,8 @@ namespace shammodels::sph {
         /// Whether the substepping is enabled
         bool enabled = false;
 
-        /// Maximum number of substeps per SPH step, the step throws above
+        /// Maximum number of substeps per SPH step, estimated with the external force timestep at
+        /// the beginning of the step (caps the SPH timestep, the step throws above)
         u32 max_substeps = 10000;
     };
 
@@ -724,7 +725,7 @@ struct shammodels::sph::SolverConfig {
      * @brief Enable or disable the substepping of the external forces
      *
      * @param enabled Whether to substep the external forces
-     * @param max_substeps Maximum number of substeps per SPH step
+     * @param max_substeps Maximum number of substeps per SPH step (see SubsteppingConfig)
      */
     inline void set_substepping(bool enabled, u32 max_substeps = 10000) {
         substepping_config = {enabled, max_substeps};

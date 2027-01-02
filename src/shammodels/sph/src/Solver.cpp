@@ -141,9 +141,9 @@
 #include "shamsolvergraph/node/NodeFreeAlloc.hpp"
 #include "shamsolvergraph/node/NodeMapEdge.hpp"
 #include "shamsolvergraph/node/NodeSetEdge.hpp"
-#include "shamsolvergraph/node/OperationFor.hpp"
 #include "shamsolvergraph/node/OperationIf.hpp"
 #include "shamsolvergraph/node/OperationSequence.hpp"
+#include "shamsolvergraph/node/OperationWhile.hpp"
 #include "shamsys/NodeInstance.hpp"
 #include "shamsys/legacy/log.hpp"
 #include "shamsys/system_metrics.hpp"
@@ -346,8 +346,8 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         ensure_cfl_detail_edge("sink_sink", "sink-sink");
     }
 
-    // sink sink and gas external force timesteps of the last step, which limit the substeps of
-    // the next one (the maximum stands for unset)
+    // sink sink and gas external force timesteps at the end of the last substep, which limit the
+    // first substep of the next step (the maximum stands for unset)
     if (solver_config.do_substepping()) {
         ensure_sync_edge(
             "substep_dt_sink_sink", "\\Delta t_{\\rm sink-sink}", shambase::get_max<Tscal>());
@@ -1402,8 +1402,10 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
     ////////////////////////////////////////////////////////////////////////////////////////
     // Liptai & Price (2019) hybrid leapfrog (Sec. 6.3, eqs. 78-85) in the Newtonian limit: the
     // slow accelerations (axyz: SPH and self gravity) kick over the SPH half steps (eqs. 78 and
-    // 84), all the external forces are integrated with m kick drift kick substeps in between. In
-    // the substeps, the velocity independent ones and the sink gravity are held by axyz_ext,
+    // 84), all the external forces are integrated with kick drift kick substeps in between. As in
+    // Phantom, the length of the substeps is updated after every one of them (the number of
+    // substeps m is fixed in the paper), see SubstepComputeDt.
+    // In the substeps, the velocity independent ones and the sink gravity are held by axyz_ext,
     // while the velocity dependent ones are applied by the kicks themselves, implicitly in the
     // first kick (eq. 79) and explicitly in the second one (eq. 83), see SubstepKickExt. As in
     // Phantom, the external force timestep (eq. 95) only uses the velocity independent ones.
@@ -1427,6 +1429,10 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             "substep_dt", IDataEdge<Tscal>("dt_ext", "\\Delta t_{\\rm ext}"));
         auto substep_dt_half = solver_graph.register_edge(
             "substep_dt_half", IDataEdge<Tscal>("dt_ext_half", "\\frac{\\Delta t_{\\rm ext}}{2}"));
+        auto substep_time_left = solver_graph.register_edge(
+            "substep_time_left", IDataEdge<Tscal>("time_left", "t_{\\rm left}"));
+        auto substep_continue = solver_graph.register_edge(
+            "substep_continue", IDataEdge<bool>("continue", "\\mathrm{continue}"));
         auto substep_C_force = solver_graph.register_edge(
             "substep_C_force", IDataEdge<Tscal>("C_force", "C_{\\rm force}"));
 
@@ -1434,9 +1440,8 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         auto set_C_force = solver_graph.register_node(
             "substep_set_C_force",
             NodeMapEdge<IDataEdge<Tscal>, IDataEdge<Tscal>>{
-                [cfl_force = solver_config.cfl_config.cfl_force](
-                    const IDataEdge<Tscal> &cfl_multiplier, IDataEdge<Tscal> &C_force) {
-                    C_force.data = cfl_force * cfl_multiplier.data;
+                [&](const IDataEdge<Tscal> &cfl_multiplier, IDataEdge<Tscal> &C_force) {
+                    C_force.data = solver_config.cfl_config.cfl_force * cfl_multiplier.data;
                 }});
         shambase::get_check_ref(set_C_force)
             .set_edges(sync_data.get_edge_ptr<IDataEdge<Tscal>>("cfl_multiplier"), substep_C_force);
@@ -1451,8 +1456,8 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         auto sink_acc_ext  = sync_data.get_edge_ptr<SinkVecEdge>("sink_acc_ext");
         auto sink_mass     = sync_data.get_edge_ptr<SinkScalEdge>("sink_mass");
 
-        // eq. 95 for the gas with the fast accelerations at the end of the substeps, stored for the
-        // next step in a synchronized edge: the end of step timestep and a restart then see the
+        // eq. 95 for the gas with the fast accelerations at the end of each substep, stored in a
+        // synchronized edge: the end of step timestep, the next step and a restart then see the
         // same value
         auto substep_dt_ext_gas  = sync_data.get_edge_ptr<IDataEdge<Tscal>>("substep_dt_ext_gas");
         auto substep_dt_ext_part = solver_graph.register_edge(
@@ -1486,11 +1491,57 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
         shambase::get_check_ref(reduce_dt_ext_gas)
             .set_edges(substep_dt_ext_part, substep_dt_ext_gas);
 
-        auto compute_dt_ext_gas = solver_graph.register_node(
-            "substep_compute_dt_ext_gas",
+        // sink <-> sink timestep, also capped to the maximum (a single sink has no limit)
+        auto substep_dt_sink_sink
+            = sync_data.get_edge_ptr<IDataEdge<Tscal>>("substep_dt_sink_sink");
+        auto substep_eta_phi = solver_graph.register_edge(
+            "substep_eta_phi", IDataEdge<Tscal>("eta_phi", "\\eta_{\\phi}"));
+
+        auto set_eta_phi = solver_graph.register_node(
+            "substep_set_eta_phi", NodeSetEdge<IDataEdge<Tscal>>([&](IDataEdge<Tscal> &eta_phi) {
+                eta_phi.data = solver_config.cfl_config.eta_sink;
+            }));
+        shambase::get_check_ref(set_eta_phi).set_edges(substep_eta_phi);
+
+        auto compute_dt_sink_sink = solver_graph.register_node(
+            "substep_compute_dt_sink_sink", ComputeCFLSinkSink<Tvec>{});
+        shambase::get_check_ref(compute_dt_sink_sink)
+            .set_edges(
+                solver_graph.get_edge_ptr<IDataEdge<Tscal>>("sink_ext_force_G"),
+                substep_C_force,
+                substep_eta_phi,
+                sink_pos,
+                sink_mass,
+                sink_acc_ext,
+                substep_dt_sink_sink);
+
+        auto cap_dt_sink_sink = solver_graph.register_node(
+            "substep_cap_dt_sink_sink",
+            NodeSetEdge<IDataEdge<Tscal>>([](IDataEdge<Tscal> &dt_sink_sink) {
+                dt_sink_sink.data = sham::min(dt_sink_sink.data, shambase::get_max<Tscal>());
+            }));
+        shambase::get_check_ref(cap_dt_sink_sink).set_edges(substep_dt_sink_sink);
+
+        auto if_compute_dt_sink_sink = solver_graph.register_node(
+            "if_substep_compute_dt_sink_sink",
+            OperationIf(
+                "if_substep_compute_dt_sink_sink",
+                solver_graph.register_node(
+                    "substep_compute_dt_sink_sink_body",
+                    OperationSequence(
+                        "substep compute dt sink sink",
+                        {set_eta_phi, compute_dt_sink_sink, cap_dt_sink_sink}))));
+        shambase::get_check_ref(if_compute_dt_sink_sink).set_edges(has_sinks);
+
+        auto compute_dt_ext_cfl = solver_graph.register_node(
+            "substep_compute_dt_ext_cfl",
             OperationSequence(
-                "substep compute dt ext gas",
-                {set_C_force, reset_dt_ext_part, compute_dt_ext_part, reduce_dt_ext_gas}));
+                "substep compute dt ext",
+                {set_C_force,
+                 reset_dt_ext_part,
+                 compute_dt_ext_part,
+                 reduce_dt_ext_gas,
+                 if_compute_dt_sink_sink}));
 
         // without a value from the previous step (first step, restart from a dump without
         // substepping), compute it at the beginning of the step
@@ -1507,20 +1558,33 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             .set_edges(substep_dt_ext_gas, substep_dt_ext_gas_unset);
         auto if_dt_ext_gas_unset = solver_graph.register_node(
             "if_substep_dt_ext_gas_unset",
-            OperationIf("if_substep_dt_ext_gas_unset", compute_dt_ext_gas));
+            OperationIf("if_substep_dt_ext_gas_unset", compute_dt_ext_cfl));
         shambase::get_check_ref(if_dt_ext_gas_unset).set_edges(substep_dt_ext_gas_unset);
 
-        // bounded by the sink <-> sink timestep as Phantom's dtextforce, both computed at the end
-        // of the previous step, which caps the SPH timestep at max_substeps times their minimum
-        auto compute_count = solver_graph.register_node(
-            "substep_compute_count",
-            modules::SubstepComputeCount<Tscal>{solver_config.substepping_config.max_substeps});
-        shambase::get_check_ref(compute_count)
+        // the end of the previous step caps the SPH timestep at max_substeps times the minimum of
+        // the gas and sink <-> sink timesteps
+        auto begin_substeps = solver_graph.register_node(
+            "substep_begin",
+            modules::SubstepBegin<Tscal>{solver_config.substepping_config.max_substeps});
+        shambase::get_check_ref(begin_substeps)
             .set_edges(
                 sync_data.get_edge_ptr<IDataEdge<Tscal>>("dt"),
                 substep_dt_ext_gas,
-                sync_data.get_edge_ptr<IDataEdge<Tscal>>("substep_dt_sink_sink"),
+                substep_dt_sink_sink,
+                substep_time_left,
                 substep_count,
+                substep_continue);
+
+        // length of the next substep
+        auto compute_substep_dt
+            = solver_graph.register_node("substep_compute_dt", modules::SubstepComputeDt<Tscal>{});
+        shambase::get_check_ref(compute_substep_dt)
+            .set_edges(
+                substep_dt_ext_gas,
+                substep_dt_sink_sink,
+                substep_time_left,
+                substep_count,
+                substep_continue,
                 substep_dt,
                 substep_dt_half);
 
@@ -1804,6 +1868,7 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             OperationSequence(
                 "substep",
                 {
+                    compute_substep_dt,
                     make_kick("substep_kick1", true),
                     make_sink_kick("substep_sink_kick1"),
                     drift,
@@ -1813,11 +1878,13 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     make_kick("substep_kick2", false),
                     make_sink_kick("substep_sink_kick2"),
                     accretion,
+                    // for the next substep, or the next step
+                    compute_dt_ext_cfl,
                 }));
 
         auto substep_loop
-            = solver_graph.register_node("substep_loop", OperationFor("substep loop", substep));
-        shambase::get_check_ref(substep_loop).set_edges(substep_count);
+            = solver_graph.register_node("substep_loop", OperationWhile("substep loop", substep));
+        shambase::get_check_ref(substep_loop).set_edges(substep_continue);
 
         solver_graph.register_node(
             "leapfrog predictor substepping",
@@ -1833,12 +1900,10 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                     set_dt_ext_gas_unset,
                     if_dt_ext_gas_unset,
                     // before anything is advanced, as it may throw
-                    compute_count,
+                    begin_substeps,
                     // eq. 78, and the predictor half step of the other fields
                     solver_graph.get_node_ptr_base("half_step1"),
                     substep_loop,
-                    // for the next step
-                    compute_dt_ext_gas,
                     // prediction of the velocity at the end of the step for the corrector
                     solver_graph.get_node_ptr_base("half_step2"),
                 }));
@@ -4938,16 +5003,18 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
             set_cfl_multipler(get_cfl_multipler() / 2);
 
             if (solver_config.do_substepping()) {
-                // the gas external force timestep of the next step was computed in the predictor
-                // with the previous multiplier, to which it is proportional (exact halving)
-                Tscal &dt_ext_gas = scheduler()
-                                        .synchronized_data
-                                        .template get_edge_ref<
-                                            shamrock::solvergraph::IDataEdgeSerializable<Tscal>>(
-                                            "substep_dt_ext_gas")
-                                        .data;
-                if (dt_ext_gas != shambase::get_max<Tscal>()) {
-                    dt_ext_gas /= 2;
+                // the external force timesteps of the next step were computed in the predictor
+                // with the previous multiplier, to which they are proportional (exact halving)
+                for (const char *name : {"substep_dt_ext_gas", "substep_dt_sink_sink"}) {
+                    Tscal &dt_ext
+                        = scheduler()
+                              .synchronized_data
+                              .template get_edge_ref<
+                                  shamrock::solvergraph::IDataEdgeSerializable<Tscal>>(name)
+                              .data;
+                    if (dt_ext != shambase::get_max<Tscal>()) {
+                        dt_ext /= 2;
+                    }
                 }
             }
 
@@ -5484,10 +5551,9 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
 
             auto &sync = scheduler().synchronized_data;
             auto &pos  = get_sink_pos<Tvec>(sync);
-            if (solver_config.do_substepping()) {
-                set_cfl_dt_edge_value("substep_dt_sink_sink", shambase::get_max<Tscal>());
-            }
-            if (!pos.empty()) {
+            // with substepping, the sinks are integrated within the substeps: their timestep limits
+            // the substeps rather than the SPH timestep
+            if (!pos.empty() && !solver_config.do_substepping()) {
                 // sink sink CFL
 
                 std::shared_ptr<shamrock::solvergraph::IDataEdge<Tscal>> G_edge
@@ -5513,20 +5579,13 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
                     sink_sink_cfl);
                 compute_cfl_sink_sink.evaluate();
 
-                if (solver_config.do_substepping()) {
-                    // the sinks are integrated within the substeps: their timestep limits the
-                    // substeps of the next step rather than the SPH timestep
-                    set_cfl_dt_edge_value(
-                        "substep_dt_sink_sink",
-                        sham::min(sink_sink_cfl->data, shambase::get_max<Tscal>()));
-                } else {
-                    cfl_detail.push_back({"sink_sink", sink_sink_cfl->data});
-                }
+                cfl_detail.push_back({"sink_sink", sink_sink_cfl->data});
             }
 
             if (solver_config.do_substepping()) {
-                // the next step can not need more than max_substeps substeps: same expression as
-                // in SubstepComputeCount, with the values that it will use
+                // the next step can not need more than max_substeps substeps with the external
+                // force timestep at its beginning: same expression as in SubstepBegin, with the
+                // values that it will use
                 auto get_sync_value = [&](const std::string &name) {
                     return sync
                         .template get_edge_ref<shamrock::solvergraph::IDataEdgeSerializable<Tscal>>(
@@ -5536,24 +5595,6 @@ shammodels::sph::TimestepLog shammodels::sph::Solver<Tvec, Kern>::evolve_once() 
                 Tscal dt_ext_cfl = sham::min(
                     get_sync_value("substep_dt_ext_gas"), get_sync_value("substep_dt_sink_sink"));
 
-                // m is fixed for the whole step (eq. 85) from the accelerations at its beginning:
-                // warn if the substeps were longer than allowed by the accelerations at its end
-                Tscal substep_dt
-                    = storage.solver_graph
-                          .template get_edge_ref<shamrock::solvergraph::IDataEdge<Tscal>>(
-                              "substep_dt")
-                          .data;
-                if (substep_dt > dt_ext_cfl && shamcomm::world_rank() == 0) {
-                    logger::warn_ln(
-                        "sph::Substepping",
-                        sham::format(
-                            "the substeps (dt = {}) were {:.3f} times the external force "
-                            "timestep at the end of the step ({}): the accelerations increased "
-                            "during the step",
-                            substep_dt,
-                            substep_dt / dt_ext_cfl,
-                            dt_ext_cfl));
-                }
                 cfl_detail.push_back(
                     {"max_substeps",
                      sham::min(

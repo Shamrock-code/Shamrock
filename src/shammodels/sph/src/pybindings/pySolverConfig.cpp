@@ -578,14 +578,14 @@ namespace shammodels::sph::pybindings {
             R"==(
     Enable or disable the substepping of the external forces (experimental).
 
-    Implements the hybrid leapfrog of Liptai & Price (2019, MNRAS 485, 819, Sec. 6.3) in the Newtonian limit, with a fixed number of equal substeps per SPH step. All the external forces (fast accelerations) are integrated over the substeps, the velocity dependent ones (Lense-Thirring, velocity dissipation) with an implicit first kick and an explicit second kick, while the SPH and self gravity forces (slow accelerations) are integrated with the SPH timestep, which does not account for the fast accelerations. As in Phantom, the substep length is set by the velocity independent external forces and by the sinks. As in Phantom, the sink particles only feel fast accelerations and are integrated within the substeps, where the accretion is done. With self gravity, the ``axyz_ext`` field holds only the self gravity after a step, instead of the external forces and the self gravity. Not compatible with the shearing box.
+    Implements the hybrid leapfrog of Liptai & Price (2019, MNRAS 485, 819, Sec. 6.3) in the Newtonian limit. As in Phantom, the length of the substeps is updated after every one of them. All the external forces (fast accelerations) are integrated over the substeps, the velocity dependent ones (Lense-Thirring, velocity dissipation) with an implicit first kick and an explicit second kick, while the SPH and self gravity forces (slow accelerations) are integrated with the SPH timestep, which does not account for the fast accelerations. As in Phantom, the substep length is set by the velocity independent external forces and by the sinks. As in Phantom, the sink particles only feel fast accelerations and are integrated within the substeps, where the accretion is done. With self gravity, the ``axyz_ext`` field holds only the self gravity after a step, instead of the external forces and the self gravity. Not compatible with the shearing box.
 
     Parameters
     ----------
     enabled : bool
         Whether to substep the external forces.
     max_substeps : int
-        Maximum number of substeps per SPH step, which caps the SPH timestep (a timestep set by hand that would need more throws).
+        Maximum number of substeps per SPH step, estimated with the external force timestep at the beginning of the step, which caps the SPH timestep (a timestep set by hand that would need more throws). More substeps may be done if the external force timestep decreases during the step.
 )==");
         config_cls.def(
             "add_kill_sphere",

@@ -40,38 +40,43 @@ class SerialPatchTree {
 
     using PatchTree = shamrock::scheduler::PatchTree;
 
-    // TODO use unique pointer instead
     u32 root_count = 0;
-    std::unique_ptr<sycl::buffer<PtNode>> serial_tree_buf;
-    std::unique_ptr<sycl::buffer<u64>> linked_patch_ids_buf;
+    /// Device copy of the serial tree (empty if not attached, see attach_buf)
+    sham::DeviceBuffer<PtNode> serial_tree_buf;
+    /// Device copy of the linked patch ids (empty if not attached, see attach_buf)
+    sham::DeviceBuffer<u64> linked_patch_ids_buf;
 
     inline void attach_buf() {
-        if (bool(serial_tree_buf))
+        if (!serial_tree_buf.is_empty())
             throw shambase::make_except_with_loc<std::runtime_error>(
                 "serial_tree_buf is already allocated");
-        if (bool(linked_patch_ids_buf))
+        if (!linked_patch_ids_buf.is_empty())
             throw shambase::make_except_with_loc<std::runtime_error>(
                 "linked_patch_ids_buf is already allocated");
 
-        serial_tree_buf
-            = std::make_unique<sycl::buffer<PtNode>>(serial_tree.data(), serial_tree.size());
-        linked_patch_ids_buf
-            = std::make_unique<sycl::buffer<u64>>(linked_patch_ids.data(), linked_patch_ids.size());
+        serial_tree_buf.resize_discard_data(serial_tree.size());
+        serial_tree_buf.copy_from_stdvec(serial_tree);
+        linked_patch_ids_buf.resize_discard_data(linked_patch_ids.size());
+        linked_patch_ids_buf.copy_from_stdvec(linked_patch_ids);
     }
 
     inline void detach_buf() {
-        if (!bool(serial_tree_buf))
-            throw shambase::make_except_with_loc<std::runtime_error>(
-                "serial_tree_buf wasn't allocated");
-        if (!bool(linked_patch_ids_buf))
-            throw shambase::make_except_with_loc<std::runtime_error>(
-                "linked_patch_ids_buf wasn't allocated");
+        check_buf_attached();
 
-        serial_tree_buf.reset();
-        linked_patch_ids_buf.reset();
+        serial_tree_buf.free_alloc();
+        linked_patch_ids_buf.free_alloc();
     }
 
     private:
+    inline void check_buf_attached() const {
+        if (serial_tree_buf.is_empty())
+            throw shambase::make_except_with_loc<std::runtime_error>(
+                "serial_tree_buf wasn't allocated");
+        if (linked_patch_ids_buf.is_empty())
+            throw shambase::make_except_with_loc<std::runtime_error>(
+                "linked_patch_ids_buf wasn't allocated");
+    }
+
     u32 level_count = 0;
 
     std::vector<PtNode> serial_tree;
@@ -105,7 +110,8 @@ class SerialPatchTree {
     inline SerialPatchTree(
         PatchTree &ptree,
         const shamrock::patch::PatchCoordTransform<fp_prec_vec> box_transform,
-        const sham::DeviceScheduler_ptr &dev_sched) {
+        const sham::DeviceScheduler_ptr &dev_sched)
+        : serial_tree_buf(0, dev_sched), linked_patch_ids_buf(0, dev_sched) {
         StackEntry stack_loc{};
         build_from_patch_tree(ptree, box_transform);
     }
@@ -207,14 +213,15 @@ class SerialPatchTree {
         Func &&reducer) {
         __shamrock_stack_entry();
 
+        check_buf_attached();
+
         const u32 node_count = get_element_count();
 
         // init reduction
         std::vector<T> init_values(node_count);
         {
             __shamrock_stack_entry();
-            sycl::host_accessor lpid{
-                shambase::get_check_ref(linked_patch_ids_buf), sycl::read_only};
+            const std::vector<u64> &lpid = linked_patch_ids;
 
 #pragma omp parallel for
             for (u64 idx = 0; idx < node_count; idx++) {
@@ -232,14 +239,11 @@ class SerialPatchTree {
         for (u32 level = 0; level < end_loop; level++) {
             sham::kernel_call_hndl(
                 dev_sched->get_queue(),
-                sham::MultiRef{},
+                sham::MultiRef{serial_tree_buf},
                 sham::MultiRef{ptfield.internal_buf},
                 node_count,
-                [&](u32 n, T *f) {
-                    return [&, n, f](sycl::handler &cgh) {
-                        sycl::accessor tree{
-                            shambase::get_check_ref(serial_tree_buf), cgh, sycl::read_only};
-
+                [&](u32 n, const PtNode *tree, T *f) {
+                    return [&, n, tree, f](sycl::handler &cgh) {
                         cgh.parallel_for(sycl::range<1>{n}, [=](sycl::item<1> item) {
                             u64 i = (u64) item.get_id(0);
 
@@ -304,6 +308,8 @@ sham::DeviceBuffer<u64> SerialPatchTree<vec>::compute_patch_owner(
     u64 current_patch_id,
     vec current_patch_min,
     vec current_patch_max) {
+    check_buf_attached();
+
     sham::DeviceBuffer<u64> new_owned_id(len, dev_sched);
 
     using namespace shamrock::patch;
@@ -314,15 +320,13 @@ sham::DeviceBuffer<u64> SerialPatchTree<vec>::compute_patch_owner(
     auto &q = dev_sched->get_queue();
 
     sham::EventList depends_list;
-    auto pos      = position_buffer.get_read_access(depends_list);
-    auto roots_id = roots.get_read_access(depends_list);
-    auto new_id   = new_owned_id.get_write_access(depends_list);
+    auto pos            = position_buffer.get_read_access(depends_list);
+    auto roots_id       = roots.get_read_access(depends_list);
+    auto tnode          = serial_tree_buf.get_read_access(depends_list);
+    auto linked_node_id = linked_patch_ids_buf.get_read_access(depends_list);
+    auto new_id         = new_owned_id.get_write_access(depends_list);
 
     auto e = q.submit(depends_list, [&](sycl::handler &cgh) {
-        sycl::accessor tnode{shambase::get_check_ref(serial_tree_buf), cgh, sycl::read_only};
-        sycl::accessor linked_node_id{
-            shambase::get_check_ref(linked_patch_ids_buf), cgh, sycl::read_only};
-
         u32 root_cnt = roots_ids.size();
         auto max_lev = get_level_count();
 
@@ -425,6 +429,8 @@ sham::DeviceBuffer<u64> SerialPatchTree<vec>::compute_patch_owner(
 
     position_buffer.complete_event_state(e);
     roots.complete_event_state(e);
+    serial_tree_buf.complete_event_state(e);
+    linked_patch_ids_buf.complete_event_state(e);
     new_owned_id.complete_event_state(e);
 
     return new_owned_id;

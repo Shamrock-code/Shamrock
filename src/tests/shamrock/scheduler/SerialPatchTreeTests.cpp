@@ -648,9 +648,8 @@ namespace {
                    && sycl::fabs(a.z() - b.z()) <= tol.z();
         };
 
-        sycl::host_accessor tree{shambase::get_check_ref(sptree.serial_tree_buf), sycl::read_only};
-        sycl::host_accessor lpid{
-            shambase::get_check_ref(sptree.linked_patch_ids_buf), sycl::read_only};
+        auto tree = sptree.serial_tree_buf.copy_to_stdvec();
+        auto lpid = sptree.linked_patch_ids_buf.copy_to_stdvec();
 
         // (key in the patch tree, id in the serial tree)
         std::vector<std::pair<u64, u64>> stack;
@@ -760,9 +759,8 @@ namespace {
         SerialPatchTree<f64_3> &sptree,
         const shamrock::patch::PatchField<T> &pfield,
         Func reducer) {
-        sycl::host_accessor tree{shambase::get_check_ref(sptree.serial_tree_buf), sycl::read_only};
-        sycl::host_accessor lpid{
-            shambase::get_check_ref(sptree.linked_patch_ids_buf), sycl::read_only};
+        auto tree = sptree.serial_tree_buf.copy_to_stdvec();
+        auto lpid = sptree.linked_patch_ids_buf.copy_to_stdvec();
 
         std::vector<T> ret(sptree.get_element_count());
         std::function<T(u64)> eval = [&](u64 id) -> T {

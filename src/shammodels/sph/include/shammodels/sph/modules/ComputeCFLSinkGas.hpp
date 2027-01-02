@@ -51,6 +51,8 @@ namespace shammodels::sph::modules {
      * With phi and f the potential and the acceleration of all the sinks at a particle:
      * dt = C_force min(eta_phi sqrt(|phi|) / |f|, min_s sqrt(r_s^3 / (G max(m_s, gpart_mass))))
      *
+     * The first limit is the criterion of \cite Dehnen_Read_2011 (Sec. 2.3.3, eq. 20).
+     *
      * As in SinkParticlesAddSPHForces, a sink has no effect below its accretion radius. cfl_dt is
      * only lowered.
      */
@@ -178,7 +180,9 @@ namespace shammodels::sph::modules {
         }
 
         inline std::vector<Citation> _impl_get_citations() const override {
-            return {{"Phantom_2018", "sink-gas timestep"}};
+            return {
+                {"Dehnen_Read_2011", "sink-gas timestep from the potential (Sec. 2.3.3, eq. 20)"},
+                {"Phantom_2018", "sink-gas timestep"}};
         }
     };
 

@@ -5344,6 +5344,24 @@
          "*.rst": 241,
          "*.yml": 4076,
          "CMakeLists.txt + *.cmake": 3018
+      },
+      {
+         "datetime": "2027-01-02T06:58:22Z",
+         "all_code": 242483,
+         "all_shammodels/sph": 41589,
+         "all_shammodels/ramses": 23374,
+         "all_shammodels/zeus": 6359,
+         "all_shammodels/gsph": 7952,
+         "all_examples": 45854,
+         "all_doc": 9291,
+         "all": 297628,
+         "*.cpp": 116339,
+         "*.hpp": 99438,
+         "*.py": 65920,
+         "*.md": 8596,
+         "*.rst": 241,
+         "*.yml": 4076,
+         "CMakeLists.txt + *.cmake": 3018
       }
    ]
 }

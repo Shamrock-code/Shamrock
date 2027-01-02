@@ -940,6 +940,14 @@ namespace shammodels::sph::pybindings {
     All values are 0 before the first step. A condition that was not evaluated during the
     last step (e.g. ``"cfl_dt_sink_sink"`` with no sinks) keeps its previous value.
 )==");
+        cls.def(
+            "get_last_substep_count",
+            [](T &self) {
+                return self.solver.get_last_substep_count();
+            },
+            R"==(
+    Number of substeps of the external forces in the last step (1 without substepping).
+)==");
         cls.def("set_time", [](T &self, Tscal t) {
             return self.set_time(t);
         });

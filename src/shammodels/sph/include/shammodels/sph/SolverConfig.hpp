@@ -92,6 +92,18 @@ namespace shammodels::sph {
         Tscal eta_sink = 0.05;
     };
 
+    /**
+     * @brief The configuration for substepping.
+     */
+    struct SubsteppingConfig {
+        /// Whether the substepping is enabled
+        bool enabled = false;
+
+        /// Maximum number of substeps per SPH step, estimated with the external force timestep at
+        /// the beginning of the step (caps the SPH timestep, the step throws above)
+        u32 max_substeps = 10000;
+    };
+
     template<class Tvec>
     struct ParticleKillingConfig {
         using Tscal = shambase::VecComponent<Tvec>;
@@ -769,6 +781,30 @@ struct shammodels::sph::SolverConfig {
     //////////////////////////////////////////////////////////////////////////////////////////////
 
     //////////////////////////////////////////////////////////////////////////////////////////////
+    // Substepping Configuration
+    //////////////////////////////////////////////////////////////////////////////////////////////
+
+    /// The configuration of the substepping of the external forces
+    SubsteppingConfig substepping_config;
+
+    /// Whether the external forces are substepped.
+    inline bool do_substepping() const { return substepping_config.enabled; }
+
+    /**
+     * @brief Enable or disable the substepping of the external forces
+     *
+     * @param enabled Whether to substep the external forces
+     * @param max_substeps Maximum number of substeps per SPH step (see SubsteppingConfig)
+     */
+    inline void set_substepping(bool enabled, u32 max_substeps = 10000) {
+        substepping_config = {enabled, max_substeps};
+    }
+
+    //////////////////////////////////////////////////////////////////////////////////////////////
+    // Substepping Configuration (END)
+    //////////////////////////////////////////////////////////////////////////////////////////////
+
+    //////////////////////////////////////////////////////////////////////////////////////////////
     // MHD Config
     //////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -1363,6 +1399,27 @@ struct shammodels::sph::SolverConfig {
                 "Non-ideal MHD is experimental, please enable experimental features to use it");
         }
 
+        if (do_substepping()) {
+            shamrock::experimental_feature_check(
+                "Substepping of the external forces is experimental, please enable experimental "
+                "features to use it");
+
+            if (substepping_config.max_substeps == 0) {
+                shambase::throw_with_loc<std::invalid_argument>(
+                    "the maximum number of substeps must be at least 1");
+            }
+
+            // @@@ Shearing box is weird, I'm just dropping it for now.
+            using EF_ShearingBoxForce = typename ExtForceConfig::ShearingBoxForce;
+            for (auto &var_force : ext_force_config.ext_forces) {
+                if (std::holds_alternative<EF_ShearingBoxForce>(var_force.val)) {
+                    shambase::throw_with_loc<std::invalid_argument>(
+                        "the substepping of the external forces is not compatible with the "
+                        "shearing box force");
+                }
+            }
+        }
+
         using EOSBarotropic = typename EOSConfig::Barotropic;
         if (const EOSBarotropic *eos = std::get_if<EOSBarotropic>(&eos_config.config)) {
             if (!(eos->cs0 > 0) || !(eos->rho0 > 0) || !(eos->gamma0 > 1)) {
@@ -1416,6 +1473,17 @@ namespace shammodels::sph {
             ON_RANK_0(shamlog_warn_ln(
                 "SPHConfig", "eta_sink not found when deserializing, defaulting to", p.eta_sink));
         }
+    }
+
+    /// Serializes a SubsteppingConfig object to a JSON object.
+    inline void to_json(nlohmann::json &j, const SubsteppingConfig &p) {
+        j = nlohmann::json{{"enabled", p.enabled}, {"max_substeps", p.max_substeps}};
+    }
+
+    /// Deserializes a SubsteppingConfig object from a JSON object.
+    inline void from_json(const nlohmann::json &j, SubsteppingConfig &p) {
+        j.at("enabled").get_to(p.enabled);
+        j.at("max_substeps").get_to(p.max_substeps);
     }
 
     // JSON serialization for ParticleKillingConfig
@@ -1618,6 +1686,7 @@ namespace shammodels::sph {
             {"cfl_config", p.cfl_config},
             {"unit_sys", p.unit_sys},
             {"show_cfl_detail", p.show_cfl_detail},
+            {"substepping_config", p.substepping_config},
             // mhd config
             {"mhd_config", p.mhd_config},
             // div_B
@@ -1714,6 +1783,7 @@ namespace shammodels::sph {
         _get_to_if_contains("cfl_config", p.cfl_config);
         _get_to_if_contains("unit_sys", p.unit_sys);
         _get_to_if_contains("show_cfl_detail", p.show_cfl_detail);
+        _get_to_if_contains("substepping_config", p.substepping_config);
         _get_to_if_contains("mhd_config", p.mhd_config);
         _get_to_if_contains("compute_div_b", p.compute_div_b);
         _get_to_if_contains("dust_config", p.dust_config);

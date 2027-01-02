@@ -42,6 +42,29 @@
     X_RW(shamrock::solvergraph::IFieldSpan<Tvec>, spans_accel_ext)
 
 namespace shammodels::common::modules {
+
+    /// Lense-Thirring spin vector S = a (G M)^2 / c^3 dir_spin of a central object of mass M
+    template<class Tvec, class Tscal = shambase::VecComponent<Tvec>>
+    inline Tvec lense_thirring_spin(Tscal GM, Tscal c, Tscal a_spin, Tvec dir_spin) {
+        return a_spin * GM * GM * dir_spin / (c * c * c);
+    }
+
+    /**
+     * @brief Lense-Thirring precession vector at r_a from a central object of spin vector S (see
+     * lense_thirring_spin), the acceleration being v x omega
+     */
+    template<class Tvec>
+    inline Tvec lense_thirring_omega(Tvec r_a, Tvec S) {
+        using Tscal = shambase::VecComponent<Tvec>;
+
+        Tscal abs_ra   = sycl::length(r_a);
+        Tscal abs_ra_2 = abs_ra * abs_ra;
+        Tscal abs_ra_3 = abs_ra_2 * abs_ra;
+        Tscal abs_ra_5 = abs_ra_2 * abs_ra_2 * abs_ra;
+
+        return (S * (2 / abs_ra_3)) - (6 * sham::dot(S, r_a) * r_a) / abs_ra_5;
+    }
+
     template<class Tvec>
     class AddForceLenseThirring : public shamrock::solvergraph::INode {
 
@@ -70,7 +93,7 @@ namespace shammodels::common::modules {
             Tvec dir_spin = edges.dir_spin.data;
 
             Tscal GM = cmass * G;
-            Tvec S   = a_spin * GM * GM * dir_spin / (c * c * c);
+            Tvec S   = lense_thirring_spin(GM, c, a_spin, dir_spin);
 
             sham::distributed_data_kernel_call(
                 shamsys::instance::get_compute_scheduler_ptr(),
@@ -79,14 +102,10 @@ namespace shammodels::common::modules {
                 sham::DDMultiRef{edges.spans_accel_ext.get_spans()},
                 edges.sizes.indexes,
                 [cpos, cvel, S](u32 gid, const Tvec *xyz, const Tvec *vxyz, Tvec *axyz_ext) {
-                    Tvec r_a       = xyz[gid] - cpos;
-                    Tvec v_a       = vxyz[gid] - cvel;
-                    Tscal abs_ra   = sycl::length(r_a);
-                    Tscal abs_ra_2 = abs_ra * abs_ra;
-                    Tscal abs_ra_3 = abs_ra_2 * abs_ra;
-                    Tscal abs_ra_5 = abs_ra_2 * abs_ra_2 * abs_ra;
+                    Tvec r_a = xyz[gid] - cpos;
+                    Tvec v_a = vxyz[gid] - cvel;
 
-                    Tvec omega_a = (S * (2 / abs_ra_3)) - (6 * sham::dot(S, r_a) * r_a) / abs_ra_5;
+                    Tvec omega_a = lense_thirring_omega(r_a, S);
                     Tvec acc_lt  = sycl::cross(v_a, omega_a);
                     axyz_ext[gid] += acc_lt;
                 });

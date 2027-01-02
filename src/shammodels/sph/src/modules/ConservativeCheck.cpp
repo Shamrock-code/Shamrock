@@ -21,6 +21,7 @@
 #include "shammath/sphkernels.hpp"
 #include "shammodels/sph/math/density.hpp"
 #include "shammodels/sph/sink_edges_helper.hpp"
+#include "shamrock/solvergraph/Field.hpp"
 #include "shamsys/legacy/log.hpp"
 
 template<class Tvec, template<class> class SPHKernel>
@@ -51,6 +52,16 @@ void shammodels::sph::modules::ConservativeCheck<Tvec, SPHKernel>::check_conserv
     const u32 idB_on_rho = (has_b_field) ? pdl.get_field_idx<Tvec>("dB/rho") : -1;
     const u32 idrho_dt   = (has_b_field) ? pdl.get_field_idx<Tscal>("drho/dt") : -1;
 
+    // with substepping axyz does not contain the external forces
+    auto get_axyz = [&](u64 id_patch, PatchDataLayer &pdat) -> PatchDataField<Tvec> & {
+        return solver_config.do_substepping()
+                   ? storage.solver_graph
+                         .template get_edge_ref<shamrock::solvergraph::Field<Tvec>>(
+                             "substep_axyz_total")
+                         .get(id_patch)
+                   : pdat.get_field<Tvec>(iaxyz);
+    };
+
     std::string cv_checks = "conservation infos :\n";
 
     ///////////////////////////////////
@@ -80,7 +91,7 @@ void shammodels::sph::modules::ConservativeCheck<Tvec, SPHKernel>::check_conserv
     ///////////////////////////////////
     Tvec tmpa{0, 0, 0};
     scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
-        PatchDataField<Tvec> &field = pdat.get_field<Tvec>(iaxyz);
+        PatchDataField<Tvec> &field = get_axyz(cur_p.id_patch, pdat);
         tmpa += field.compute_sum();
     });
     Tvec sum_a = gpart_mass * shamalgs::collective::allreduce_sum(tmpa);
@@ -122,7 +133,7 @@ void shammodels::sph::modules::ConservativeCheck<Tvec, SPHKernel>::check_conserv
     scheduler().for_each_patchdata_nonempty([&, pmass](Patch cur_p, PatchDataLayer &pdat) {
         PatchDataField<Tvec> &field_v      = pdat.get_field<Tvec>(ivxyz);
         PatchDataField<Tscal> &field_du    = pdat.get_field<Tscal>(iduint);
-        PatchDataField<Tvec> &field_a      = pdat.get_field<Tvec>(iaxyz);
+        PatchDataField<Tvec> &field_a      = get_axyz(cur_p.id_patch, pdat);
         PatchDataField<Tscal> &field_hpart = pdat.get_field<Tscal>(ihpart);
 
         sham::DeviceBuffer<Tscal> temp_de(pdat.get_obj_cnt(), dev_sched);

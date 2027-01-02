@@ -66,4 +66,5 @@ namespace shamrock::solvergraph {
 
 } // namespace shamrock::solvergraph
 
+template class shamrock::solvergraph::SetFieldValue<f64>;
 template class shamrock::solvergraph::SetFieldValue<f64_3>;

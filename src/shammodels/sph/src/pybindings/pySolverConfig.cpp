@@ -581,6 +581,26 @@ receiver radius only (default: False).
             self.gpart_mass = gpart_mass;
         });
         config_cls.def(
+            "set_substepping",
+            [](TConfig &self, bool enabled, u32 max_substeps) {
+                self.set_substepping(enabled, max_substeps);
+            },
+            py::arg("enabled"),
+            py::kw_only(),
+            py::arg("max_substeps") = 10000,
+            R"==(
+    Enable or disable the substepping of the external forces (experimental).
+
+    Implements the hybrid leapfrog of Liptai & Price (2019, MNRAS 485, 819, Sec. 6.3) in the Newtonian limit. As in Phantom, the length of the substeps is updated after every one of them. All the external forces (fast accelerations) are integrated over the substeps, the velocity dependent ones (Lense-Thirring, velocity dissipation) with an implicit first kick and an explicit second kick, while the SPH and self gravity forces (slow accelerations) are integrated with the SPH timestep, which does not account for the fast accelerations. As in Phantom, the substep length is set by the velocity independent external forces and by the sinks (C_force and eta_sink, for the sink - sink and the sink - gas gravity); it is also limited to C_force / eta by the velocity dissipation. As in Phantom, the sink particles only feel fast accelerations and are integrated within the substeps, where the accretion is done. With self gravity, the ``axyz_ext`` field holds only the self gravity after a step, instead of the external forces and the self gravity. Not compatible with the shearing box.
+
+    Parameters
+    ----------
+    enabled : bool
+        Whether to substep the external forces.
+    max_substeps : int
+        Maximum number of substeps per SPH step, estimated with the external force timestep at the beginning of the step, which caps the SPH timestep (a timestep set by hand that would need more throws). More substeps may be done if the external force timestep decreases during the step.
+)==");
+        config_cls.def(
             "add_kill_sphere",
             [](TConfig &self, const Tvec &center, Tscal radius) {
                 self.particle_killing.add_kill_sphere(center, radius);

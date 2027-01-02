@@ -249,6 +249,52 @@ namespace shammodels::sph {
             return ret;
         }
 
+        /// Number of substeps of the external forces in the last step (1 without substepping)
+        inline u32 get_last_substep_count() {
+            if (!solver_config.do_substepping()) {
+                return 1;
+            }
+            return storage.solver_graph
+                .template get_edge_ref<shamrock::solvergraph::IDataEdge<u32>>("substep_count")
+                .data;
+        }
+
+        /**
+         * @brief Whether axyz_ext keeps the fast accelerations of the last substep after a step
+         *
+         * As without substepping, axyz_ext then holds the velocity independent external forces
+         * at the end of the step. Only without self gravity, which needs axyz_ext in the
+         * corrector: axyz_ext then holds only self gravity after a step.
+         */
+        inline bool keep_substep_fast_forces() {
+            return solver_config.do_substepping() && !solver_config.self_grav_config.is_sg_on();
+        }
+
+        /**
+         * @brief Whether the next step reuses the kept fast accelerations instead of recomputing
+         *
+         * Only with free boundaries: the periodic wrapping moves the particles after the
+         * substeps.
+         */
+        inline bool reuse_substep_fast_forces() {
+            return keep_substep_fast_forces()
+                   && std::holds_alternative<typename Config::BCConfig::Free>(
+                       solver_config.boundary_config.config);
+        }
+
+        /// Force (or not) the recomputation of the fast accelerations at the next step
+        inline void set_substep_recompute_fast_forces(bool recompute) {
+            if (reuse_substep_fast_forces()) {
+                storage.solver_graph
+                    .template get_edge_ref<shamrock::solvergraph::IDataEdge<bool>>(
+                        "substep_recompute_fast_forces")
+                    .data = recompute;
+            }
+        }
+
+        /// True while evolve_until runs: Python may modify the particles between two calls
+        bool in_evolve_until = false;
+
         struct SolverStepCallback {
             std::optional<std::function<void(void)>> step_begin_callback;
             std::optional<std::function<void(void)>> step_end_callback;
@@ -428,6 +474,19 @@ namespace shammodels::sph {
             };
 
             WalltimeLimiter walltime_limiter(walltime_limit_active, max_walltime);
+
+            // the fast accelerations of the last substep are only reused within this call
+            struct EvolveUntilScope {
+                Solver &solver;
+                EvolveUntilScope(Solver &solver) : solver(solver) {
+                    solver.in_evolve_until = true;
+                    solver.set_substep_recompute_fast_forces(true);
+                }
+                ~EvolveUntilScope() {
+                    solver.in_evolve_until = false;
+                    solver.set_substep_recompute_fast_forces(true);
+                }
+            } evolve_until_scope{*this};
 
             i32 iter_count = 0;
 

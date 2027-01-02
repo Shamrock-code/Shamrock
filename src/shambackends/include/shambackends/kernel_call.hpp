@@ -159,8 +159,8 @@ namespace sham {
                     in,
                     in_out,
                     n,
-                    [func
-                     = std::forward<Functor>(func)](u32 n, auto... __acc_in, auto... __acc_in_out) {
+                    [func = std::forward<Functor>(func)](
+                        index_t n, auto... __acc_in, auto... __acc_in_out) {
                         return [=](sycl::handler &cgh) {
                             cgh.parallel_for(sycl::range<1>{n}, [=](sycl::item<1> item) {
                                 func(index_t(item.get_linear_id()), __acc_in..., __acc_in_out...);

@@ -54,6 +54,9 @@ def build_model_with_sinks():
     cfg.set_boundary_periodic()
     cfg.set_show_cfl_detail(True)
     cfg.set_units(codeu)
+    # The reference sink values were generated without particle reordering, and the sink
+    # SPH acceleration sums over particles in memory order, which reordering would permute.
+    cfg.set_enable_particle_reordering(False)
     model.set_solver_config(cfg)
 
     model.set_cfl_cour(0.1)

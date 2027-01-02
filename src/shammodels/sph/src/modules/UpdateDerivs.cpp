@@ -28,8 +28,6 @@
 #include "shammodels/sph/math/mhd.hpp"
 #include "shammodels/sph/math/q_ab.hpp"
 #include "shammodels/sph/modules/ComputeDustTtilde.hpp"
-#include "shammodels/sph/modules/MonoFluidTVADeltav.hpp"
-#include "shammodels/sph/modules/NodeComputePressureGrad.hpp"
 #include "shammodels/sph/modules/NodeEvolveDustCOALASourceTerm.hpp"
 #include "shammodels/sph/modules/NodeMonofluidTVAAddSourceTerm.hpp"
 #include "shammodels/sph/modules/NodeMonofluidTVASmoothSPositivityLimiter.hpp"
@@ -1183,33 +1181,23 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_dust
                   .synchronized_data.template get_edge_ptr<shamrock::solvergraph::IDataEdge<Tscal>>(
                       "cfl_dt");
 
-        std::shared_ptr<shamrock::solvergraph::Field<Tvec>> grad_P_on_rho
-            = std::make_shared<shamrock::solvergraph::Field<Tvec>>(1, "grad P/rho", "grad P/rho");
-
-        std::shared_ptr<shamrock::solvergraph::Field<Tvec>> delta_v
-            = std::make_shared<shamrock::solvergraph::Field<Tvec>>(ndust, "Delta v", "Delta v");
+        // already computed for the current state in Solver::update_derivs (also used by the CFL)
+        const u32 idelta_v = pdl.get_field_idx<Tvec>("delta_v");
+        std::shared_ptr<shamrock::solvergraph::FieldRefs<Tvec>> delta_v_refs
+            = std::make_shared<shamrock::solvergraph::FieldRefs<Tvec>>("delta_v", "Delta v");
+        {
+            shamrock::solvergraph::DDPatchDataFieldRef<Tvec> field_refs = {};
+            scheduler().for_each_patchdata_nonempty([&](const Patch p, PatchDataLayer &pdat) {
+                field_refs.add_obj(p.id_patch, std::ref(pdat.get_field<Tvec>(idelta_v)));
+            });
+            shambase::get_check_ref(delta_v_refs).set_refs(field_refs);
+        }
 
         std::shared_ptr<shamrock::solvergraph::Field<Tscal>> S_coag
             = std::make_shared<shamrock::solvergraph::Field<Tscal>>(ndust, "S_coag", "S_coag");
 
-        auto press_grad_node      = std::make_shared<NodeComputePressureGrad<Tvec, SPHKernel>>();
-        auto delta_v_node         = std::make_shared<MonoFluidTVADeltav<Tvec, SPHKernel>>(ndust);
         auto node                 = std::make_shared<NodeEvolveDustCOALASourceTerm<Tvec>>(ndust);
         auto node_add_source_term = std::make_shared<NodeMonofluidTVAAddSourceTerm<Tvec>>(ndust);
-
-        press_grad_node->set_edges(
-            gpart_mass,
-            part_counts,
-            part_counts_with_ghost,
-            xyz_refs,
-            hpart_refs,
-            omega_refs,
-            pressure_field,
-            storage.neigh_cache,
-            grad_P_on_rho);
-
-        delta_v_node->set_edges(
-            gpart_mass, part_counts, hpart_refs, grad_P_on_rho, s_j_refs, t_j_field, delta_v);
 
         node->set_edges(
             rhodust_eps,
@@ -1218,7 +1206,7 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_dust
             tabflux_coag,
             part_counts,
             s_j_refs,
-            delta_v,
+            delta_v_refs,
             S_coag);
 
         node_add_source_term->set_edges(
@@ -1230,8 +1218,6 @@ void shammodels::sph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs_dust
             s_j_refs,
             ds_j_dt_refs);
 
-        press_grad_node->evaluate();
-        delta_v_node->evaluate();
         node->evaluate();
 
         // here we could compute the sum of S_coag to see if we are fucking up the dust mass

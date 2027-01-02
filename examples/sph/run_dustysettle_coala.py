@@ -317,16 +317,13 @@ def compute_sj_new_j(patchdata, j):
     hpart = patchdata["hpart"]
     rho = pmass * (model.get_hfact() / np.array(hpart)) ** 3
 
-    z = patchdata["xyz"][:, 2]
-    # mask to only modify particles with |z| < H
-    mask = 1 / (1 + np.exp((np.abs(z) - 1.75 * H) / (H / 16)))
-
-    epsilon_target = epsilon_base * mrn_distribution.mrn_weight[j] * mask
+    # same dust-to-gas ratio at every height
+    epsilon_target = epsilon_base * mrn_distribution.mrn_weight[j]
     print(f"epsilon_target = {epsilon_target} {j}")
     s = np.sqrt(rho * epsilon_target)
 
     print(
-        f"s = {s} {np.isnan(s).any()} epsilon_target = {epsilon_target} mrn_weight = {mrn_distribution.mrn_weight[j]} mask = {mask}, rho = {rho}"
+        f"s = {s} {np.isnan(s).any()} epsilon_target = {epsilon_target} mrn_weight = {mrn_distribution.mrn_weight[j]} rho = {rho}"
     )
 
     return s

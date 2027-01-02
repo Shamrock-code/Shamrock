@@ -19,7 +19,6 @@
  */
 
 #include "shamrock/legacy/patch/base/patchdata.hpp"
-#include "shamsys/legacy/sycl_mpi_interop.hpp"
 #include "shamtree/kernels/geometry_utils.hpp"
 #include <algorithm>
 #include <array>

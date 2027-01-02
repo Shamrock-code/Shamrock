@@ -64,9 +64,7 @@ auto shammodels::zeus::Solver<Tvec, TgridVec>::evolve_once(Tscal t_current, Tsca
     // round to next pow of 2
     // build radix trees
     modules::AMRTree amrtree(context, solver_config, storage);
-    amrtree.build_trees();
-
-    amrtree.correct_bounding_box();
+    amrtree.build_trees_clbvh();
 
     // build neigh table
     amrtree.build_neigh_cache();
@@ -332,60 +330,6 @@ auto shammodels::zeus::Solver<Tvec, TgridVec>::evolve_once(Tscal t_current, Tsca
         });
     }
 
-    /*
-    using namespace shamrock::patch;
-    using namespace shamrock;
-    using Block = typename Config::AMRBlock;
-    scheduler().for_each_patchdata_nonempty([&](Patch p, PatchData &pdat) {
-
-        using MergedPDat = shamrock::MergedPatchData;
-        MergedPDat &mpdat = storage.merged_patchdata_ghost.get().get(p.id_patch);
-
-        sycl::buffer<Tscal> &rho_merged = mpdat.pdat.get_field_buf_ref<Tscal>(irho_interf);
-        sycl::buffer<Tscal> &eint_merged = mpdat.pdat.get_field_buf_ref<Tscal>(ieint_interf);
-        sycl::buffer<Tvec> &vel_merged = mpdat.pdat.get_field_buf_ref<Tvec>(ivel_interf);
-
-        PatchData &patch_dest = scheduler().patch_data.get_pdat(p.id_patch);
-        sycl::buffer<Tscal> &rho_dest = patch_dest.get_field_buf_ref<Tscal>(irho_interf);
-        sycl::buffer<Tscal> &eint_dest = patch_dest.get_field_buf_ref<Tscal>(ieint_interf);
-        sycl::buffer<Tvec> &vel_dest = patch_dest.get_field_buf_ref<Tvec>(ivel_interf);
-
-
-        sycl::buffer<Tvec> &forces_buf = storage.vel_n_xp.get().get_buf_check(p.id_patch);
-        //sycl::buffer<Tscal> & tmp = storage.pres_n_xm.get().get_buf_check(p.id_patch);
-        //sycl::buffer<sycl::vec<Tscal, 8>> & Q_tmp = storage.Q.get().get_buf_check(p.id_patch);
-        sycl::buffer<Tscal> &buf_p   = pressure_field.get_buf_check(p.id_patch);
-
-        shamsys::instance::get_compute_queue().submit([&](sycl::handler & cgh){
-
-            sycl::accessor acc_rho_src{buf_p, cgh, sycl::read_only};
-            sycl::accessor acc_eint_src{eint_merged, cgh, sycl::read_only};
-            sycl::accessor acc_vel_src{vel_merged, cgh, sycl::read_only};
-            sycl::accessor acc_vel_src_xp{forces_buf, cgh, sycl::read_only};
-            //sycl::accessor Q{Q_tmp, cgh, sycl::read_only};
-
-            sycl::accessor acc_rho_dest{rho_dest, cgh, sycl::write_only};
-            sycl::accessor acc_eint_dest{eint_dest, cgh, sycl::write_only};
-            sycl::accessor acc_vel_dest{vel_dest, cgh, sycl::write_only};
-
-            shambase::parallel_for(cgh, mpdat.original_elements*Block::block_size, "tmp copy_ack",
-    [=](u32 id){
-                //acc_rho_dest[id] = acc_rho_src[id];
-                acc_eint_dest[id] = acc_vel_src_xp[id].x();
-                acc_vel_dest[id] = acc_vel_src[id];
-            });
-        });
-
-        if (mpdat.pdat.has_nan()) {
-            logger::err_ln("[Zeus]", "nan detected in write back");
-            throw shambase::make_except_with_loc<std::runtime_error>("detected nan");
-        }
-
-    });
-
-    return 0;
-    */
-
     modules::TransportStep transport(context, solver_config, storage);
     transport.compute_cell_centered_momentas();
 
@@ -544,8 +488,7 @@ auto shammodels::zeus::Solver<Tvec, TgridVec>::evolve_once(Tscal t_current, Tsca
 
     storage.face_lists.reset();
     storage.pressure.reset();
-    storage.trees.reset();
-    storage.merge_patch_bounds.reset();
+    storage.trees_clbvh.reset();
     storage.merged_patchdata_ghost.reset();
     storage.ghost_layout.reset();
     storage.ghost_zone_infos.reset();
@@ -600,10 +543,9 @@ auto shammodels::zeus::Solver<Tvec, TgridVec>::evolve_once(Tscal t_current, Tsca
 
     ComputeField<Tscal> cfl_dt = utility.make_compute_field<Tscal>("cfl_dt", AMRBlock::block_size);
 
-    Tscal gamma          = solver_config.eos_gamma;
-    Tscal Csafe          = solver_config.Csafe;
-    Tscal dxfact         = solver_config.grid_coord_to_pos_fact;
-    Tscal one_over_Nside = 1. / AMRBlock::Nside;
+    Tscal gamma    = solver_config.eos_gamma;
+    Tscal Csafe    = solver_config.Csafe;
+    auto transform = solver_config.get_transform();
 
     scheduler().for_each_patchdata_nonempty([&](Patch cur_p, PatchDataLayer &pdat) {
         u32 cell_count = pdat.get_obj_cnt() * AMRBlock::block_size;
@@ -622,7 +564,7 @@ auto shammodels::zeus::Solver<Tvec, TgridVec>::evolve_once(Tscal t_current, Tsca
             sham::MultiRef{buf_block_min, buf_block_max, buf_rho, buf_eint, buf_vel},
             sham::MultiRef{cfl_dt_buf},
             cell_count,
-            [dxfact, one_over_Nside, gamma, Csafe](
+            [transform, gamma, Csafe](
                 u32 gid,
                 const TgridVec *__restrict acc_block_min,
                 const TgridVec *__restrict acc_block_max,
@@ -634,9 +576,7 @@ auto shammodels::zeus::Solver<Tvec, TgridVec>::evolve_once(Tscal t_current, Tsca
 
                 TgridVec lower       = acc_block_min[block_id];
                 TgridVec upper       = acc_block_max[block_id];
-                Tvec lower_flt       = lower.template convert<Tscal>() * dxfact;
-                Tvec upper_flt       = upper.template convert<Tscal>() * dxfact;
-                Tvec block_cell_size = (upper_flt - lower_flt) * one_over_Nside;
+                Tvec block_cell_size = transform.block_cell_size(lower, upper, AMRBlock::Nside);
                 Tscal dx             = block_cell_size.x();
 
                 Tscal rho  = acc_rho[gid];

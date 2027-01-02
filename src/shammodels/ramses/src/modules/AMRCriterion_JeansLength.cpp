@@ -44,8 +44,7 @@ namespace shammodels::basegodunov::modules {
         edges.refine_flags.buffers   = alloc_flags();
         edges.derefine_flags.buffers = alloc_flags();
 
-        Tscal one_over_Nside                           = 1. / AMRBlock::Nside;
-        Tscal dxfact                                   = this->dxfact;
+        auto grid_transform                            = this->transform;
         Tscal N_J                                      = this->N_J;
         Tscal G                                        = this->G;
         bool use_barotrope                             = this->use_barotrope;
@@ -62,7 +61,7 @@ namespace shammodels::basegodunov::modules {
                 edges.spans_rhoetot.get_spans()},
             sham::DDMultiRef{edges.refine_flags.buffers, edges.derefine_flags.buffers},
             edges.block_counts.indexes,
-            [one_over_Nside, dxfact, N_J, G, use_barotrope, barotrope, adiabatic](
+            [grid_transform, N_J, G, use_barotrope, barotrope, adiabatic](
                 u32 block_id,
                 const TgridVec *__restrict block_low_bound,
                 const TgridVec *__restrict block_high_bound,
@@ -74,9 +73,8 @@ namespace shammodels::basegodunov::modules {
                 TgridVec low_bound  = block_low_bound[block_id];
                 TgridVec high_bound = block_high_bound[block_id];
 
-                // size from the int coords difference, so that it does not depend on the block
-                // position
-                Tscal dx = Tscal(high_bound.x() - low_bound.x()) * (dxfact * one_over_Nside);
+                Tscal dx
+                    = grid_transform.block_cell_size(low_bound, high_bound, AMRBlock::Nside).x();
 
                 // max over the block of q = (N_J dx / lambda_J)^2 = (N_J dx)^2 G rho / (pi cs^2)
                 Tscal q_max = 0;

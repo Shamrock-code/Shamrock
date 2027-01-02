@@ -22,7 +22,6 @@
 #include "shammodels/ramses/solvegraph/OrientedAMRGraphEdge.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamsolvergraph/edge/IEdgeNamed.hpp"
-#include "shamtree/RadixTree.hpp"
 #include <functional>
 
 namespace shammodels::basegodunov::solvergraph {

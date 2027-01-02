@@ -15,59 +15,6 @@
 #include "shamtest/shamtest.hpp"
 #include <vector>
 
-NEW_TEST(Unittest, "shamalgs/primitives/is_all_true:sycl_buffer", 1) {
-
-    {
-        // Test with all true values
-        constexpr u32 size = 10;
-        std::vector<u8> data(size, 1);
-        sycl::buffer<u8> buf(data);
-
-        bool result = shamalgs::primitives::is_all_true(buf, size);
-        REQUIRE(result);
-    }
-
-    {
-        // Test with all false values
-        constexpr u32 size = 10;
-        std::vector<u8> data(size, 0);
-        sycl::buffer<u8> buf(data);
-
-        bool result = shamalgs::primitives::is_all_true(buf, size);
-        REQUIRE(!result);
-    }
-
-    {
-        // Test with mixed values (should return false)
-        constexpr u32 size   = 5;
-        std::vector<u8> data = {1, 0, 1, 1, 0};
-        sycl::buffer<u8> buf(data);
-
-        bool result = shamalgs::primitives::is_all_true(buf, size);
-        REQUIRE(!result);
-    }
-
-    {
-        // Test with single true value
-        constexpr u32 size   = 1;
-        std::vector<u8> data = {1};
-        sycl::buffer<u8> buf(data);
-
-        bool result = shamalgs::primitives::is_all_true(buf, size);
-        REQUIRE(result);
-    }
-
-    {
-        // Test with single false value
-        constexpr u32 size   = 1;
-        std::vector<u8> data = {0};
-        sycl::buffer<u8> buf(data);
-
-        bool result = shamalgs::primitives::is_all_true(buf, size);
-        REQUIRE(!result);
-    }
-}
-
 NEW_TEST(Unittest, "shamalgs/primitives/is_all_true:USM", 1) {
 
     auto test_impl = [&]() {

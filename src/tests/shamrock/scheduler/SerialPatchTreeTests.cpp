@@ -19,6 +19,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <algorithm>
+#include <functional>
 #include <limits>
 #include <numeric>
 #include <random>
@@ -168,16 +169,6 @@ namespace {
         return a.x() == b.x() && a.y() == b.y() && a.z() == b.z();
     }
 
-    template<class T>
-    std::vector<T> buf_to_vec(sycl::buffer<T> &buf, u32 len) {
-        std::vector<T> ret(len);
-        sycl::host_accessor acc{buf, sycl::read_only};
-        for (u32 i = 0; i < len; i++) {
-            ret[i] = acc[i];
-        }
-        return ret;
-    }
-
     template<class Tvec>
     void test_compute_patch_owner(
         std::array<u32, 3> root_grid, u32 base_level, u32 extra_splits, u32 seed) {
@@ -190,7 +181,8 @@ namespace {
         auto [ptree, leaves, transform, dom]
             = make_test_tree<Tvec>(eng, root_grid, base_level, extra_splits, domain);
 
-        SerialPatchTree<Tvec> sptree(ptree, transform);
+        SerialPatchTree<Tvec> sptree(
+            ptree, transform, shamsys::instance::get_compute_scheduler_ptr());
         sptree.attach_buf();
 
         using PtNode = typename SerialPatchTree<Tvec>::PtNode;
@@ -277,12 +269,12 @@ namespace {
             sham::DeviceBuffer<Tvec> pos_buf(len, dev_sched);
             pos_buf.copy_from_stdvec(pos);
 
-            sycl::buffer<u64> ref_buf = sptree.compute_patch_owner(dev_sched, pos_buf, len);
-            sycl::buffer<u64> new_buf = sptree.compute_patch_owner(
+            sham::DeviceBuffer<u64> ref_buf = sptree.compute_patch_owner(dev_sched, pos_buf, len);
+            sham::DeviceBuffer<u64> new_buf = sptree.compute_patch_owner(
                 dev_sched, pos_buf, len, cur_p.id_patch, box.lower, box.upper);
 
-            std::vector<u64> ref = buf_to_vec(ref_buf, len);
-            std::vector<u64> res = buf_to_vec(new_buf, len);
+            std::vector<u64> ref = ref_buf.copy_to_stdvec();
+            std::vector<u64> res = new_buf.copy_to_stdvec();
 
             for (u32 i = 0; i < len; i++) {
                 bool in = Patch::is_in_patch_converted(pos[i], box.lower, box.upper);
@@ -384,7 +376,8 @@ namespace {
         auto [ptree, leaves, transform, dom]
             = make_test_tree<Tvec>(eng, {1, 1, 1}, base_level, extra_splits, domain);
 
-        SerialPatchTree<Tvec> sptree(ptree, transform);
+        SerialPatchTree<Tvec> sptree(
+            ptree, transform, shamsys::instance::get_compute_scheduler_ptr());
         u64 tree_bytes = u64(sptree.get_element_count())
                          * (sizeof(typename SerialPatchTree<Tvec>::PtNode) + sizeof(u64));
 
@@ -427,7 +420,7 @@ namespace {
                 q.q.wait();
                 shambase::Timer t;
                 t.start();
-                sycl::buffer<u64> buf
+                sham::DeviceBuffer<u64> buf
                     = (new_version)
                           ? sptree.compute_patch_owner(
                                 dev_sched, pos_buf, npart, cur_p.id_patch, box.lower, box.upper)
@@ -536,7 +529,8 @@ NEW_TEST(Benchmark, "shamrock/scheduler/SerialPatchTree:benchmark", 1) {
         for (u32 rep = 0; rep < rep_count; rep++) {
             shambase::Timer timer_build;
             timer_build.start();
-            SerialPatchTree<f64_3> sptree(ptree, transform);
+            SerialPatchTree<f64_3> sptree(
+                ptree, transform, shamsys::instance::get_compute_scheduler_ptr());
             timer_build.stop();
 
             shambase::Timer timer_attach_buf;
@@ -633,7 +627,8 @@ namespace {
         shamrock::patch::PatchCoordTransform<Tvec> transform(
             {{0, 0, 0}, {max_coord + 1, max_coord + 1, max_coord + 1}}, domain);
 
-        SerialPatchTree<Tvec> sptree(ptree, transform);
+        SerialPatchTree<Tvec> sptree(
+            ptree, transform, shamsys::instance::get_compute_scheduler_ptr());
         sptree.attach_buf();
 
         REQUIRE_EQUAL(sptree.get_element_count(), ptree.tree.size());
@@ -653,9 +648,8 @@ namespace {
                    && sycl::fabs(a.z() - b.z()) <= tol.z();
         };
 
-        sycl::host_accessor tree{shambase::get_check_ref(sptree.serial_tree_buf), sycl::read_only};
-        sycl::host_accessor lpid{
-            shambase::get_check_ref(sptree.linked_patch_ids_buf), sycl::read_only};
+        auto tree = sptree.serial_tree_buf.copy_to_stdvec();
+        auto lpid = sptree.linked_patch_ids_buf.copy_to_stdvec();
 
         // (key in the patch tree, id in the serial tree)
         std::vector<std::pair<u64, u64>> stack;
@@ -736,5 +730,287 @@ NEW_TEST(Unittest, "shamrock/scheduler/SerialPatchTree:build", 1) {
         PatchTree ptree = make_random_tree(eng, nroots, base_level, nops);
         check_serial_tree<f64_3>(ptree);
         check_serial_tree<f32_3>(ptree);
+    }
+}
+
+namespace {
+
+    /// coord transform only needed to build the serial trees, the fields do not depend on it
+    shamrock::patch::PatchCoordTransform<f64_3> make_unit_transform() {
+        return {
+            {{0, 0, 0}, {max_coord + 1, max_coord + 1, max_coord + 1}},
+            shammath::CoordRange<f64_3>{f64_3{0, 0, 0}, f64_3{1, 1, 1}}};
+    }
+
+    /// make_patch_tree_field, with the resulting field copied to a vector
+    template<class T, class Func>
+    std::vector<T> tree_field(
+        SerialPatchTree<f64_3> &sptree,
+        const shamrock::patch::PatchField<T> &pfield,
+        Func reducer) {
+        auto field = sptree.make_patch_tree_field(
+            shamsys::instance::get_compute_scheduler_ptr(), pfield, reducer);
+        return field.internal_buf.copy_to_stdvec();
+    }
+
+    /// Reference value of every tree node, reduced recursively on the host from the roots
+    template<class T, class Func>
+    std::vector<T> tree_field_reference(
+        SerialPatchTree<f64_3> &sptree,
+        const shamrock::patch::PatchField<T> &pfield,
+        Func reducer) {
+        auto tree = sptree.serial_tree_buf.copy_to_stdvec();
+        auto lpid = sptree.linked_patch_ids_buf.copy_to_stdvec();
+
+        std::vector<T> ret(sptree.get_element_count());
+        std::function<T(u64)> eval = [&](u64 id) -> T {
+            std::array<u64, 8> c = tree[id].childs_id;
+            if (c[0] == u64_max) {
+                ret[id] = pfield.get(lpid[id]);
+            } else {
+                std::array<T, 8> v;
+                for (u32 i = 0; i < 8; i++) {
+                    v[i] = eval(c[i]);
+                }
+                ret[id] = reducer(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+            }
+            return ret[id];
+        };
+        for (u64 root : sptree.get_roots_ids()) {
+            eval(root);
+        }
+        return ret;
+    }
+
+    /// Check make_patch_tree_field against the reference (exact equality)
+    template<class T, class Func>
+    void check_tree_field(
+        SerialPatchTree<f64_3> &sptree,
+        const shamrock::patch::PatchField<T> &pfield,
+        Func reducer) {
+        std::vector<T> ref = tree_field_reference(sptree, pfield, reducer);
+        std::vector<T> res = tree_field(sptree, pfield, reducer);
+
+        // not REQUIRE_EQUAL, to avoid printing the whole fields
+        REQUIRE(res == ref);
+
+        // same result from one call to the next
+        REQUIRE(tree_field(sptree, pfield, reducer) == res);
+    }
+
+    /// Random value in [-1000, 1000] for every patch linked in the tree
+    template<class T>
+    shamrock::patch::PatchField<T> make_random_patch_field(std::mt19937 &eng, PatchTree &ptree) {
+        std::vector<u64> ids;
+        for (auto &[key, node] : ptree.tree) {
+            if (node.tree_node.is_leaf) {
+                ids.push_back(node.linked_patchid);
+            }
+        }
+        std::sort(ids.begin(), ids.end());
+
+        std::uniform_real_distribution<f64> dist(-1000, 1000);
+        shambase::DistributedData<T> values;
+        for (u64 id : ids) {
+            values.add_obj(id, T(dist(eng)));
+        }
+        return {std::move(values)};
+    }
+
+    constexpr auto reduce_max = [](auto... v) {
+        return sham::max_8points(v...);
+    };
+
+    constexpr auto reduce_min = [](auto... v) {
+        return sham::min_8points(v...);
+    };
+
+    /// The result depends on the order of the childs, integer only so that it is exact
+    constexpr auto reduce_ordered
+        = [](u64 v0, u64 v1, u64 v2, u64 v3, u64 v4, u64 v5, u64 v6, u64 v7) -> u64 {
+        u64 h = 17;
+        for (u64 v : {v0, v1, v2, v3, v4, v5, v6, v7}) {
+            h = h * 31 + v;
+        }
+        return h;
+    };
+
+    /**
+     * @brief Tree with one root split once and its child 3 split again, the patch ids follow the
+     * order of the leaves in the serial tree
+     *
+     * In the serial tree (breadth-first) node 0 is the root, nodes 1 to 8 its childs, and nodes 9
+     * to 16 the childs of node 4.
+     */
+    PatchTree make_two_level_tree() {
+        PatchTree ptree;
+        ptree.insert_root_node(
+            0, shamrock::patch::PatchCoord<3>({0, 0, 0}, {max_coord, max_coord, max_coord}));
+        u64 root = *ptree.roots_id.begin();
+        ptree.split_node(root);
+        u64 child3 = ptree.tree.at(root).tree_node.childs_nid[3];
+        ptree.split_node(child3);
+
+        ptree.tree.at(root).linked_patchid   = u64_max;
+        ptree.tree.at(child3).linked_patchid = u64_max;
+        u64 pid                              = 0;
+        for (u32 i = 0; i < 8; i++) {
+            if (i != 3) {
+                ptree.tree.at(ptree.tree.at(root).tree_node.childs_nid[i]).linked_patchid = pid++;
+            }
+        }
+        for (u32 i = 0; i < 8; i++) {
+            ptree.tree.at(ptree.tree.at(child3).tree_node.childs_nid[i]).linked_patchid = pid++;
+        }
+        return ptree;
+    }
+
+} // namespace
+
+/// Compare to hard-coded values
+NEW_TEST(Unittest, "shamrock/scheduler/SerialPatchTree::make_patch_tree_field:regression", 1) {
+    PatchTree ptree = make_two_level_tree();
+    SerialPatchTree<f64_3> sptree(
+        ptree, make_unit_transform(), shamsys::instance::get_compute_scheduler_ptr());
+    sptree.attach_buf();
+    REQUIRE_EQUAL(sptree.get_element_count(), 17);
+    REQUIRE_EQUAL(sptree.get_level_count(), 2);
+
+    std::vector<f64> leaf_values
+        = {0.5, -2., 3.25, 1., 7.5, -8., 4., 0.125, 9.75, -1., 2., 6., -12.5, 5., 3.};
+    shambase::DistributedData<f64> values;
+    for (u64 i = 0; i < leaf_values.size(); i++) {
+        values.add_obj(i, f64(leaf_values[i]));
+    }
+    shamrock::patch::PatchField<f64> pfield(std::move(values));
+
+    // clang-format off
+    std::vector<f64> expected_max = {
+        9.75,
+        0.5, -2., 3.25, 9.75, 1., 7.5, -8., 4.,
+        0.125, 9.75, -1., 2., 6., -12.5, 5., 3.};
+    std::vector<f64> expected_min = {
+        -12.5,
+        0.5, -2., 3.25, -12.5, 1., 7.5, -8., 4.,
+        0.125, 9.75, -1., 2., 6., -12.5, 5., 3.};
+    // clang-format on
+
+    REQUIRE_EQUAL(tree_field(sptree, pfield, reduce_max), expected_max);
+    REQUIRE_EQUAL(tree_field(sptree, pfield, reduce_min), expected_min);
+
+    sptree.detach_buf();
+}
+
+/// Must match a host reduction on random trees
+NEW_TEST(Unittest, "shamrock/scheduler/SerialPatchTree::make_patch_tree_field:conformance", 1) {
+    std::mt19937 eng(0xf1e1d);
+
+    // nroots, base_level, nops
+    std::vector<std::array<u32, 3>> cases = {
+        {1, 1, 0},
+        {1, 2, 200},
+        {2, 1, 400},
+        {4, 2, 300},
+        {4, 4, 64},
+    };
+
+    for (auto [nroots, base_level, nops] : cases) {
+        PatchTree ptree = make_random_tree(eng, nroots, base_level, nops);
+        SerialPatchTree<f64_3> sptree(
+            ptree, make_unit_transform(), shamsys::instance::get_compute_scheduler_ptr());
+        sptree.attach_buf();
+
+        check_tree_field(sptree, make_random_patch_field<f64>(eng, ptree), reduce_max);
+        check_tree_field(sptree, make_random_patch_field<f64>(eng, ptree), reduce_min);
+        check_tree_field(sptree, make_random_patch_field<f32>(eng, ptree), reduce_max);
+
+        shambase::DistributedData<u64> ids;
+        make_random_patch_field<f64>(eng, ptree).field_all.for_each([&](u64 id, const f64 &) {
+            ids.add_obj(id, u64(id));
+        });
+        check_tree_field(sptree, shamrock::patch::PatchField<u64>(std::move(ids)), reduce_ordered);
+
+        sptree.detach_buf();
+    }
+}
+
+NEW_TEST(Unittest, "shamrock/scheduler/SerialPatchTree::make_patch_tree_field:edge_cases", 1) {
+    const f64 lowest = shambase::VectorProperties<f64>::get_min();
+    const f64 inf    = std::numeric_limits<f64>::infinity();
+
+    auto make_field = [](PatchTree &ptree, std::function<f64(u64)> value) {
+        shambase::DistributedData<f64> values;
+        for (auto &[key, node] : ptree.tree) {
+            if (node.tree_node.is_leaf) {
+                values.add_obj(node.linked_patchid, value(node.linked_patchid));
+            }
+        }
+        return shamrock::patch::PatchField<f64>(std::move(values));
+    };
+
+    { // a single patch : the root is a leaf, there is nothing to reduce
+        PatchTree ptree = make_uniform_tree(0);
+        SerialPatchTree<f64_3> sptree(
+            ptree, make_unit_transform(), shamsys::instance::get_compute_scheduler_ptr());
+        sptree.attach_buf();
+        auto pfield = make_field(ptree, [](u64) {
+            return 42.5;
+        });
+        REQUIRE_EQUAL(tree_field(sptree, pfield, reduce_max), std::vector<f64>{42.5});
+        sptree.detach_buf();
+    }
+
+    { // several roots that are all leaves
+        std::mt19937 eng(1);
+        PatchTree ptree = make_random_tree(eng, 4, 0, 0);
+        SerialPatchTree<f64_3> sptree(
+            ptree, make_unit_transform(), shamsys::instance::get_compute_scheduler_ptr());
+        sptree.attach_buf();
+        REQUIRE_EQUAL(sptree.get_level_count(), 0);
+        check_tree_field(
+            sptree,
+            make_field(
+                ptree,
+                [](u64 id) {
+                    return -f64(id) - 1;
+                }),
+            reduce_max);
+        sptree.detach_buf();
+    }
+
+    { // empty patches hold the lowest value (as in the solvers), it must reach the root and must
+      // not be replaced by the 0 that the internal nodes are initialized with
+        PatchTree ptree = make_uniform_tree(2);
+        SerialPatchTree<f64_3> sptree(
+            ptree, make_unit_transform(), shamsys::instance::get_compute_scheduler_ptr());
+        sptree.attach_buf();
+
+        auto all_empty = make_field(ptree, [&](u64) {
+            return lowest;
+        });
+        std::vector<f64> expected(sptree.get_element_count(), lowest);
+        REQUIRE(tree_field(sptree, all_empty, reduce_max) == expected);
+
+        // a single non empty patch, and infinite values
+        for (f64 val : {-3., 1e-300, inf}) {
+            auto pfield = make_field(ptree, [&](u64 id) {
+                return (id == 5) ? val : lowest;
+            });
+            check_tree_field(sptree, pfield, reduce_max);
+            REQUIRE_EQUAL(tree_field(sptree, pfield, reduce_max)[0], val);
+        }
+        sptree.detach_buf();
+    }
+
+    { // errors
+        PatchTree ptree = make_uniform_tree(1);
+        SerialPatchTree<f64_3> sptree(
+            ptree, make_unit_transform(), shamsys::instance::get_compute_scheduler_ptr());
+        auto pfield = make_field(ptree, [](u64) {
+            return 1.;
+        });
+
+        // the tree buffers are not attached
+        REQUIRE_EXCEPTION_THROW(tree_field(sptree, pfield, reduce_max), std::runtime_error);
     }
 }

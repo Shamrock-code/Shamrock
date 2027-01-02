@@ -41,11 +41,13 @@ jobs:
   collect_metrics:
     name: Collect metrics
     needs: [main_workflow]
+    if: ${{ !cancelled() }}
     uses: ./.github/workflows/collect_metrics.yml
 
   upload_metrics_history:
     name: Upload metrics history
     needs: [collect_metrics]
+    if: ${{ !cancelled() && needs.collect_metrics.result == 'success' }}
     permissions:
       contents: write
     uses: ./.github/workflows/upload_metrics_history.yml

@@ -70,6 +70,7 @@ namespace shammodels::basegodunov {
             {"gravity_tol_happy_breakdown", p.gravity_config.tol_hp_bk},
             {"gravity_Niter_max", p.gravity_config.Niter_max},
             {"grid_coord_to_pos_fact", p.grid_coord_to_pos_fact},
+            {"grid_coord_offset", p.grid_coord_offset},
             {"hydro_riemann_solver", p.riemann_config},
             {"passive_scalar_mode", p.npscal_gas_config.npscal_gas},
             {"slope_limiter", p.slope_config},
@@ -154,6 +155,7 @@ namespace shammodels::basegodunov {
         _get_to_if_contains("gravity_tol_happy_breakdown", p.gravity_config.tol_hp_bk);
         _get_to_if_contains("gravity_Niter_max", p.gravity_config.Niter_max);
         _get_to_if_contains("grid_coord_to_pos_fact", p.grid_coord_to_pos_fact);
+        _get_to_if_contains("grid_coord_offset", p.grid_coord_offset);
         _get_to_if_contains("hydro_riemann_solver", p.riemann_config);
         _get_to_if_contains("passive_scalar_mode", p.npscal_gas_config.npscal_gas);
         _get_to_if_contains("slope_limiter", p.slope_config);

@@ -13,11 +13,6 @@
 #include "shamsys/NodeInstance.hpp"
 #include "shamtest/shamtest.hpp"
 
-NEW_TEST(Unittest, "shamalgs/numeric/stream_compact", 1) {
-    TestStreamCompact test((TestStreamCompact::vFunctionCall) shamalgs::numeric::stream_compact);
-    test.check();
-}
-
 NEW_TEST(Unittest, "shamalgs/numeric/stream_compact(usm)", 1) {
     TestStreamCompactUSM test(
         (TestStreamCompactUSM::vFunctionCall) shamalgs::numeric::stream_compact);

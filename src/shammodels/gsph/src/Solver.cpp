@@ -72,8 +72,8 @@
 #include "shamsys/NodeInstance.hpp"
 #include "shamsys/legacy/log.hpp"
 #include "shamtree/KarrasRadixTreeField.hpp"
-#include "shamtree/TreeTraversal.hpp"
-#include "shamtree/TreeTraversalCache.hpp"
+#include "shamtree/ObjectCache.hpp"
+#include "shamtree/interaction_crit.hpp"
 #include "shamtree/kernels/geometry_utils.hpp"
 #include <memory>
 #include <stdexcept>
@@ -220,8 +220,7 @@ void shammodels::gsph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
         });
 
     PatchtreeField<Tscal> interactR_mpi_tree = sptree.make_patch_tree_field(
-        sched,
-        shamsys::instance::get_compute_queue(),
+        shamsys::instance::get_compute_scheduler_ptr(),
         interactR_patch,
         [](Tscal h0, Tscal h1, Tscal h2, Tscal h3, Tscal h4, Tscal h5, Tscal h6, Tscal h7) {
             return sham::max_8points(h0, h1, h2, h3, h4, h5, h6, h7);
@@ -239,7 +238,8 @@ void shammodels::gsph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
     auto patch_tree_edge        = std::make_shared<SerialPatchTreeRefEdge<Tvec>>("", "");
     patch_tree_edge->patch_tree = std::ref(sptree);
 
-    auto interact_radius_tree             = std::make_shared<PatchtreeFieldEdge<Tscal>>("", "");
+    auto interact_radius_tree = std::make_shared<PatchtreeFieldEdge<Tscal>>(
+        "", "", shamsys::instance::get_compute_scheduler_ptr());
     interact_radius_tree->patchtree_field = std::move(interactR_mpi_tree);
 
     // interactR_patch is not used afterwards, so move it (O(1)) instead of copying over all
@@ -257,7 +257,8 @@ void shammodels::gsph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
     std::visit(
         shambase::overloaded{
             [&](const BCFree &) {
-                sph::modules::FindGhostInterfacesFree<Tvec> node;
+                sph::modules::FindGhostInterfacesFree<Tvec> node(
+                    /*symmetric_interaction_crit*/ true);
                 node.set_edges(
                     sim_box_edge,
                     patch_tree_edge,
@@ -268,7 +269,8 @@ void shammodels::gsph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
                 node.evaluate();
             },
             [&](const BCPeriodic &) {
-                sph::modules::FindGhostInterfacesPeriodic<Tvec> node;
+                sph::modules::FindGhostInterfacesPeriodic<Tvec> node(
+                    /*symmetric_interaction_crit*/ true);
                 node.set_edges(
                     sim_box_edge,
                     patch_tree_edge,
@@ -283,7 +285,10 @@ void shammodels::gsph::Solver<Tvec, Kern>::build_ghost_cache(Tscal time_val) {
                 shear_value->data = cfg.shear_speed * time_val;
 
                 sph::modules::FindGhostInterfacesShearingPeriodic<Tvec> node(
-                    cfg.shear_base, cfg.shear_dir, cfg.shear_speed);
+                    cfg.shear_base,
+                    cfg.shear_dir,
+                    cfg.shear_speed,
+                    /*symmetric_interaction_crit*/ true);
                 node.set_edges(
                     sim_box_edge,
                     patch_tree_edge,

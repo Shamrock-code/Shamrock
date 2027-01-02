@@ -44,10 +44,9 @@ namespace shammodels::basegodunov::modules {
         edges.refine_flags.buffers   = alloc_flags();
         edges.derefine_flags.buffers = alloc_flags();
 
-        Tscal one_over_Nside = 1. / AMRBlock::Nside;
-        Tscal threshold      = this->threshold;
-        Tscal gamma          = this->gamma;
-        Tscal dxfact         = this->dxfact;
+        Tscal threshold     = this->threshold;
+        Tscal gamma         = this->gamma;
+        auto grid_transform = this->transform;
 
         edges.block_counts.indexes.for_each([&](u64 id_patch, u32 block_count) {
             const OrientedAMRGraph<Tvec, TgridVec> &oriented_cell_graph
@@ -100,8 +99,8 @@ namespace shammodels::basegodunov::modules {
                     TgridVec low_bound  = block_low_bound[block_id];
                     TgridVec high_bound = block_high_bound[block_id];
 
-                    Tvec block_cell_size = (high_bound - low_bound).template convert<Tscal>()
-                                           * (dxfact * one_over_Nside);
+                    Tvec block_cell_size
+                        = grid_transform.block_cell_size(low_bound, high_bound, AMRBlock::Nside);
 
                     Tscal block_normalized_shear = shambase::VectorProperties<Tscal>::get_zero();
                     for (u32 i = 0; i < AMRBlock::block_size; i++) {

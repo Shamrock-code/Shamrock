@@ -107,12 +107,11 @@ NEW_TEST(Unittest, "shamrock/scheduler/PatchScheduler::rankgather_field(id order
         }
     }
 
-    std::unique_ptr<sycl::buffer<f64_3>> gathered = sched.rankgather_field<f64_3>(0);
-    REQUIRE(bool(gathered));
-    REQUIRE_EQUAL(gathered->size(), expected.size());
+    sham::DeviceBuffer<f64_3> gathered = sched.rankgather_field<f64_3>(0);
+    REQUIRE_EQUAL(gathered.get_size(), expected.size());
 
-    sycl::host_accessor acc{*gathered, sycl::read_only};
-    bool same = true;
+    std::vector<f64_3> acc = gathered.copy_to_stdvec();
+    bool same              = true;
     for (u32 i = 0; i < expected.size(); i++) {
         same = same && (acc[i].x() == expected[i].x());
     }

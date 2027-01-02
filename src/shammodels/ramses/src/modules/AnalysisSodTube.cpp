@@ -53,9 +53,7 @@ auto shammodels::basegodunov::modules::AnalysisSodTube<Tvec, TgridVec>::compute_
     Tscal sum_L2_P   = 0;
     Tscal N          = 0;
 
-    Tscal one_over_Nside = 1. / AMRBlock::Nside;
-
-    Tscal dxfact = solver_config.grid_coord_to_pos_fact;
+    auto transform = solver_config.get_transform();
 
     scheduler().for_each_patchdata_nonempty(
         [&](const shamrock::patch::Patch p, shamrock::patch::PatchDataLayer &pdat) {
@@ -81,12 +79,9 @@ auto shammodels::basegodunov::modules::AnalysisSodTube<Tvec, TgridVec>::compute_
                     TgridVec lower = acc_block_min[block_id];
                     TgridVec upper = acc_block_max[block_id];
 
-                    Tvec lower_flt = lower.template convert<Tscal>() * dxfact;
+                    Tvec lower_flt = transform(lower);
 
-                    // size from the int coords difference, so that it does not depend on the block
-                    // position
-                    Tvec block_cell_size
-                        = (upper - lower).template convert<Tscal>() * (dxfact * one_over_Nside);
+                    Tvec block_cell_size = transform.block_cell_size(lower, upper, AMRBlock::Nside);
 
                     Tvec xyz   = lower_flt + (block_cell_size / 2);
                     Tscal rho  = acc_rho[i];

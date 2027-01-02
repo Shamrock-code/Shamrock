@@ -15,6 +15,7 @@
  * @brief main include file for testing
  */
 
+#include "shambase/checksum.hpp"
 #include "shambase/unique_name_macro.hpp"
 #include "details/Test.hpp"
 #include <optional>
@@ -122,12 +123,26 @@ namespace shamtest {
 
 #define ANY_WORLD_SIZE -1
 
+/**
+ * @brief Hash of the current file path, used to make the test functions differ between files
+ *
+ * `__shamrock_unique_name` only depends on the line number, and the name of an unnamed SYCL kernel
+ * is derived from the function enclosing it. Without the hash, tests on the same line of two files
+ * can end up with the same kernel name, in which case the wrong kernel may run (seen with oneAPI
+ * 2026.2). Internal linkage does not prevent it.
+ */
+#define SHAMTEST_FILE_HASH shambase::fnv1a_hash(__FILE__, sizeof(__FILE__) - 1)
+
 #define _internal_new_test(type, name, func_name, func_ptr, class_name, node_cnt)                  \
+    template<u64 file_hash>                                                                        \
     static void func_name();                                                                       \
-    static void (*func_ptr)() = func_name;                                                         \
+    template<>                                                                                     \
+    void func_name<SHAMTEST_FILE_HASH>();                                                          \
+    static void (*func_ptr)() = func_name<SHAMTEST_FILE_HASH>;                                     \
     static shamtest::details::TestStaticInit class_name(                                           \
         shamtest::details::Test{type, name, node_cnt, func_ptr});                                  \
-    static void func_name()
+    template<>                                                                                     \
+    void func_name<SHAMTEST_FILE_HASH>()
 
 /**
  * @brief Macro to declare a test

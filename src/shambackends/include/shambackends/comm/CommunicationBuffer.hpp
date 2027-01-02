@@ -18,9 +18,10 @@
  *
  * \code{.cpp}
  *   u32 nbytes = 1e5;
- *   sycl::buffer<u8> buf_comp = shamalgs::random::mock_buffer<u8>(0x111, nbytes);
- *   shamcomm::CommunicationBuffer cbuf {buf_comp, shamcomm::CopyToHost};
- *   sycl::buffer<u8> ret = cbuf.copy_back();
+ *   auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
+ *   sham::DeviceBuffer<u8> buf = shamalgs::random::mock_buffer_usm<u8>(dev_sched, 0x111, nbytes);
+ *   shamcomm::CommunicationBuffer cbuf {buf, dev_sched}; // copies buf
+ *   sham::DeviceBuffer<u8> ret = shamcomm::CommunicationBuffer::convert_usm(std::move(cbuf));
  * \endcode
  */
 

@@ -20,6 +20,7 @@
 #include "shambase/string.hpp"
 #include "shambackends/vec.hpp"
 #include "shammodels/common/amr/AMRBlock.hpp"
+#include "shammodels/common/amr/GridCoordTransform.hpp"
 #include "shammodels/zeus/modules/SolverStorage.hpp"
 #include "shamrock/scheduler/PatchScheduler.hpp"
 #include "shamrock/scheduler/SerialPatchTree.hpp"
@@ -34,7 +35,17 @@ namespace shammodels::zeus {
 
         Tscal eos_gamma = 5. / 3.;
 
+        /// Physical size of one unit of the integer grid coordinates
         Tscal grid_coord_to_pos_fact = 1;
+
+        /// Physical position of the integer grid origin, i.e. a grid coordinate ``c`` maps to
+        /// the position ``c * grid_coord_to_pos_fact + grid_coord_offset``
+        Tvec grid_coord_offset = {0, 0, 0};
+
+        /// Transform from the integer grid coordinates to physical positions
+        inline GridCoordTransform<Tvec, TgridVec> get_transform() const {
+            return {grid_coord_to_pos_fact, grid_coord_offset};
+        }
 
         Tscal Csafe = 0.9;
 

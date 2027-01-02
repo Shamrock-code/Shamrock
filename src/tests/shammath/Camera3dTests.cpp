@@ -160,8 +160,13 @@ NEW_TEST(Unittest, "shammath/Camera3d:get_rays", 1) {
             shammath::Ray<f64_3> expected = cam.get_pixel_ray(ix, iy);
             shammath::Ray<f64_3> ray      = rays[iy * cam.get_nx() + ix];
 
-            REQUIRE(sham::equals(ray.origin, expected.origin));
-            REQUIRE(sham::equals(ray.direction, expected.direction));
+            // not bitwise equal: with -ffp-contract=fast (AdaptiveCpp default) the compiler may
+            // fuse get_pixel_ray into FMAs differently at each inlined call site (measured on
+            // arm64: |delta direction| = 2.5e-16, i.e. 2 ulp, origin bitwise equal)
+            REQUIRE_FLOAT_EQUAL_CUSTOM_DIST_NAMED(
+                "origin", ray.origin, expected.origin, prec, sycl::length);
+            REQUIRE_FLOAT_EQUAL_CUSTOM_DIST_NAMED(
+                "direction", ray.direction, expected.direction, prec, sycl::length);
         }
     }
 }

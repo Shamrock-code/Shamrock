@@ -78,9 +78,12 @@ namespace shammodels::sph {
          * @brief native handle to generate interfaces
          * generate interfaces of type T (template arg) based on the provided function
          * @code{.cpp}
-         * auto split_lists = grid.gen_splitlists(
-         *     [&](u64 id_patch, Patch cur_p, PatchData &pdat) -> sycl::buffer<u32> {
-         *          generate the buffer saying which cells should split
+         * auto field_interf = ghost_handle.template build_interface_native<PatchDataField<T>>(
+         *     interf_map,
+         *     [&](u64 sender, u64 receiver, InterfaceBuildInfos binfo,
+         *         sham::DeviceBuffer<u32> &buf_idx, u32 cnt) -> PatchDataField<T> {
+         *         // extract the cnt objects of the sender patch listed in buf_idx
+         *         return field.get_field(sender).make_new_from_subset(buf_idx, cnt);
          *     }
          * );
          * @endcode
@@ -154,71 +157,6 @@ namespace shammodels::sph {
 
                 i++;
             });
-        }
-
-        /**
-         * @brief native handle to generate interfaces
-         * generate interfaces of type T (template arg) based on the provided function
-         * @code{.cpp}
-         * // Example usage
-         * @endcode
-         *
-         * @tparam T
-         * @param builder
-         * @param fct
-         * @return shambase::DistributedDataShared<T>
-         */
-        template<class T>
-        shambase::DistributedDataShared<T> build_interface_native_stagged(
-            shambase::DistributedDataShared<InterfaceIdTable> &builder,
-            std::function<T(u64, u64, InterfaceBuildInfos, sycl::buffer<u32> &, u32)> gen_1,
-            std::function<void(u64, u64, InterfaceBuildInfos, sycl::buffer<u32> &, u32, T &)>
-                modif) {
-
-            StackEntry stack_loc{};
-
-            struct Args {
-                u64 sender;
-                u64 receiver;
-                InterfaceIdTable &build_table;
-            };
-
-            std::vector<Args> vecarg;
-
-            shambase::DistributedDataShared<T> ret = builder.template map<
-                T>([&](u64 sender, u64 receiver, InterfaceIdTable &build_table) {
-                if (!bool(build_table.ids_interf)) {
-                    throw shambase::make_except_with_loc<std::runtime_error>(
-                        "their is an empty id table in the interface, it should have been removed");
-                }
-
-                vecarg.push_back(
-                    {.sender = sender, .receiver = receiver, .build_table = build_table});
-
-                return gen_1(
-                    sender,
-                    receiver,
-                    build_table.build_infos,
-                    *build_table.ids_interf,
-                    build_table.ids_interf->size());
-            });
-
-            u32 i = 0;
-            ret.for_each([&](u64 sender, u64 receiver, T &ref) {
-                InterfaceIdTable &build_table = vecarg[i].build_table;
-
-                modif(
-                    sender,
-                    receiver,
-                    build_table.build_infos,
-                    *build_table.ids_interf,
-                    build_table.ids_interf->size(),
-                    ref);
-
-                i++;
-            });
-
-            return ret;
         }
 
         ////////////////////////////////////////////////////////////////////////////////////////////

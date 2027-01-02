@@ -84,6 +84,15 @@ namespace shammodels::sph::pybindings {
             });
         config_cls.def("set_filter_empty_patch_gz", &TConfig::set_filter_empty_patch_gz);
         config_cls.def(
+            "set_ghost_symmetric_interaction_crit",
+            &TConfig::set_ghost_symmetric_interaction_crit,
+            py::arg("state"),
+            R"==(
+Use the symmetric ghost interaction criterion: when finding the ghost interfaces, the receiver
+patch box is expanded by the max of the sender and receiver interaction radii instead of the
+receiver radius only (default: False).
+)==");
+        config_cls.def(
             "set_smoothing_length_density_based", &TConfig::set_smoothing_length_density_based);
         config_cls.def(
             "set_smoothing_length_density_based_neigh_lim",
@@ -358,7 +367,8 @@ namespace shammodels::sph::pybindings {
                bool smooth_s_positivity_limiter,
                bool dust_corrected_av,
                std::optional<Tscal> clamp_dust_frac,
-               bool pair_gate_s_positivity_limiter) {
+               bool pair_gate_s_positivity_limiter,
+               bool disable_dust_fluid_derivatives) {
                 self.dust_config.set_monofluid_tva(
                     nvar,
                     pure_diffusion_mode,
@@ -369,7 +379,8 @@ namespace shammodels::sph::pybindings {
                     smooth_s_positivity_limiter,
                     dust_corrected_av,
                     clamp_dust_frac,
-                    pair_gate_s_positivity_limiter);
+                    pair_gate_s_positivity_limiter,
+                    disable_dust_fluid_derivatives);
             },
             py::kw_only(),
             py::arg("nvar"),
@@ -381,7 +392,8 @@ namespace shammodels::sph::pybindings {
             py::arg("smooth_s_positivity_limiter")    = false,
             py::arg("dust_corrected_av")              = false,
             py::arg("clamp_dust_frac")                = std::nullopt,
-            py::arg("pair_gate_s_positivity_limiter") = false);
+            py::arg("pair_gate_s_positivity_limiter") = false,
+            py::arg("disable_dust_fluid_derivatives") = false);
         config_cls.def(
             "set_dust_mode_monofluid_complete",
             [](TConfig &self, u32 ndust) {
@@ -412,8 +424,7 @@ namespace shammodels::sph::pybindings {
                Tscal rhodust_eps,
                Tscal vfrag_threshold,
                std::vector<Tscal> massgrid,
-               py::array_t<Tscal> tabflux_coag,
-               Tscal tau_frac) {
+               py::array_t<Tscal> tabflux_coag) {
                 if (massgrid.size() == 0) {
                     throw shambase::make_except_with_loc<std::invalid_argument>(
                         "massgrid must not be empty");
@@ -457,7 +468,6 @@ namespace shammodels::sph::pybindings {
 
                 self.dust_config.set_dust_evol_coala(
                     {.rhodust_eps     = rhodust_eps,
-                     .tau_frac        = tau_frac,
                      .vfrag_threshold = vfrag_threshold,
                      .massgrid        = massgrid,
                      .tabflux_coag    = tabflux_coag_vec});
@@ -466,12 +476,20 @@ namespace shammodels::sph::pybindings {
             py::arg("vfrag_threshold"),
             py::arg("massgrid"),
             py::arg("tabflux_coag"),
-            py::arg("tau_frac") = Tscal(10),
             R"pbdoc(
         Enable the COALA dust coagulation source term.
 
+        With the monofluid TVA dust mode, it should be used with
+        ``ensure_s_j_positivity=True`` (the default) in
+        ``set_dust_mode_monofluid_tva``: the source term is wrong where ``s_j < 0``.
+        ``False`` gives a warning if experimental features are enabled, an error
+        otherwise.
+
         Args:
-            rhodust_eps: Dust density floor.
+            rhodust_eps: Dust density floor, must be positive. The source term on
+                ``s_j`` is ``S / (2 * sqrt(max(s_j**2, S * dt_eff, rhodust_eps)))``
+                with ``dt_eff = max(dt, last CFL dt)``, so the floor also bounds
+                the rate of a nearly empty bin.
             vfrag_threshold: Fragmentation velocity threshold, must be positive.
                 In this coagulation-only mode, a pair of dust bins whose
                 differential velocity ``|dv_ij|`` exceeds this value gets
@@ -481,11 +499,6 @@ namespace shammodels::sph::pybindings {
             massgrid: Dust mass grid bin edges, of size ``nbins + 1``.
             tabflux_coag: Tabulated coagulation flux, of shape
                 ``(nbins, nbins, nbins)``.
-            tau_frac: The source term on ``s_j`` is integrated implicitly over
-                ``dt_eff = max(dt, tau_frac * rhodust_eps / |S|)``, that is over at
-                least the time needed to move ``tau_frac * rhodust_eps``. This bounds
-                the rate of an empty bin when ``dt`` is null or tiny (e.g. right after
-                a dust injection). Must be positive.
         )pbdoc");
         config_cls.def(
             "set_dust_ballabio_ts_limiter",

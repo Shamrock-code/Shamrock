@@ -19,6 +19,7 @@
 #include "shambase/string.hpp"
 #include "shambase/time.hpp"
 #include "nlohmann/json.hpp"
+#include "shambackends/SyclMpiTypes.hpp"
 #include "shambackends/math.hpp"
 #include "shambackends/typeAliasVec.hpp"
 #include "shamrock/legacy/patch/base/patchdata.hpp"
@@ -28,7 +29,6 @@
 #include "shamsys/NodeInstance.hpp"
 #include "shamsys/legacy/log.hpp"
 #include "shamsys/legacy/sycl_handler.hpp"
-#include "shamsys/legacy/sycl_mpi_interop.hpp"
 #include <ctime>
 #include <memory>
 #include <optional>

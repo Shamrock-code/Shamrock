@@ -43,7 +43,6 @@
 #include "shamsys/NodeInstance.hpp"
 #include "shamsys/legacy/log.hpp"
 #include "shamtree/CompressedLeafBVH.hpp"
-#include "shamtree/RadixTree.hpp"
 #include <shamunits/UnitSystem.hpp>
 #include <shamunits/constant_table.hpp>
 #include <stdexcept>
@@ -124,12 +123,9 @@ namespace shammodels::sph {
 
     template<class Tscal>
     struct DustEvolCoalaCoag {
+        /// Dust density floor, must be positive. It also bounds the rate of s_j in a nearly empty
+        /// bin (see NodeMonofluidTVAAddSourceTerm).
         Tscal rhodust_eps;
-
-        /// The implicit source term on s_j integrates over at least the time needed to move
-        /// tau_frac * rhodust_eps (dt_eff = max(dt, tau_frac * rhodust_eps / |S|)), must be
-        /// positive. It bounds the rate of an empty bin when dt is null or tiny.
-        Tscal tau_frac;
 
         /// Fragmentation velocity threshold, must be positive (infinity disables it).
         /// In coagulation-only mode, a dust pair whose differential velocity exceeds it gets
@@ -176,6 +172,11 @@ namespace shammodels::sph {
             // With smooth_s_positivity_limiter it replaces the per-particle xi switch (which breaks
             // dust mass conservation when s_j < 0), only the restoring term phi being kept.
             bool pair_gate_s_positivity_limiter = false;
+
+            // Set every dust fluid derivative to zero, such that s_j only evolves through the
+            // dust evolution source terms (e.g. COALA coagulation), which are still applied.
+            // Meant for validation tests where the dust must not be transported.
+            bool disable_dust_fluid_derivatives = false;
         };
 
         struct MonofluidComplete {
@@ -198,7 +199,8 @@ namespace shammodels::sph {
             bool smooth_s_positivity_limiter     = false,
             bool dust_corrected_av               = false,
             std::optional<Tscal> clamp_dust_frac = std::nullopt,
-            bool pair_gate_s_positivity_limiter  = false) {
+            bool pair_gate_s_positivity_limiter  = false,
+            bool disable_dust_fluid_derivatives  = false) {
             current_mode = MonofluidTVA{
                 nvar,
                 pure_diffusion_mode,
@@ -209,7 +211,8 @@ namespace shammodels::sph {
                 smooth_s_positivity_limiter,
                 dust_corrected_av,
                 clamp_dust_frac,
-                pair_gate_s_positivity_limiter};
+                pair_gate_s_positivity_limiter,
+                disable_dust_fluid_derivatives};
         }
         inline void set_monofluid_complete(u32 nvar) { current_mode = MonofluidComplete{nvar}; }
 
@@ -221,6 +224,47 @@ namespace shammodels::sph {
 
         inline MonofluidTVA &get_monofluid_tva() {
             return shambase::get_check_ref(std::get_if<MonofluidTVA>(&current_mode));
+        }
+
+        // s_j machinery shared by the one-fluid modes evolving s_j (see has_s_j_field())
+
+        /// Use the positivity preserving integration of s_j
+        inline bool s_j_ensure_positivity() {
+            if (is_monofluid_tva()) {
+                return get_monofluid_tva().ensure_s_j_positivity;
+            }
+            throw shambase::make_except_with_loc<std::invalid_argument>(
+                "the current dust mode does not evolve s_j");
+        }
+
+        /// Dust density clamp fraction, nullopt if the clamp is off
+        inline std::optional<Tscal> s_j_clamp_dust_frac() {
+            if (is_monofluid_tva()) {
+                auto &cfg = get_monofluid_tva();
+                return cfg.should_clamp_dust_density()
+                           ? std::optional<Tscal>{cfg.get_clamp_dust_frac()}
+                           : std::nullopt;
+            }
+            throw shambase::make_except_with_loc<std::invalid_argument>(
+                "the current dust mode does not evolve s_j");
+        }
+
+        /// Coefficient of the dust drift CFL
+        inline Tscal dust_drift_C() {
+            if (is_monofluid_tva()) {
+                return get_monofluid_tva().C_drift;
+            }
+            throw shambase::make_except_with_loc<std::invalid_argument>(
+                "the current dust mode does not evolve s_j");
+        }
+
+        /// Density threshold below which the dust drift CFL is ignored
+        inline Tscal dust_cfl_density_threshold() {
+            if (is_monofluid_tva()) {
+                return get_monofluid_tva().cfl_density_threshold;
+            }
+            throw shambase::make_except_with_loc<std::invalid_argument>(
+                "the current dust mode does not evolve s_j");
         }
 
         inline void mode_to_json(nlohmann::json &j) const {
@@ -238,7 +282,8 @@ namespace shammodels::sph {
                        {"smooth_s_positivity_limiter", cfg->smooth_s_positivity_limiter},
                        {"dust_corrected_av", cfg->dust_corrected_av},
                        {"clamp_dust_frac", cfg->clamp_dust_frac},
-                       {"pair_gate_s_positivity_limiter", cfg->pair_gate_s_positivity_limiter}};
+                       {"pair_gate_s_positivity_limiter", cfg->pair_gate_s_positivity_limiter},
+                       {"disable_dust_fluid_derivatives", cfg->disable_dust_fluid_derivatives}};
             } else if (
                 const MonofluidComplete *cfg = std::get_if<MonofluidComplete>(&current_mode)) {
                 j = {{"type", "monofluid_complete"}, {"ndust", cfg->ndust}};
@@ -262,7 +307,8 @@ namespace shammodels::sph {
                     j.value("smooth_s_positivity_limiter", false),
                     j.value("dust_corrected_av", false),
                     j.value("clamp_dust_frac", std::optional<Tscal>{}),
-                    j.value("pair_gate_s_positivity_limiter", false));
+                    j.value("pair_gate_s_positivity_limiter", false),
+                    j.value("disable_dust_fluid_derivatives", false));
             } else if (type == "monofluid_complete") {
                 set_monofluid_complete(j.at("ndust").get<u32>());
             } else {
@@ -369,7 +415,6 @@ namespace shammodels::sph {
                         j
                             = {{"type", "coala_coag"},
                                {"rhodust_eps", cfg.rhodust_eps},
-                               {"tau_frac", cfg.tau_frac},
                                {"vfrag_threshold", cfg.vfrag_threshold},
                                {"massgrid", cfg.massgrid},
                                {"tabflux_coag", cfg.tabflux_coag}};
@@ -383,9 +428,8 @@ namespace shammodels::sph {
                 dust_evol_config = None{};
             } else if (j.at("type").get<std::string>() == "coala_coag") {
                 dust_evol_config = DustEvolCoalaCoag<Tscal>{
-                    .rhodust_eps = j.at("rhodust_eps").get<Tscal>(),
-                    // older dumps predate tau_frac, use the python default
-                    .tau_frac        = j.value("tau_frac", Tscal(10)),
+                    // older dumps may also contain a "tau_frac" entry, it is no longer used
+                    .rhodust_eps     = j.at("rhodust_eps").get<Tscal>(),
                     .vfrag_threshold = j.at("vfrag_threshold").get<Tscal>(),
                     .massgrid        = j.at("massgrid").get<std::vector<Tscal>>(),
                     .tabflux_coag    = j.at("tabflux_coag").get<std::vector<Tscal>>()};
@@ -461,15 +505,26 @@ namespace shammodels::sph {
                             + std::to_string(cfg->rhodust_eps));
                     }
 
-                    if (!(cfg->tau_frac > 0)) {
-                        throw shambase::make_except_with_loc<std::invalid_argument>(
-                            "tau_frac must be positive, got " + std::to_string(cfg->tau_frac));
-                    }
-
                     if (cfg->vfrag_threshold <= 0) {
                         throw shambase::make_except_with_loc<std::invalid_argument>(
                             "vfrag_threshold must be positive, got "
                             + std::to_string(cfg->vfrag_threshold));
+                    }
+
+                    // the coagulation source term is converted to a rate of s_j assuming s_j >= 0
+                    // (see NodeMonofluidTVAAddSourceTerm), for s_j < 0 it has the wrong sign
+                    if (is_monofluid_tva() && !s_j_ensure_positivity()) {
+                        if (!shamrock::are_experimental_features_allowed()) {
+                            throw shambase::make_except_with_loc<std::invalid_argument>(
+                                "COALA dust evolution requires ensure_s_j_positivity=True in "
+                                "set_dust_mode_monofluid_tva");
+                        } else {
+                            ON_RANK_0(
+                                logger::warn_ln(
+                                    "SPH::config",
+                                    "COALA dust evolution is used with ensure_s_j_positivity=False,"
+                                    " the coagulation source term is wrong wherever s_j < 0"));
+                        }
                     }
 
                 } else {
@@ -614,6 +669,20 @@ struct shammodels::sph::SolverConfig {
     inline void set_filter_empty_patch_gz(bool state) { filter_empty_patch_gz = state; }
 
     inline bool has_filter_empty_patch_gz() { return filter_empty_patch_gz; }
+
+    /**
+     * @brief Use the symmetric ghost interaction criterion
+     *
+     * When finding the ghost interfaces, expand the receiver patch box by the max of the sender
+     * and receiver interaction radii instead of the receiver one only, so that the ghost
+     * interaction between two patches is symmetric.
+     */
+    bool ghost_symmetric_interaction_crit = false;
+    inline void set_ghost_symmetric_interaction_crit(bool state) {
+        ghost_symmetric_interaction_crit = state;
+    }
+
+    inline bool has_ghost_symmetric_interaction_crit() { return ghost_symmetric_interaction_crit; }
 
     PatchSchedulerConfig scheduler_conf = {};
 
@@ -1205,25 +1274,6 @@ struct shammodels::sph::SolverConfig {
     // Ext force Config (END)
     //////////////////////////////////////////////////////////////////////////////////////////////
 
-    //////////////////////////////////////////////////////////////////////////////////////////////
-    // Debug dump config
-    //////////////////////////////////////////////////////////////////////////////////////////////
-
-    /// @brief Whether to dump debug information to file
-    bool do_debug_dump = false;
-
-    /// @brief The filename to dump debug information in
-    std::string debug_dump_filename = "";
-
-    /// @brief Set whether to dump debug information to file
-    ///
-    /// @param[in] _do_debug_dump Whether to dump debug information to file
-    /// @param[in] _debug_dump_filename The filename to dump debug information to
-    inline void set_debug_dump(bool _do_debug_dump, std::string _debug_dump_filename) {
-        this->do_debug_dump       = _do_debug_dump;
-        this->debug_dump_filename = _debug_dump_filename;
-    }
-
     /// @brief Whether to add debug fields to the pdl.
     inline constexpr bool do_MHD_debug() { return false; }
 
@@ -1671,8 +1721,6 @@ namespace shammodels::sph {
             {"boundary_config", p.boundary_config},
             {"ext_force_config", p.ext_force_config},
 
-            {"do_debug_dump", p.do_debug_dump},
-            {"debug_dump_filename", p.debug_dump_filename},
             // particle killing config
             {"particle_killing", p.particle_killing},
             // boundary particles config
@@ -1765,8 +1813,6 @@ namespace shammodels::sph {
         _get_to_if_contains("artif_viscosity", p.artif_viscosity);
         _get_to_if_contains("boundary_config", p.boundary_config);
         _get_to_if_contains("ext_force_config", p.ext_force_config);
-        _get_to_if_contains("do_debug_dump", p.do_debug_dump);
-        _get_to_if_contains("debug_dump_filename", p.debug_dump_filename);
         _get_to_if_contains("particle_killing", p.particle_killing);
         _get_to_if_contains("use_boundary_particles", p.use_boundary_particles);
 

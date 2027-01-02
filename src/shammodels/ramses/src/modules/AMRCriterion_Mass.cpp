@@ -41,9 +41,8 @@ namespace shammodels::basegodunov::modules {
         edges.refine_flags.buffers   = alloc_flags();
         edges.derefine_flags.buffers = alloc_flags();
 
-        Tscal one_over_Nside = 1. / AMRBlock::Nside;
-        Tscal dxfact         = this->dxfact;
-        Tscal wanted_mass    = this->wanted_mass;
+        auto grid_transform = this->transform;
+        Tscal wanted_mass   = this->wanted_mass;
 
         sham::distributed_data_kernel_call(
             dev_sched,
@@ -53,7 +52,7 @@ namespace shammodels::basegodunov::modules {
                 edges.spans_rho.get_spans()},
             sham::DDMultiRef{edges.refine_flags.buffers, edges.derefine_flags.buffers},
             edges.block_counts.indexes,
-            [one_over_Nside, dxfact, wanted_mass](
+            [grid_transform, wanted_mass](
                 u32 block_id,
                 const TgridVec *__restrict block_low_bound,
                 const TgridVec *__restrict block_high_bound,
@@ -63,8 +62,8 @@ namespace shammodels::basegodunov::modules {
                 TgridVec low_bound  = block_low_bound[block_id];
                 TgridVec high_bound = block_high_bound[block_id];
 
-                Tvec block_cell_size = (high_bound - low_bound).template convert<Tscal>()
-                                       * (dxfact * one_over_Nside);
+                Tvec block_cell_size
+                    = grid_transform.block_cell_size(low_bound, high_bound, AMRBlock::Nside);
 
                 Tscal sum_mass = 0;
                 for (u32 i = 0; i < AMRBlock::block_size; i++) {

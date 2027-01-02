@@ -21,7 +21,6 @@
 #include "shambase/narrowing.hpp"
 #include "shambase/stacktrace.hpp"
 #include "shamalgs/details/numeric/numeric.hpp"
-#include "shamalgs/memory.hpp"
 #include "shamalgs/numeric.hpp"
 #include "shamalgs/serialize.hpp"
 #include "shambackends/DeviceBuffer.hpp"
@@ -399,7 +398,6 @@ class PatchDataField {
      * @param pfield
      */
     void append_subset_to(const std::vector<u32> &idxs, PatchDataField &pfield);
-    void append_subset_to(sycl::buffer<u32> &idxs_buf, u32 sz, PatchDataField &pfield);
     void append_subset_to(
         const sham::DeviceBuffer<u32> &idxs_buf, u32 sz, PatchDataField &pfield) const;
 

@@ -15,16 +15,9 @@
  */
 
 #include "shamalgs/details/random/random.hpp"
-#include "shamalgs/memory.hpp"
 #include "shamalgs/primitives/mock_vector.hpp"
 
 namespace shamalgs::random {
-
-    template<class T>
-    sycl::buffer<T> mock_buffer(u64 seed, u32 len, T min_bound, T max_bound) {
-        return shamalgs::memory::vec_to_buf(
-            shamalgs::primitives::mock_vector(seed, len, min_bound, max_bound));
-    }
 
     template<class T>
     sham::DeviceBuffer<T> mock_buffer_usm(
@@ -37,8 +30,6 @@ namespace shamalgs::random {
 
 #ifndef DOXYGEN
     #define X(_arg_)                                                                               \
-        template sycl::buffer<_arg_> mock_buffer(                                                  \
-            u64 seed, u32 len, _arg_ min_bound, _arg_ max_bound);                                  \
         template sham::DeviceBuffer<_arg_> mock_buffer_usm(                                        \
             const sham::DeviceScheduler_ptr &sched,                                                \
             u64 seed,                                                                              \

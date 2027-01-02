@@ -145,17 +145,6 @@ void PatchDataField<T>::append_subset_to(
 }
 
 template<class T>
-void PatchDataField<T>::append_subset_to(
-    sycl::buffer<u32> &idxs_buf, u32 sz, PatchDataField &pfield) {
-
-    if (sz > 0) {
-        sham::DeviceBuffer<u32> buffer(sz, shamsys::instance::get_compute_scheduler_ptr());
-        buffer.copy_from_sycl_buffer(idxs_buf);
-        append_subset_to(buffer, sz, pfield);
-    }
-}
-
-template<class T>
 void PatchDataField<T>::append_subset_to(const std::vector<u32> &idxs, PatchDataField &pfield) {
 
     u32 sz = shambase::narrow_or_throw<u32>(idxs.size());

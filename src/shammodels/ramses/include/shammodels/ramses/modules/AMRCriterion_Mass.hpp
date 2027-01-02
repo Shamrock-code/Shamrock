@@ -17,6 +17,7 @@
  */
 
 #include "shambackends/vec.hpp"
+#include "shammodels/common/amr/GridCoordTransform.hpp"
 #include "shammodels/ramses/SolverConfig.hpp"
 #include "shamrock/solvergraph/DistributedBuffers.hpp"
 #include "shamrock/solvergraph/IFieldSpan.hpp"
@@ -48,12 +49,12 @@ namespace shammodels::basegodunov::modules {
         using Tscal    = shambase::VecComponent<Tvec>;
         using AMRBlock = typename SolverConfig<Tvec, TgridVec>::AMRBlock;
 
-        Tscal dxfact;
+        GridCoordTransform<Tvec, TgridVec> transform;
         Tscal wanted_mass;
 
         public:
-        AMRCriterion_Mass(Tscal dxfact, Tscal wanted_mass)
-            : dxfact(dxfact), wanted_mass(wanted_mass) {}
+        AMRCriterion_Mass(GridCoordTransform<Tvec, TgridVec> transform, Tscal wanted_mass)
+            : transform(transform), wanted_mass(wanted_mass) {}
 
         EXPAND_NODE_EDGES(NODE_EDGES)
 

@@ -13,6 +13,8 @@
 #include "shambackends/USMPtrHolder.hpp"
 #include "shamsys/NodeInstance.hpp"
 #include "shamtest/shamtest.hpp"
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 void fill(sham::DeviceQueue &q, sham::DeviceBuffer<int> &f_a, int value) {
@@ -88,40 +90,6 @@ NEW_TEST(Unittest, "shambackends/DeviceBuffer:copy_to_stdvec", 1) {
     REQUIRE_EQUAL(v2.size(), v1.size());
     for (size_t i = 0; i < b.get_size(); ++i) {
         REQUIRE_EQUAL(v2[i], v1[i]);
-    }
-}
-
-NEW_TEST(Unittest, "shambackends/DeviceBuffer:copy_to_sycl_buffer", 1) {
-    using T = int;
-
-    std::shared_ptr<sham::DeviceScheduler> dev_sched
-        = shamsys::instance::get_compute_scheduler_ptr();
-
-    sycl::queue &q = dev_sched->get_queue().q;
-
-    // mock a sycl buffer
-    sycl::buffer<T> b1(10);
-    {
-        sycl::host_accessor acc(b1, sycl::write_only, sycl::no_init);
-        for (size_t i = 0; i < 10; ++i) {
-            acc[i] = i;
-        }
-    }
-
-    sham::DeviceBuffer<T> b(10, dev_sched);
-    b.copy_from_sycl_buffer(b1);
-
-    sycl::buffer<T> b2 = b.copy_to_sycl_buffer();
-
-    REQUIRE_EQUAL(b1.size(), b2.size());
-    REQUIRE_EQUAL(b.get_size(), b1.size());
-
-    if (b1.size() == b2.size() && b.get_size() == b1.size()) {
-        sycl::host_accessor acc1(b1, sycl::read_only);
-        sycl::host_accessor acc2(b2, sycl::read_only);
-        for (size_t i = 0; i < b1.size(); ++i) {
-            REQUIRE_EQUAL(acc1[i], acc2[i]);
-        }
     }
 }
 
@@ -486,4 +454,67 @@ NEW_TEST(Unittest, "shambackends/DeviceBuffer:copy_range", 1) {
         sham::DeviceBuffer<T> dest_buffer(2, dev_sched);
         REQUIRE_EXCEPTION_THROW(source_buffer.copy_range(0, 5, dest_buffer), std::invalid_argument);
     }
+}
+
+NEW_TEST(Unittest, "shambackends/DeviceBuffer:move", 1) {
+    using namespace sham;
+
+    auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
+
+    std::vector<int> data_a = {1, 2, 3};
+    std::vector<int> data_b = {4, 5, 6, 7, 8};
+
+    DeviceBuffer<int> a(data_a.size(), dev_sched);
+    DeviceBuffer<int> b(data_b.size(), dev_sched);
+    a.copy_from_stdvec(data_a);
+    b.copy_from_stdvec(data_b);
+
+    // the memory, its events and the size must be exchanged together
+    std::swap(a, b);
+    REQUIRE_EQUAL(a.copy_to_stdvec(), data_b);
+    REQUIRE_EQUAL(b.copy_to_stdvec(), data_a);
+
+    a = std::move(b);
+    REQUIRE_EQUAL(a.copy_to_stdvec(), data_a);
+    REQUIRE_EQUAL(b.copy_to_stdvec(), data_b);
+
+    DeviceBuffer<int> c(std::move(a));
+    REQUIRE_EQUAL(c.copy_to_stdvec(), data_a);
+}
+
+NEW_TEST(Unittest, "shambackends/details/memoryHandle:TrackedUSMPtr", 1) {
+    using namespace sham;
+
+    auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
+
+    static_assert(!std::is_copy_constructible_v<details::TrackedUSMPtr<device>>);
+    static_assert(!std::is_copy_assignable_v<details::TrackedUSMPtr<device>>);
+
+    auto tracked_ptr = details::acquire_usm_ptr<device>(1024, dev_sched);
+    void *ptr        = tracked_ptr.get_hold().get_raw_ptr();
+    REQUIRE(tracked_ptr.is_valid());
+    REQUIRE(tracked_ptr.get_events().is_empty());
+    REQUIRE(ptr != nullptr);
+
+    details::TrackedUSMPtr<device> moved = std::move(tracked_ptr);
+    REQUIRE(!tracked_ptr.is_valid());
+    REQUIRE(moved.is_valid());
+    REQUIRE(moved.get_hold().get_raw_ptr() == ptr);
+
+    // take the memory out of the tracked pointer, then rebuild a tracked pointer from it
+    USMPtrHolder<device> holder = moved.extract_holder();
+    REQUIRE(!moved.is_valid());
+    REQUIRE(holder.get_raw_ptr() == ptr);
+
+    details::TrackedUSMPtr<device> rebuilt(std::move(holder));
+    REQUIRE(rebuilt.is_valid());
+    REQUIRE(rebuilt.get_hold().get_raw_ptr() == ptr);
+
+    details::release_usm_ptr(std::move(rebuilt));
+    REQUIRE(!rebuilt.is_valid());
+
+    // empty allocations are valid tracked pointers
+    auto empty = details::acquire_usm_ptr<device>(0, dev_sched);
+    REQUIRE(empty.is_valid());
+    REQUIRE(empty.get_hold().get_raw_ptr() == nullptr);
 }

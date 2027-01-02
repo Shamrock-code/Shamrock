@@ -37,7 +37,7 @@
 #include "shammodels/gsph/math/riemann/iterative.hpp"
 #include "shammodels/sph/math/density.hpp"
 #include "shamsys/legacy/log.hpp"
-#include "shamtree/TreeTraversal.hpp"
+#include "shamtree/ObjectCache.hpp"
 
 template<class Tvec, template<class> class SPHKernel>
 void shammodels::gsph::modules::UpdateDerivs<Tvec, SPHKernel>::update_derivs() {

@@ -20,18 +20,19 @@
  *
  * @section Usage
  *
- * To allocate SYCL memory, use the `create_usm_ptr` method . Here is an example:
+ * To allocate SYCL memory, use the `acquire_usm_ptr` method . Here is an example:
  *
  * @code{.cpp}
  * // Allocate 1024 bytes of SYCL device memory
- * auto ptr = sham::details::create_usm_ptr<device>(1024, device_scheduler);
+ * auto tracked_ptr = sham::details::acquire_usm_ptr<device>(1024, device_scheduler);
  * @endcode
  *
- * After using the SYCL memory, make sure to deallocate it using the `deallocate_usm_ptr` method.
+ * The returned `TrackedUSMPtr` holds both the memory and the events still using it. After using the
+ * SYCL memory, give it back using the `release_usm_ptr` method.
  *
  * @code{.cpp}
  * // Give memory back to the memory manager (potentially pooling memory)
- * sham::details::memoryHandle::deallocate_usm_ptr(ptr_holder, events);
+ * sham::details::release_usm_ptr(std::move(tracked_ptr));
  * @endcode
  *
  * @section Implementation details
@@ -43,39 +44,38 @@
 
 #include "shambackends/MemPerfInfos.hpp"
 #include "shambackends/USMPtrHolder.hpp"
-#include "shambackends/details/BufferEventHandler.hpp"
+#include "shambackends/details/TrackedUSMPtr.hpp"
 #include "shambackends/details/internal_alloc.hpp"
+#include <memory>
+#include <optional>
 
 namespace sham::details {
 
     /**
-     * @brief Create a USM pointer with at least the given size in bytes.
+     * @brief Acquire a tracked USM pointer with at least the given size in bytes.
      *
      * @note The USM pointer may have a larger allocation than the required size.
-     *
-     * @todo should be renamed to aquire_...
      *
      * @tparam target The target of the USM pointer.
      * @param size The size of the pointer in bytes.
      * @param dev_sched Pointer to the device scheduler.
      * @param alignment The alignment of the USM pointer (optional).
      *
-     * @return USMPtrHolder<target> The newly created USM pointer.
+     * @return TrackedUSMPtr<target> The acquired memory and its event handler.
      */
     template<USMKindTarget target>
-    USMPtrHolder<target> create_usm_ptr(
+    TrackedUSMPtr<target> acquire_usm_ptr(
         size_t size,
-        std::shared_ptr<DeviceScheduler> dev_sched,
+        const std::shared_ptr<DeviceScheduler> &dev_sched,
         std::optional<size_t> alignment = std::nullopt);
 
     /**
-     * @brief Release a USM pointer.
+     * @brief Release a tracked USM pointer.
      *
      * @tparam target The target of the USM pointer.
-     * @param usm_ptr_hold The USM pointer holder to release.
-     * @param events The event handler to wait for completion.
+     * @param tracked_ptr The pointer to release, its pending events are waited for before freeing.
      */
     template<USMKindTarget target>
-    void release_usm_ptr(USMPtrHolder<target> &&usm_ptr_hold, details::BufferEventHandler &&events);
+    void release_usm_ptr(TrackedUSMPtr<target> &&tracked_ptr);
 
 } // namespace sham::details

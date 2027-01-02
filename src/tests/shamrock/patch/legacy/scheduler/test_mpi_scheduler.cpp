@@ -9,7 +9,6 @@
 
 #include "shammath/sfc/hilbert.hpp"
 #include "shamrock/scheduler/PatchScheduler.hpp"
-#include "shamsys/legacy/sycl_mpi_interop.hpp"
 #include "shamtest/shamtest.hpp"
 #include "test_patch_utils.hpp"
 #include <unordered_set>

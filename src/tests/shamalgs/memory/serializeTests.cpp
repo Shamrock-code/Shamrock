@@ -8,10 +8,10 @@
 // -------------------------------------------------------//
 
 #include "shambase/time.hpp"
-#include "shamalgs/memory.hpp"
 #include "shamalgs/primitives/mock_vector.hpp"
 #include "shamalgs/random.hpp"
 #include "shamalgs/serialize.hpp"
+#include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/math.hpp"
 #include "shamsys/NodeInstance.hpp"
 #include "shamtest/PyScriptHandle.hpp"
@@ -43,18 +43,18 @@ namespace {
 } // namespace
 
 template<class T>
-inline void check_buf(std::string prefix, sycl::buffer<T> &b1, sycl::buffer<T> &b2) {
+inline void check_buf(std::string prefix, sham::DeviceBuffer<T> &b1, sham::DeviceBuffer<T> &b2) {
 
-    REQUIRE_EQUAL_NAMED(prefix + std::string("same size"), b1.size(), b2.size());
+    REQUIRE_EQUAL_NAMED(prefix + std::string("same size"), b1.get_size(), b2.get_size());
 
     {
-        sycl::host_accessor acc1{b1};
-        sycl::host_accessor acc2{b2};
+        std::vector<T> acc1 = b1.copy_to_stdvec();
+        std::vector<T> acc2 = b2.copy_to_stdvec();
 
         std::string id_err_list = "errors in id : ";
 
         bool eq = true;
-        for (u32 i = 0; i < b1.size(); i++) {
+        for (u32 i = 0; i < b1.get_size(); i++) {
             if (!sham::equals(acc1[i], acc2[i])) {
                 eq = false;
                 // id_err_list += std::to_string(i) + " ";
@@ -71,17 +71,20 @@ inline void check_buf(std::string prefix, sycl::buffer<T> &b1, sycl::buffer<T> &
 
 NEW_TEST(Unittest, "shamalgs/memory/SerializeHelper", 1) {
 
-    u32 n1                     = 100;
-    sycl::buffer<u8> buf_comp1 = shamalgs::random::mock_buffer<u8>(0x111, n1);
+    auto sched = shamsys::instance::get_compute_scheduler_ptr();
+
+    u32 n1                           = 100;
+    sham::DeviceBuffer<u8> buf_comp1 = shamalgs::random::mock_buffer_usm<u8>(sched, 0x111, n1);
 
     f64_16 test_val = f64_16{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
 
     std::string test_str = "physics phd they said";
 
-    u32 n2                        = 100;
-    sycl::buffer<u32_3> buf_comp2 = shamalgs::random::mock_buffer<u32_3>(0x121, n2);
+    u32 n2 = 100;
+    sham::DeviceBuffer<u32_3> buf_comp2
+        = shamalgs::random::mock_buffer_usm<u32_3>(sched, 0x121, n2);
 
-    shamalgs::SerializeHelper ser(shamsys::instance::get_compute_scheduler_ptr());
+    shamalgs::SerializeHelper ser(sched);
 
     shamalgs::SerializeSize bytelen
         = ser.serialize_byte_size<u8>(n1) + ser.serialize_byte_size<f64_16>()
@@ -98,13 +101,12 @@ NEW_TEST(Unittest, "shamalgs/memory/SerializeHelper", 1) {
     auto recov = ser.finalize();
 
     {
-        sycl::buffer<u8> buf1(n1);
+        sham::DeviceBuffer<u8> buf1(n1, sched);
         f64_16 val;
         std::string recv_str;
-        sycl::buffer<u32_3> buf2(n2);
+        sham::DeviceBuffer<u32_3> buf2(n2, sched);
 
-        shamalgs::SerializeHelper ser2(
-            shamsys::instance::get_compute_scheduler_ptr(), std::move(recov));
+        shamalgs::SerializeHelper ser2(sched, std::move(recov));
 
         logger::raw_ln("load 1 ");
         ser2.load_buf(buf1, n1);
@@ -126,6 +128,26 @@ NEW_TEST(Unittest, "shamalgs/memory/SerializeHelper", 1) {
     }
 }
 
+NEW_TEST(Unittest, "shamalgs/memory/SerializeHelper/empty_string", 1) {
+
+    auto sched = shamsys::instance::get_compute_scheduler_ptr();
+
+    shamalgs::SerializeHelper ser(sched);
+    ser.allocate(ser.serialize_byte_size(std::string{}) + ser.serialize_byte_size<u32>());
+    ser.write(std::string{});
+    ser.write(u32{42});
+    auto recov = ser.finalize();
+
+    shamalgs::SerializeHelper ser2(sched, std::move(recov));
+    std::string str = "not empty";
+    u32 val         = 0;
+    ser2.load(str);
+    ser2.load(val);
+
+    REQUIRE_EQUAL(str, std::string{});
+    REQUIRE_EQUAL(val, 42_u32);
+}
+
 NEW_TEST(Unittest, "shamalgs/memory/SerializeHelper/large_buffer", 1) {
 
     // TODO: find a way to do 4GB but Github CI is too small
@@ -142,7 +164,8 @@ NEW_TEST(Unittest, "shamalgs/memory/SerializeHelper/large_buffer", 1) {
     auto sched = shamsys::instance::get_compute_scheduler_ptr();
     auto &q    = shambase::get_check_ref(sched).get_queue().q;
 
-    sycl::buffer<u8> buf(ref.data(), buf_len);
+    sham::DeviceBuffer<u8> buf(buf_len, sched);
+    buf.copy_from_stdvec(ref);
 
     shamalgs::SerializeHelper ser(sched);
     shamalgs::SerializeSize sz = shamalgs::SerializeHelper::serialize_byte_size<u8>(buf_len);
@@ -171,6 +194,17 @@ NEW_TEST(Unittest, "shamalgs/memory/SerializeHelper/large_buffer_narrowing", 1) 
     shamalgs::SerializeHelper ser(sched);
     REQUIRE_EXCEPTION_THROW(ser.allocate(sz), std::runtime_error);
 
+    // The check below needs an actual buffer of more than u32_max bytes on the device.
+    u64 dev_mem_size = shambase::get_check_ref(sched).get_queue().get_device_prop().global_mem_size;
+    if (dev_mem_size < buf_len + 1'000'000'000ull) {
+        logger::warn_ln(
+            "Test",
+            "device global memory too small (",
+            shambase::readable_sizeof(f64(dev_mem_size)),
+            "), skipping the large DeviceBuffer part of this test");
+        return;
+    }
+
     sham::DeviceBuffer<u8> storage(buf_len, sched);
     REQUIRE_EXCEPTION_THROW(
         shamalgs::SerializeHelper(sched, std::move(storage), false), std::runtime_error);
@@ -180,17 +214,18 @@ NEW_TEST(Benchmark, "shamalgs/memory/SerializeHelper:benchmark", 1) {
 
     auto get_perf_knownsize = [](u32 buf_cnt, u32 buf_len) -> std::pair<f64, f64> {
         StackEntry stack{};
-        std::vector<sycl::buffer<f64>> bufs;
-        std::vector<sycl::buffer<f64>> bufs_ret;
+        auto sched = shamsys::instance::get_compute_scheduler_ptr();
+        std::vector<sham::DeviceBuffer<f64>> bufs;
+        std::vector<sham::DeviceBuffer<f64>> bufs_ret;
 
         for (u32 i = 0; i < buf_cnt; i++) {
-            bufs.emplace_back(shamalgs::random::mock_buffer<f64>(0x111 + i, buf_len));
+            bufs.emplace_back(shamalgs::random::mock_buffer_usm<f64>(sched, 0x111 + i, buf_len));
         }
 
         shambase::Timer tser;
         tser.start();
 
-        shamalgs::SerializeHelper ser1(shamsys::instance::get_compute_scheduler_ptr());
+        shamalgs::SerializeHelper ser1(sched);
         shamalgs::SerializeSize sz = ser1.serialize_byte_size<f64>(buf_cnt * buf_len);
         ser1.allocate(sz);
         for (u32 i = 0; i < buf_cnt; i++) {
@@ -205,11 +240,10 @@ NEW_TEST(Benchmark, "shamalgs/memory/SerializeHelper:benchmark", 1) {
         tdeser.start();
 
         for (u32 i = 0; i < buf_cnt; i++) {
-            bufs_ret.emplace_back(sycl::buffer<f64>(buf_len));
+            bufs_ret.emplace_back(sham::DeviceBuffer<f64>(buf_len, sched));
         }
 
-        shamalgs::SerializeHelper ser2(
-            shamsys::instance::get_compute_scheduler_ptr(), std::move(recov));
+        shamalgs::SerializeHelper ser2(sched, std::move(recov));
         for (u32 i = 0; i < buf_cnt; i++) {
             ser2.load_buf(bufs_ret[i], buf_len);
         }
@@ -223,17 +257,18 @@ NEW_TEST(Benchmark, "shamalgs/memory/SerializeHelper:benchmark", 1) {
     };
     auto get_perf_unknownsize = [](u32 buf_cnt, u32 buf_len) -> std::pair<f64, f64> {
         StackEntry stack{};
-        std::vector<sycl::buffer<f64>> bufs;
-        std::vector<sycl::buffer<f64>> bufs_ret;
+        auto sched = shamsys::instance::get_compute_scheduler_ptr();
+        std::vector<sham::DeviceBuffer<f64>> bufs;
+        std::vector<sham::DeviceBuffer<f64>> bufs_ret;
 
         for (u32 i = 0; i < buf_cnt; i++) {
-            bufs.emplace_back(shamalgs::random::mock_buffer<f64>(0x111 + i, buf_len));
+            bufs.emplace_back(shamalgs::random::mock_buffer_usm<f64>(sched, 0x111 + i, buf_len));
         }
 
         shambase::Timer tser;
         tser.start();
 
-        shamalgs::SerializeHelper ser1(shamsys::instance::get_compute_scheduler_ptr());
+        shamalgs::SerializeHelper ser1(sched);
         shamalgs::SerializeSize sz = ser1.serialize_byte_size<f64>(buf_cnt * buf_len)
                                      + (ser1.serialize_byte_size<u32>() * buf_cnt);
         ser1.allocate(sz);
@@ -250,11 +285,10 @@ NEW_TEST(Benchmark, "shamalgs/memory/SerializeHelper:benchmark", 1) {
         tdeser.start();
 
         for (u32 i = 0; i < buf_cnt; i++) {
-            bufs_ret.emplace_back(sycl::buffer<f64>(buf_len));
+            bufs_ret.emplace_back(sham::DeviceBuffer<f64>(buf_len, sched));
         }
 
-        shamalgs::SerializeHelper ser2(
-            shamsys::instance::get_compute_scheduler_ptr(), std::move(recov));
+        shamalgs::SerializeHelper ser2(sched, std::move(recov));
         for (u32 i = 0; i < buf_cnt; i++) {
             u32 tmp;
             ser2.load(tmp);

@@ -19,7 +19,6 @@
 #include "shambackends/vec.hpp"
 #include "shammodels/common/amr/AMRBlock.hpp"
 #include "shammodels/ramses/solvegraph/OrientedAMRGraphEdge.hpp"
-#include "shammodels/ramses/solvegraph/TreeEdge.hpp"
 #include "shamrock/solvergraph/IFieldRefs.hpp"
 #include "shamrock/solvergraph/Indexes.hpp"
 #include "shamsolvergraph/node/INode.hpp"
@@ -29,7 +28,6 @@ namespace shammodels::basegodunov::modules {
     template<class Tvec, class TgridVec, class Tmorton>
     class BlockNeighToCellNeigh : public shamrock::solvergraph::INode {
         using Tscal            = shambase::VecComponent<Tvec>;
-        using RTree            = RadixTree<Tmorton, TgridVec>;
         using OrientedAMRGraph = OrientedAMRGraph<Tvec, TgridVec>;
 
         template<class AMRBlock>

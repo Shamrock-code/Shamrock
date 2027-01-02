@@ -34,8 +34,8 @@ fi
 # -DCMAKE_CXX_COMPILER_LAUNCHER=ccache to both the AdaptiveCpp build and
 # `shamconfigure` whenever `ccache` is on PATH (checked each time
 # `shamenv_do` sources the env), so installing it is all that's needed to
-# enable it.
-NEEDED_PKGS="libboost-context-dev libboost-fiber-dev llvm-20-dev libclang-20-dev libomp-20-dev libopenmpi-dev openmpi-bin pre-commit clang-20 clangd-20 clang-tidy-20 ccache"
+# enable it. zstd is needed by .claude/tools/shared-ccache.sh.
+NEEDED_PKGS="libboost-context-dev libboost-fiber-dev llvm-20-dev libclang-20-dev libomp-20-dev libopenmpi-dev openmpi-bin pre-commit clang-20 clangd-20 clang-tidy-20 ccache zstd"
 MISSING_PKGS=""
 for pkg in $NEEDED_PKGS; do
   if ! dpkg -s "$pkg" >/dev/null 2>&1; then
@@ -76,6 +76,11 @@ git submodule update --init --recursive --jobs "$(nproc)"
 if [ ! -f build/shamenv_do ]; then
   ./env/new-env --machine debian-generic.acpp --builddir build -- --backend omp
 fi
+
+# --- Shared ccache -------------------------------------------------------
+# In a Claude project, start from the ccache archive shared by its threads
+# (does nothing when there is no shared folder). Never block the setup on it.
+.claude/tools/shared-ccache.sh restore || true
 
 # --- Time-boxed pre-build ----------------------------------------------
 # The environment cache snapshots the disk right after this hook, so whatever

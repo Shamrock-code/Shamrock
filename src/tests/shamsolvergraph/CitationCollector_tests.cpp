@@ -89,3 +89,17 @@ NEW_TEST(Unittest, "shamsolvergraph/CitationCollector", 1) {
     SolverGraph empty{};
     REQUIRE(empty.get_citations().empty());
 }
+
+NEW_TEST(Unittest, "shamsolvergraph/CitationUses/to_string", 1) {
+    using namespace shamrock::solvergraph;
+
+    CitationUses uses{
+        {"KeyB", {{"NodeA", "forces"}, {"NodeB", "forces"}}},
+        {"KeyA", {{"NodeA", "transport step"}}},
+    };
+
+    REQUIRE_EQUAL(
+        uses.to_string(),
+        std::string("* KeyA (NodeA: transport step)\n* KeyB (NodeA: forces, NodeB: forces)"));
+    REQUIRE_EQUAL(CitationUses{}.to_string(), std::string(""));
+}

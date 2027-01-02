@@ -14,12 +14,6 @@
 #include "shamsys/NodeInstance.hpp"
 #include "sortTests.hpp"
 
-NEW_TEST(Unittest, "shamalgs/algorithm/sort_by_key_pow2_len", 1) {
-    TestSortByKey<u32, u32> test(
-        (TestSortByKey<u32, u32>::vFunctionCall) shamalgs::algorithm::sort_by_key_pow2_len);
-    test.check();
-}
-
 NEW_TEST(Unittest, "shamalgs/algorithm/sort_by_key_pow2_len(usm)", 1) {
     TestSortByKeyUSM<u32, u32> test((TestSortByKeyUSM<u32, u32>::vFunctionCall)
                                         shamalgs::algorithm::sort_by_key_pow2_len<u32, u32>);
@@ -39,19 +33,6 @@ NEW_TEST(Unittest, "shamalgs/algorithm/sort_by_key_pow2_len(usm)", 1) {
 
     // reset to default
     shamalgs::impl_registry::set_impl("sort_by_key_pow2_len", current_impl);
-}
-
-NEW_TEST(Benchmark, "shamalgs/algorithm/sort_by_key_pow2_len:benchmark", 1) {
-
-    TestSortByKey<u32, u32> test(
-        (TestSortByKey<u32, u32>::vFunctionCall) shamalgs::algorithm::sort_by_key_pow2_len);
-    f64 rate = test.benchmark_one(1U << 24U);
-
-    logger::raw_ln("rate =", rate);
-}
-
-NEW_TEST(Unittest, "shamalgs/algorithm/index_remap", 1) {
-    TestIndexRemap<u32>(shamalgs::algorithm::index_remap<u32>).check();
 }
 
 NEW_TEST(Unittest, "shamalgs/algorithm/index_remap(usm)", 1) {

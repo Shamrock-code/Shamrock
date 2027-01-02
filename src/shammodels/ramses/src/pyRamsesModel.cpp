@@ -25,6 +25,7 @@
 #include "shamcomm/logs.hpp"
 #include "shamcomm/worldInfo.hpp"
 #include "shammodels/common/shamrock_json_to_py_json.hpp"
+#include "shammodels/common/solver_citations.hpp"
 #include "shammodels/ramses/Model.hpp"
 #include "shammodels/ramses/Solver.hpp"
 #include "shammodels/ramses/modules/AnalysisSodTube.hpp"
@@ -75,6 +76,19 @@ namespace shammodels::basegodunov {
                 [](TConfig &self, Tscal scale_factor) {
                     self.grid_coord_to_pos_fact = scale_factor;
                 })
+            .def(
+                "set_grid_coord_offset",
+                [](TConfig &self, Tvec offset) {
+                    self.grid_coord_offset = offset;
+                },
+                py::arg("offset"),
+                R"==(
+    Set the physical position of the integer grid origin.
+
+    A grid coordinate ``c`` maps to the position ``c * scale_factor + offset``. The base grid
+    always starts at the integer origin, so use this to place the box anywhere, e.g. an offset of
+    ``(0, 0, -L/2)`` centers a box of height ``L`` on ``z = 0``.
+)==")
             .def(
                 "set_Csafe",
                 [](TConfig &self, Tscal Csafe) {
@@ -362,19 +376,21 @@ namespace shammodels::basegodunov {
             .def(
                 "set_amr_mode_none",
                 [](TConfig &self) {
-                    self.amr_mode.set_refine_none();
+                    self.amr_mode.clear_refine_crits();
                 })
             .def(
                 "set_amr_mode_density_based",
                 [](TConfig &self, Tscal crit_mass) {
-                    self.amr_mode.set_refine_density_based(crit_mass);
+                    self.amr_mode.clear_refine_crits();
+                    self.amr_mode.add_refine_crit(AMRCrit_Density{crit_mass});
                 },
                 py::kw_only(),
                 py::arg("crit_mass"))
             .def(
                 "set_amr_mode_pseudo_gradient_based",
                 [](TConfig &self, Tscal error_min, Tscal error_max) {
-                    self.amr_mode.set_refine_pseudo_gradient_based(error_min, error_max);
+                    self.amr_mode.clear_refine_crits();
+                    self.amr_mode.add_refine_crit(AMRCrit_PseudoGradient{error_min, error_max});
                 },
                 py::kw_only(),
                 py::arg("error_min"),
@@ -382,7 +398,8 @@ namespace shammodels::basegodunov {
             .def(
                 "set_amr_mode_jeans_length_based",
                 [](TConfig &self, u32 N_jeans) {
-                    self.amr_mode.set_refine_jeans_length_based(N_jeans);
+                    self.amr_mode.clear_refine_crits();
+                    self.amr_mode.add_refine_crit(AMRCrit_JeansLength{N_jeans});
                 },
                 py::kw_only(),
                 py::arg("N_jeans"),
@@ -400,7 +417,8 @@ namespace shammodels::basegodunov {
             .def(
                 "set_amr_mode_shear_based",
                 [](TConfig &self, Tscal threshold) {
-                    self.amr_mode.set_refine_shear_based(threshold);
+                    self.amr_mode.clear_refine_crits();
+                    self.amr_mode.add_refine_crit(AMRCrit_Shear{threshold});
                 },
                 py::kw_only(),
                 py::arg("Threshold"))
@@ -513,6 +531,19 @@ namespace shammodels::basegodunov {
                 Add the gravity of a fixed point mass to the external forces:
                 a = -G M (r - pos) / (|r - pos|^2 + epsilon_soft^2)^{3/2}, with G from the unit system.
                 epsilon_soft must be > 0.
+                )==")
+            .def(
+                "add_ext_force_vertical_disc_potential",
+                [](TConfig &self, Tscal central_mass, Tscal R0) {
+                    self.ext_force_config.add_vertical_disc_potential(central_mass, R0);
+                },
+                py::arg("central_mass"),
+                py::arg("R0"),
+                R"==(
+                Add the thin disc vertical gravity of a central mass at cylindrical radius R0
+                (same force as the SPH solver's add_ext_force_vertical_disc_potential):
+                a_z = -G M z / (R0^2 sqrt(R0^2 + z^2)) ~ -Omega_K^2 z for z << R0,
+                with G from the unit system. R0 must be > 0.
                 )==")
             .def(
                 "set_ext_force_coupling",
@@ -666,6 +697,16 @@ namespace shammodels::basegodunov {
                     return shambase::get_check_ref(self.solver.storage.solver_sequence)
                         .get_dot_graph();
                 })
+            .def(
+                "get_bibliography",
+                [](T &self) {
+                    return shammodels::common::get_solver_citations(
+                        self.solver.storage.solver_graph);
+                },
+                R"==(
+    Papers implemented by the nodes of the solver graph, starting with the Shamrock paper,
+    as a ``CitationUses``. ``print`` shows one line per citation key with the citing nodes.
+)==")
             .def(
                 "render_slice",
                 [](T &self, std::string name, std::string field_type, std::vector<Tvec> positions)

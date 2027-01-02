@@ -75,8 +75,21 @@ namespace shammodels::sph::modules {
         using Tscal               = typename FindGhostInterfacesTypes<Tvec>::Tscal;
         using InterfaceBuildInfos = typename FindGhostInterfacesTypes<Tvec>::InterfaceBuildInfos;
 
+        /**
+         * @brief Use the symmetric interaction criterion
+         *
+         * If false, a sender patch sends ghosts to a receiver patch when the sender box overlaps
+         * the receiver box expanded by the receiver interaction radius. If true, the receiver box
+         * is expanded by the max of the sender and receiver interaction radii, so that the
+         * interaction is symmetric (a pair of particles interacting through the sender radius
+         * only is not missed).
+         */
+        bool symmetric_interaction_crit;
+
         public:
-        FindGhostInterfacesFree() = default;
+        /// @param symmetric_interaction_crit use the symmetric interaction criterion
+        explicit FindGhostInterfacesFree(bool symmetric_interaction_crit)
+            : symmetric_interaction_crit(symmetric_interaction_crit) {}
 
         EXPAND_NODE_EDGES(NODE_EDGES)
 
@@ -96,8 +109,21 @@ namespace shammodels::sph::modules {
         using Tscal               = typename FindGhostInterfacesTypes<Tvec>::Tscal;
         using InterfaceBuildInfos = typename FindGhostInterfacesTypes<Tvec>::InterfaceBuildInfos;
 
+        /**
+         * @brief Use the symmetric interaction criterion
+         *
+         * If false, a sender patch sends ghosts to a receiver patch when the sender box overlaps
+         * the receiver box expanded by the receiver interaction radius. If true, the receiver box
+         * is expanded by the max of the sender and receiver interaction radii, so that the
+         * interaction is symmetric (a pair of particles interacting through the sender radius
+         * only is not missed).
+         */
+        bool symmetric_interaction_crit;
+
         public:
-        FindGhostInterfacesPeriodic() = default;
+        /// @param symmetric_interaction_crit use the symmetric interaction criterion
+        explicit FindGhostInterfacesPeriodic(bool symmetric_interaction_crit)
+            : symmetric_interaction_crit(symmetric_interaction_crit) {}
 
         EXPAND_NODE_EDGES(NODE_EDGES)
 
@@ -131,10 +157,23 @@ namespace shammodels::sph::modules {
         i32_3 shear_base;
         i32_3 shear_dir;
         Tscal shear_speed;
+        /**
+         * @brief Use the symmetric interaction criterion
+         *
+         * If false, a sender patch sends ghosts to a receiver patch when the sender box overlaps
+         * the receiver box expanded by the receiver interaction radius. If true, the receiver box
+         * is expanded by the max of the sender and receiver interaction radii, so that the
+         * interaction is symmetric (a pair of particles interacting through the sender radius
+         * only is not missed).
+         */
+        bool symmetric_interaction_crit;
 
         public:
-        FindGhostInterfacesShearingPeriodic(i32_3 shear_base, i32_3 shear_dir, Tscal shear_speed)
-            : shear_base(shear_base), shear_dir(shear_dir), shear_speed(shear_speed) {}
+        /// @param symmetric_interaction_crit use the symmetric interaction criterion
+        FindGhostInterfacesShearingPeriodic(
+            i32_3 shear_base, i32_3 shear_dir, Tscal shear_speed, bool symmetric_interaction_crit)
+            : shear_base(shear_base), shear_dir(shear_dir), shear_speed(shear_speed),
+              symmetric_interaction_crit(symmetric_interaction_crit) {}
 
         EXPAND_NODE_EDGES(NODE_EDGES)
 

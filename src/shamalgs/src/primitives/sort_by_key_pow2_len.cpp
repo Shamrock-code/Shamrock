@@ -17,7 +17,6 @@
 #include "shambase/exception.hpp"
 #include "shambase/overloaded.hpp"
 #include "shamalgs/ImplVariant.hpp"
-#include "shamalgs/details/algorithm/bitonicSort.hpp"
 #include "shamalgs/details/algorithm/bitonicSort_updated_usm.hpp"
 #include "shamalgs/impl_registry.hpp"
 #include "shamalgs/primitives/device/details/sort_by_keys_lsd_radix_sort_basic.hpp"
@@ -80,23 +79,6 @@ struct shamalgs::ImplVariantParams<shamalgs::primitives::impl::BitonicSort> {
 };
 
 namespace shamalgs::primitives {
-
-    template<class Tkey, class Tval>
-    void sort_by_key_pow2_len(
-        sycl::queue &q, sycl::buffer<Tkey> &buf_key, sycl::buffer<Tval> &buf_values, u32 len) {
-
-        if (!shambase::is_pow_of_two(len)) {
-            throw shambase::make_except_with_loc<std::invalid_argument>(
-                "Length must be a power of 2");
-        }
-
-        if (len < 5e3) {
-            shamalgs::algorithm::details::sort_by_key_bitonic_fallback(q, buf_key, buf_values, len);
-        } else {
-            shamalgs::algorithm::details::sort_by_key_bitonic_updated<Tkey, Tval, 16>(
-                q, buf_key, buf_values, len);
-        }
-    }
 
     /// namespace to control implementation behavior
     namespace impl {
@@ -191,12 +173,6 @@ namespace shamalgs::primitives {
             },
             impl::sort_by_key_pow2_len_impl.get());
     }
-
-    template void sort_by_key_pow2_len(
-        sycl::queue &q, sycl::buffer<u32> &buf_key, sycl::buffer<u32> &buf_values, u32 len);
-
-    template void sort_by_key_pow2_len(
-        sycl::queue &q, sycl::buffer<u64> &buf_key, sycl::buffer<u32> &buf_values, u32 len);
 
     template void sort_by_key_pow2_len(
         const sham::DeviceScheduler_ptr &sched,

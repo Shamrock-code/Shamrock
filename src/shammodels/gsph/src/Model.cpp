@@ -78,7 +78,9 @@ inline void post_insert_data(PatchScheduler &sched) {
     {
         StackEntry stack_loc{};
         SerialPatchTree<Tvec> sptree(
-            sched.patch_tree, sched.get_sim_box().get_patch_transform<Tvec>());
+            sched.patch_tree,
+            sched.get_sim_box().get_patch_transform<Tvec>(),
+            shamsys::instance::get_compute_scheduler_ptr());
         shamrock::ReattributeDataUtility reatrib(sched);
         sptree.attach_buf();
         reatrib.reatribute_patch_objects(sptree, "xyz");
@@ -90,7 +92,9 @@ inline void post_insert_data(PatchScheduler &sched) {
     {
         StackEntry stack_loc{};
         SerialPatchTree<Tvec> sptree(
-            sched.patch_tree, sched.get_sim_box().get_patch_transform<Tvec>());
+            sched.patch_tree,
+            sched.get_sim_box().get_patch_transform<Tvec>(),
+            shamsys::instance::get_compute_scheduler_ptr());
 
         shamrock::ReattributeDataUtility reatrib(sched);
         sptree.attach_buf();

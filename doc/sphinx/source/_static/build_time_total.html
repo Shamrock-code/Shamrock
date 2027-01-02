@@ -27,7 +27,7 @@
         const tuColor = colors.tus;
         const events = MetricsChart.eventDecorations(theme, series.x);
         const layout = {
-          title: { text: "Build time (ClangBuildAnalyzer)", font: { color: colors.fg, size: 18 } },
+          title: { text: "Build time (ClangBuildAnalyzer, corrected for runner speed)", font: { color: colors.fg, size: 18 } },
           margin: { l: 64, r: showTu ? 72 : 24, t: 48, b: 80 },
           paper_bgcolor: colors.bg,
           plot_bgcolor: colors.bg,
@@ -51,7 +51,7 @@
             {
               title: { text: "Time (hours)" },
               autorange: false,
-              range: MetricsChart.paddedRange([].concat(series.parsing_h, series.codegen_h, series.total_h)),
+              range: MetricsChart.paddedRange([].concat(series.parsing_h, series.codegen_h, series.total_h, series.total_raw_h)),
             },
             axis
           ),
@@ -86,9 +86,9 @@
               return false;
             }
             return (
-              MetricsChart.finiteNumber(row.parsing_time_s) !== null &&
-              MetricsChart.finiteNumber(row.codegen_time_s) !== null &&
-              MetricsChart.finiteNumber(row.total_time_s) !== null
+              Number.isFinite(row.parsing_time_corrected_s) &&
+              Number.isFinite(row.codegen_time_corrected_s) &&
+              Number.isFinite(row.total_time_corrected_s)
             );
           })
           .slice()
@@ -100,22 +100,28 @@
             return row.datetime;
           }),
           parsing_h: rows.map(function (row) {
-            return Number(row.parsing_time_s) / SECONDS_PER_HOUR;
+            return row.parsing_time_corrected_s / SECONDS_PER_HOUR;
           }),
           codegen_h: rows.map(function (row) {
-            return Number(row.codegen_time_s) / SECONDS_PER_HOUR;
+            return row.codegen_time_corrected_s / SECONDS_PER_HOUR;
           }),
           total_h: rows.map(function (row) {
-            return Number(row.total_time_s) / SECONDS_PER_HOUR;
+            return row.total_time_corrected_s / SECONDS_PER_HOUR;
+          }),
+          total_raw_h: rows.map(function (row) {
+            return row.total_time_s / SECONDS_PER_HOUR;
+          }),
+          total_raw_s: rows.map(function (row) {
+            return row.total_time_s;
           }),
           parsing_s: rows.map(function (row) {
-            return Number(row.parsing_time_s);
+            return row.parsing_time_corrected_s;
           }),
           codegen_s: rows.map(function (row) {
-            return Number(row.codegen_time_s);
+            return row.codegen_time_corrected_s;
           }),
           total_s: rows.map(function (row) {
-            return Number(row.total_time_s);
+            return row.total_time_corrected_s;
           }),
           translation_unit_count: rows.map(function (row) {
             return MetricsChart.finiteNumber(row.translation_unit_count);
@@ -127,6 +133,16 @@
         const colors = MetricsChart.themeColors(theme);
         const timeHover = "%{fullData.name}: %{y:.2f} h (%{customdata:.1f} s)<extra></extra>";
         const result = [
+          {
+            type: "scatter",
+            mode: "markers",
+            name: "total, as recorded",
+            x: series.x,
+            y: series.total_raw_h,
+            customdata: series.total_raw_s,
+            marker: { color: colors.total, size: 6, opacity: 0.25 },
+            hovertemplate: timeHover,
+          },
           {
             type: "scatter",
             mode: "lines+markers",

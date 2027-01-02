@@ -10,6 +10,8 @@
 #include "shamsolvergraph/JsonSerializable.hpp"
 #include "shamsolvergraph/edge/IDataEdgeSerializable.hpp"
 #include "shamtest/shamtest.hpp"
+#include <cmath>
+#include <limits>
 #include <memory>
 #include <string>
 
@@ -49,5 +51,35 @@ NEW_TEST(Unittest, "shamsolvergraph/edge/IDataEdgeSerializable", 1) {
         REQUIRE_EQUAL(as_edge->get_label(), "my_label");
         REQUIRE_EQUAL(as_edge->get_raw_tex_symbol(), "my_tex");
         REQUIRE_EQUAL(as_edge->type_name(), "IDataEdgeSerializable<f64>");
+    }
+}
+
+NEW_TEST(Unittest, "shamsolvergraph/edge/IDataEdgeSerializable_nonfinite", 1) {
+    using Edge = shamrock::solvergraph::IDataEdgeSerializable<f64>;
+
+    auto roundtrip = [](f64 value, const std::string &expected_json) {
+        Edge original("my_label", "my_tex");
+        original.data = value;
+
+        nlohmann::json j;
+        original.to_json(j);
+        REQUIRE_EQUAL(j.at("data").dump(), expected_json);
+
+        return Edge::from_json(j).data;
+    };
+
+    const f64 inf = std::numeric_limits<f64>::infinity();
+
+    REQUIRE_EQUAL(roundtrip(inf, "\"inf\""), inf);
+    REQUIRE_EQUAL(roundtrip(-inf, "\"-inf\""), -inf);
+    REQUIRE(std::isnan(roundtrip(std::numeric_limits<f64>::quiet_NaN(), "\"nan\"")));
+
+    { // older dumps wrote non-finite values as null, read back as +inf
+        nlohmann::json j
+            = {{"data", nullptr},
+               {"label", "my_label"},
+               {"tex_symbol", "my_tex"},
+               {"type", "IDataEdgeSerializable<f64>"}};
+        REQUIRE_EQUAL(Edge::from_json(j).data, inf);
     }
 }

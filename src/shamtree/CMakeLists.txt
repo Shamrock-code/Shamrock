@@ -10,13 +10,6 @@ cmake_minimum_required(VERSION 3.9...3.10)
 project(Shamtree CXX C)
 
 set(Sources
-    src/RadixTreeMortonBuilder.cpp
-    src/MortonKernels.cpp
-    src/RadixTree.cpp
-    src/kernels/compute_ranges.cpp
-    src/kernels/key_morton_sort.cpp
-    src/kernels/convert_ranges.cpp
-    src/kernels/karras_alg.cpp
     src/kernels/reduction_alg.cpp
     src/MortonCodeSet.cpp
     src/MortonCodeSortedSet.cpp
@@ -24,10 +17,6 @@ set(Sources
     src/KarrasRadixTree.cpp
     src/KarrasRadixTreeAABB.cpp
     src/CompressedLeafBVH.cpp
-    src/TreeStructure.cpp
-    src/TreeCellRanges.cpp
-    src/TreeMortonCodes.cpp
-    src/TreeReducedMortonCodes.cpp
     src/CLBVHDualTreeTraversal.cpp
 )
 

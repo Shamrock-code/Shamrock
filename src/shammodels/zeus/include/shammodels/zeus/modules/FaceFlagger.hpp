@@ -16,6 +16,7 @@
  *
  */
 
+#include "shambackends/DeviceBuffer.hpp"
 #include "shambackends/vec.hpp"
 #include "shammodels/zeus/NeighFaceList.hpp"
 #include "shammodels/zeus/Solver.hpp"
@@ -74,12 +75,10 @@ namespace shammodels::zeus::modules {
         using FaceList = NeighFaceList<Tvec>;
         void split_face_list();
 
-        void compute_neigh_ids();
-
         private:
         shamrock::tree::ObjectCache isolate_lookups(
             shamrock::tree::ObjectCache &cache,
-            sycl::buffer<u8> &face_normals_lookup,
+            sham::DeviceBuffer<u8> &face_normals_lookup,
             u8 lookup_value);
 
         inline PatchScheduler &scheduler() { return shambase::get_check_ref(context.sched); }

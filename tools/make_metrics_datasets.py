@@ -75,6 +75,52 @@ def parse_build_profile_summary(text):
     }
 
 
+# GitHub runners differ in speed by more than a factor 2, which would dominate
+# every compile time series. The average time to instantiate nlohmann's
+# basic_json::parse (vendored, so independent of Shamrock changes) is in every
+# report and measures the speed of the runner during that very build.
+RUNNER_BENCHMARK_RE = re.compile(
+    r"^\s*(\d+) ms: nlohmann::basic_json<>::parse<const char \*> \((\d+) times, avg \d+ ms\)$",
+    re.MULTILINE,
+)
+# Benchmark time on the runner that corrected times refer to (median of
+# 2026-11/12). Recalibrate if nlohmann_json or the CI compiler is updated.
+RUNNER_BENCHMARK_REF_MS = 490.0
+# Codegen time varies less than parse time between runners: fitted on the
+# build-to-build variations of the 2026-08 to 2026-12 history.
+CODEGEN_SLOWDOWN_EXPONENT = 0.73
+
+
+def runner_slowdown(report):
+    # > 1 on a runner slower than the reference, None if it can not be measured.
+    match = RUNNER_BENCHMARK_RE.search(report)
+    if match is None or int(match.group(1)) == 0:
+        return None
+    return int(match.group(1)) / int(match.group(2)) / RUNNER_BENCHMARK_REF_MS
+
+
+def codegen_slowdown(report):
+    slowdown = runner_slowdown(report)
+    return None if slowdown is None else slowdown**CODEGEN_SLOWDOWN_EXPONENT
+
+
+def corrected_build_times(report, parsed):
+    slowdown = runner_slowdown(report)
+    if slowdown is None:
+        return {
+            "parsing_time_corrected_s": None,
+            "codegen_time_corrected_s": None,
+            "total_time_corrected_s": None,
+        }
+    parsing_s = parsed["parsing_time_s"] / slowdown
+    codegen_s = parsed["codegen_time_s"] / codegen_slowdown(report)
+    return {
+        "parsing_time_corrected_s": round(parsing_s, 1),
+        "codegen_time_corrected_s": round(codegen_s, 1),
+        "total_time_corrected_s": round(parsing_s + codegen_s, 1),
+    }
+
+
 def build_build_time_total(snapshots):
     data = []
     for snapshot in snapshots:
@@ -82,7 +128,8 @@ def build_build_time_total(snapshots):
         if profile is None:
             continue
         parsed = parse_build_profile_summary(profile["data"])
-        data.append({"datetime": to_iso8601(snapshot["datetime"]), **parsed})
+        corrected = corrected_build_times(profile["data"], parsed)
+        data.append({"datetime": to_iso8601(snapshot["datetime"]), **parsed, **corrected})
     return data
 
 
@@ -232,7 +279,7 @@ def parse_longest_codegen_files(text, limit=CODEGEN_TIME_TOP_N):
 
 def parse_time_top10_layout():
     return {
-        "title": {"text": "Top 10 files that took longest to parse"},
+        "title": {"text": "Top 10 files that took longest to parse (corrected for runner speed)"},
         "margin": {"l": 72, "r": 24, "t": 56, "b": 180},
         "xaxis": {
             "title": {"text": "Date (UTC)"},
@@ -263,7 +310,10 @@ def build_parse_time_top10(snapshots):
         report = profile.get("data")
         if not report:
             continue
-        ranking = parse_longest_parse_files(report)
+        slowdown = runner_slowdown(report)
+        if slowdown is None:
+            continue
+        ranking = [(path, time_s / slowdown) for path, time_s in parse_longest_parse_files(report)]
         if not ranking:
             continue
         dated_top.append((to_iso8601(snapshot["datetime"]), ranking))
@@ -273,7 +323,7 @@ def build_parse_time_top10(snapshots):
     for dt_idx, (_dt, ranking) in enumerate(dated_top):
         for path, parse_s in ranking:
             series = time_by_file.setdefault(path, [None] * len(xs))
-            series[dt_idx] = parse_s
+            series[dt_idx] = round(parse_s, 3)
 
     files = sorted(
         time_by_file,
@@ -301,7 +351,7 @@ def build_parse_time_top10(snapshots):
 
 def codegen_time_top10_layout():
     return {
-        "title": {"text": "Top 10 codegen time"},
+        "title": {"text": "Top 10 codegen time (corrected for runner speed)"},
         "margin": {"l": 72, "r": 24, "t": 56, "b": 180},
         "xaxis": {
             "title": {"text": "Date (UTC)"},
@@ -332,7 +382,12 @@ def build_codegen_time_top10(snapshots):
         report = profile.get("data")
         if not report:
             continue
-        ranking = parse_longest_codegen_files(report)
+        slowdown = codegen_slowdown(report)
+        if slowdown is None:
+            continue
+        ranking = [
+            (path, time_s / slowdown) for path, time_s in parse_longest_codegen_files(report)
+        ]
         if not ranking:
             continue
         dated_top.append((to_iso8601(snapshot["datetime"]), ranking))
@@ -342,7 +397,7 @@ def build_codegen_time_top10(snapshots):
     for dt_idx, (_dt, ranking) in enumerate(dated_top):
         for path, time_s in ranking:
             series = time_by_file.setdefault(path, [None] * len(xs))
-            series[dt_idx] = time_s
+            series[dt_idx] = round(time_s, 3)
 
     files = sorted(
         time_by_file,
@@ -455,7 +510,7 @@ def unique_display_names(full_names):
 
 def function_sets_top10_layout():
     return {
-        "title": {"text": "Top 10 function sets (compile / optimize)"},
+        "title": {"text": "Top 10 function sets, compile / optimize (corrected for runner speed)"},
         "margin": {"l": 72, "r": 24, "t": 56, "b": 180},
         "xaxis": {
             "title": {"text": "Date (UTC)"},
@@ -487,7 +542,17 @@ def build_function_sets_top10(snapshots):
         report = profile.get("data")
         if not report:
             continue
-        ranking = parse_function_sets_section(report)
+        slowdown = codegen_slowdown(report)
+        if slowdown is None:
+            continue
+        ranking = [
+            {
+                **item,
+                "time_ms": item["time_ms"] / slowdown,
+                "avg_ms": round(item["avg_ms"] / slowdown),
+            }
+            for item in parse_function_sets_section(report)
+        ]
         if not ranking:
             continue
         dated_top.append((to_iso8601(snapshot["datetime"]), ranking))
@@ -504,7 +569,7 @@ def build_function_sets_top10(snapshots):
                     "avg_ms": [None] * len(xs),
                 },
             )
-            series["y"][dt_idx] = item["time_ms"] / 1000.0
+            series["y"][dt_idx] = round(item["time_ms"] / 1000.0, 3)
             series["count"][dt_idx] = item["count"]
             series["avg_ms"][dt_idx] = item["avg_ms"]
 

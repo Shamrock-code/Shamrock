@@ -8,8 +8,11 @@
 // -------------------------------------------------------//
 
 #include "shambase/constants.hpp"
+#include "shambase/memory.hpp"
 #include "shambase/time.hpp"
 #include "shamalgs/details/random/random.hpp"
+#include "shambackends/DeviceBuffer.hpp"
+#include "shambackends/EventList.hpp"
 #include "shambackends/sycl_utils.hpp"
 #include "shammath/derivatives.hpp"
 #include "shammath/integrator.hpp"
@@ -401,23 +404,30 @@ f64 benchmark_sph_kernel(u32 N) {
 
     using Tscal = typename Ker::Tscal;
 
-    sycl::buffer<Tscal> dist = shamalgs::random::mock_buffer<Tscal>(0x111, N, 0, Ker::Rkern);
-    sycl::buffer<Tscal> result(N);
+    auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
+    auto &q        = shambase::get_check_ref(dev_sched).get_queue();
+
+    sham::DeviceBuffer<Tscal> dist
+        = shamalgs::random::mock_buffer_usm<Tscal>(dev_sched, 0x111, N, 0, Ker::Rkern);
+    sham::DeviceBuffer<Tscal> result(N, dev_sched);
 
     shamsys::instance::get_compute_queue().wait_and_throw();
 
     return shambase::timeit(
         [&]() {
-            shamsys::instance::get_compute_queue()
-                .submit([&](sycl::handler &cgh) {
-                    sycl::accessor x{dist, cgh, sycl::read_only};
-                    sycl::accessor f{result, cgh, sycl::write_only, sycl::no_init};
+            sham::EventList depends_list;
+            const Tscal *x = dist.get_read_access(depends_list);
+            Tscal *f       = result.get_write_access(depends_list);
 
-                    shambase::parallel_for(cgh, N, "test sph kernel", [=](u32 i) {
-                        f[i] = Ker::W_3d(x[i], 1);
-                    });
-                })
-                .wait();
+            sycl::event e = q.submit(depends_list, [&](sycl::handler &cgh) {
+                shambase::parallel_for(cgh, N, "test sph kernel", [=](u32 i) {
+                    f[i] = Ker::W_3d(x[i], 1);
+                });
+            });
+            e.wait();
+
+            dist.complete_event_state(e);
+            result.complete_event_state(e);
         },
         4);
 }

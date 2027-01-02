@@ -24,7 +24,8 @@
 #include "shammath/sphkernels.hpp"
 #include "shammodels/sph/modules/NeighbourCache.hpp"
 #include "shamsys/legacy/log.hpp"
-#include "shamtree/TreeTraversal.hpp"
+#include "shamtree/ObjectCache.hpp"
+#include "shamtree/interaction_crit.hpp"
 #include "shamtree/kernels/geometry_utils.hpp"
 
 template<class Tvec, class Tmorton, template<class> class SPHKernel>
@@ -511,22 +512,6 @@ void shammodels::sph::modules::NeighbourCache<Tvec, Tmorton, SPHKernel>::
                 neigh_cnt[id_a] = cnt;
             });
 
-        //{
-        //    u32 offset_leaf = intnode_cnt;
-        //    sycl::host_accessor neigh_cnt{neigh_count_leaf};
-        //    sycl::host_accessor pos_min_cell
-        //    {shambase::get_check_ref(tree.tree_cell_ranges.buf_pos_min_cell_flt)};
-        //    sycl::host_accessor pos_max_cell
-        //    {shambase::get_check_ref(tree.tree_cell_ranges.buf_pos_max_cell_flt)};
-        //
-        //    for (u32 i = 0; i < 1000; i++) {
-        //        if(neigh_cnt[i] > 30){
-        //            logger::raw_ln(i, neigh_cnt[i], pos_max_cell[i+offset_leaf] -
-        //            pos_min_cell[i+offset_leaf]);
-        //        }
-        //    }
-        //}
-
         tree::ObjectCache pleaf_cache
             = tree::prepare_object_cache(std::move(neigh_count_leaf), leaf_cnt);
 
@@ -606,18 +591,6 @@ void shammodels::sph::modules::NeighbourCache<Tvec, Tmorton, SPHKernel>::
 
                 found_id[id_a] = found_id_;
             });
-
-        //{
-        //    sycl::host_accessor xyz{buf_xyz};
-        //    sycl::host_accessor acc {leaf_part_id};
-        //
-        //    for(u32 i = 0; i < obj_cnt; i++){
-        //        u32 leaf_id = acc[i];
-        //        if(leaf_id >= leaf_cnt){
-        //            logger::raw_ln("error : i=",i,"r=",xyz[i],"leaf_id=",leaf_id);
-        //        }
-        //    }
-        //}
 
         sham::DeviceBuffer<u32> neigh_count(
             obj_cnt, shamsys::instance::get_compute_scheduler_ptr());

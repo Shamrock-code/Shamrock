@@ -63,14 +63,14 @@ namespace shammodels::ramses::modules {
             sham::DeviceBuffer<Tvec> pos_max_cell(num_obj * block_size, dev_sched);
             sham::DeviceBuffer<Tvec> pos_min_cell(num_obj * block_size, dev_sched);
 
-            Tscal dxfact = solver_config.grid_coord_to_pos_fact;
+            auto transform = solver_config.get_transform();
 
             sham::kernel_call(
                 q,
                 sham::MultiRef{buf_block_min, buf_block_max},
                 sham::MultiRef{pos_min_cell, pos_max_cell},
                 num_obj,
-                [dxfact](
+                [transform](
                     u32 id_a,
                     const TgridVec *__restrict ptr_block_min,
                     const TgridVec *__restrict ptr_block_max,
@@ -90,10 +90,8 @@ namespace shammodels::ramses::modules {
                                 u32 i         = Block::get_index({ix, iy, iz});
                                 TgridVec cmin = block_min + delta_cell * TgridVec{ix, iy, iz};
                                 TgridVec cmax = cmin + delta_cell;
-                                cell_min[id_a * Block::block_size + i]
-                                    = cmin.template convert<Tscal>() * dxfact;
-                                cell_max[id_a * Block::block_size + i]
-                                    = cmax.template convert<Tscal>() * dxfact;
+                                cell_min[id_a * Block::block_size + i] = transform(cmin);
+                                cell_max[id_a * Block::block_size + i] = transform(cmax);
                             }
                         }
                     }

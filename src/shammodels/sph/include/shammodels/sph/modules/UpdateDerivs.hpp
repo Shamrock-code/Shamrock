@@ -73,18 +73,10 @@ namespace shammodels::sph::modules {
         using NonIdealMHD = typename Cfg_MHD::NonIdealMHD;
 
         // Adds the pure MHD terms to the derivatives (the hydro ones, i.e. pressure, artificial
-        // viscosity & conductivity, must have been computed beforehand).
-        template<
+        // viscosity & conductivity, must have been computed beforehand): sets up the edges, then
+        // wires and evaluates a NodeUpdateDerivsMHD, which selects the template variant.
+        void update_derivs_mhd_node(
             shamrock::sph::mhd::MHDType mhd_mode,
-            TensileCorrection tensile_corr_mode,
-            MHDDensityWeighting density_weighting>
-        void update_derivs_mhd_impl(
-            Tscal sigma_mhd, Tscal alpha_B, Tscal etaO, Tscal etaH, Tscal etaAD, bool eta_fields);
-
-        // Forward to update_derivs_mhd_impl with the tensile correction and the density
-        // weighting as template arguments
-        template<shamrock::sph::mhd::MHDType mhd_mode>
-        void dispatch_update_derivs_mhd_impl(
             Tscal sigma_mhd,
             Tscal alpha_B,
             Tscal etaO,
@@ -94,7 +86,7 @@ namespace shammodels::sph::modules {
             TensileCorrection tensile_corr,
             MHDDensityWeighting density_weighting);
 
-        // Thin wrappers that unpack the variant and forward to the template above.
+        // Thin wrappers that unpack the variant and forward to update_derivs_mhd_node.
         void update_derivs_mhd(IdealMHD cfg);
         void update_derivs_nimhd(NonIdealMHD cfg);
     };

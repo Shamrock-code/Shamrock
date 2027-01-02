@@ -28,7 +28,7 @@ namespace shambase {
      * @param size
      * @return u64
      */
-    inline u64 fnv1a_hash(const char *data, size_t size) {
+    constexpr u64 fnv1a_hash(const char *data, size_t size) {
         constexpr u64 fnv_offset_basis = 14695981039346656037ULL;
         constexpr u64 fnv_prime        = 1099511628211ULL;
 

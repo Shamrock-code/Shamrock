@@ -10,6 +10,7 @@
 /**
  * @file algorithm.cpp
  * @author Timothée David--Cléris (tim.shamrock@proton.me)
+ * @author Yona Lapeyre (yona.lapeyre@ens-lyon.fr)
  * @brief
  *
  */
@@ -22,31 +23,6 @@
 
 namespace shamalgs::algorithm {
 
-    sycl::buffer<u32> gen_buffer_index(sycl::queue &q, u32 len) {
-        return gen_buffer_device(q, len, [](u32 i) -> u32 {
-            return i;
-        });
-    }
-
-    template<class T>
-    sycl::buffer<T> index_remap(
-        sycl::queue &q, sycl::buffer<T> &buf, sycl::buffer<u32> &index_map, u32 len) {
-
-        sycl::buffer<T> ret(len);
-
-        q.submit([&](sycl::handler &cgh) {
-            sycl::accessor in{buf, cgh, sycl::read_only};
-            sycl::accessor out{ret, cgh, sycl::write_only, sycl::no_init};
-            sycl::accessor permut{index_map, cgh, sycl::read_only};
-
-            cgh.parallel_for(sycl::range<1>(len), [=](sycl::item<1> item) {
-                out[item] = in[permut[item]];
-            });
-        });
-
-        return std::move(ret);
-    }
-
     template<class T>
     void index_remap(
         const sham::DeviceScheduler_ptr &sched_ptr,
@@ -54,6 +30,11 @@ namespace shamalgs::algorithm {
         sham::DeviceBuffer<T> &dest,
         sham::DeviceBuffer<u32> &index_map,
         u32 len) {
+
+        // if nothing to remap do nothing
+        if (len == 0) {
+            return;
+        }
 
         sham::DeviceQueue &q = shambase::get_check_ref(sched_ptr).get_queue();
 
@@ -82,6 +63,11 @@ namespace shamalgs::algorithm {
         sham::DeviceBuffer<u32> &index_map,
         u32 len,
         u32 nvar) {
+
+        // if nothing to remap do nothing
+        if (len == 0) {
+            return;
+        }
 
         sham::DeviceQueue &q = shambase::get_check_ref(sched_ptr).get_queue();
 
@@ -130,9 +116,6 @@ namespace shamalgs::algorithm {
     X(i64)
 
 #define X(_arg_)                                                                                   \
-    template sycl::buffer<_arg_> index_remap(                                                      \
-        sycl::queue &q, sycl::buffer<_arg_> &buf, sycl::buffer<u32> &index_map, u32 len);          \
-                                                                                                   \
     template void index_remap(                                                                     \
         const sham::DeviceScheduler_ptr &sched,                                                    \
         sham::DeviceBuffer<_arg_> &source,                                                         \

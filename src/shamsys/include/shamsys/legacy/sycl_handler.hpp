@@ -34,12 +34,3 @@ class ShamrockSyclException : public std::exception {
     protected:
     std::string msg_;
 };
-
-namespace sycl_handler {
-
-    // void init();
-    //
-    // sycl::queue &get_compute_queue();
-    // sycl::queue &get_alt_queue();
-
-} // namespace sycl_handler

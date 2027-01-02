@@ -1692,26 +1692,34 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
             auto compute_axyz_fast = solver_graph.register_node(
                 "substep_compute_axyz_fast_body",
                 modules::SubstepFastAcceleration<Tvec>{vdep_forces});
-            std::optional<std::shared_ptr<FieldRefs<u32>>> freeze_flag = std::nullopt;
-            if (has_freeze_flag_field) {
-                freeze_flag = solver_graph.get_edge_ptr<FieldRefs<u32>>("freeze_flag");
-            }
             shambase::get_check_ref(compute_axyz_fast)
                 .set_edges(
                     solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
                     solver_graph.get_edge_ptr<FieldRefs<Tvec>>("xyz"),
                     solver_graph.get_edge_ptr<FieldRefs<Tvec>>("vxyz"),
                     solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz_ext"),
-                    freeze_flag,
                     solver_graph.register_edge(
                         "substep_axyz_fast",
                         Field<Tvec>(1, "axyz_fast", "\\mathbf{a}_{\\rm fast}")));
 
+            std::vector<std::shared_ptr<INode>> compute_axyz_fast_seq{
+                solver_graph.get_node_ptr_base("attach_axyz_ext"), compute_axyz_fast};
+
+            if (has_freeze_flag_field) {
+                auto freeze_axyz_fast = solver_graph.register_node(
+                    "freeze_axyz_fast", modules::SetWhenMask<Tvec>(Tvec{0, 0, 0}, 1));
+                shambase::get_check_ref(freeze_axyz_fast)
+                    .set_edges(
+                        solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
+                        solver_graph.get_edge_ptr<FieldRefs<u32>>("freeze_flag"),
+                        solver_graph.get_edge_ptr<Field<Tvec>>("substep_axyz_fast"));
+
+                compute_axyz_fast_seq.push_back(freeze_axyz_fast);
+            }
+
             solver_graph.register_node(
                 "substep_compute_axyz_fast",
-                OperationSequence(
-                    "substep compute axyz_fast",
-                    {solver_graph.get_node_ptr_base("attach_axyz_ext"), compute_axyz_fast}));
+                OperationSequence("substep compute axyz_fast", std::move(compute_axyz_fast_seq)));
 
             auto axyz_total = solver_graph.register_edge(
                 "substep_axyz_total", Field<Tvec>(1, "axyz_total", "\\mathbf{a}_{\\rm total}"));

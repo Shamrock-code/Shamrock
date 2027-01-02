@@ -18,6 +18,7 @@
 
 #include "shambase/exception.hpp"
 #include "shambase/stacktrace.hpp"
+#include "shambackends/kernel_call.hpp"
 #include "shambackends/kernel_call_distrib.hpp"
 #include "shambackends/math.hpp"
 #include "shambackends/vec.hpp"
@@ -148,42 +149,44 @@ namespace shammodels::sph::modules {
                                 : forces.kick_explicit(x, v, a, h);
             };
 
-            auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
-
             if (edges.freeze_flag.has_value()) {
-                auto &freeze_flag = edges.freeze_flag.value().get();
-                freeze_flag.check_sizes(edges.part_counts.indexes);
+                edges.freeze_flag.value().get().check_sizes(edges.part_counts.indexes);
+            }
 
-                sham::distributed_data_kernel_call(
-                    dev_sched,
-                    sham::DDMultiRef{
-                        edges.xyz.get_spans(), edges.axyz_ext.get_spans(), freeze_flag.get_spans()},
-                    sham::DDMultiRef{edges.vxyz.get_spans()},
-                    edges.part_counts.indexes,
+            auto get_freeze_flag = [&](u64 id_patch) {
+                if (edges.freeze_flag.has_value()) {
+                    return sham::to_opt_ref(edges.freeze_flag.value()
+                                                .get()
+                                                .get_spans()
+                                                .get(id_patch)
+                                                .field_ref.get_buf());
+                }
+                return sham::empty_buf_ref<u32>();
+            };
+
+            sham::DeviceQueue &q = shamsys::instance::get_compute_scheduler().get_queue();
+
+            edges.part_counts.indexes.for_each([&](u64 id_patch, u32 part_count) {
+                sham::kernel_call(
+                    q,
+                    sham::MultiRefOpt{
+                        sham::to_opt_ref(edges.xyz.get_spans().get(id_patch).field_ref.get_buf()),
+                        sham::to_opt_ref(
+                            edges.axyz_ext.get_spans().get(id_patch).field_ref.get_buf()),
+                        get_freeze_flag(id_patch)},
+                    sham::MultiRef{edges.vxyz.get_spans().get(id_patch)},
+                    part_count,
                     [kick](
                         u32 i,
                         const Tvec *__restrict xyz,
                         const Tvec *__restrict axyz_ext,
-                        const u32 *__restrict freeze_flag,
+                        const u32 *__restrict freeze_flag, // nullptr without boundary particles
                         Tvec *__restrict vxyz) {
-                        if (freeze_flag[i] == 0) {
+                        if (freeze_flag == nullptr || freeze_flag[i] == 0) {
                             vxyz[i] = kick(xyz[i], vxyz[i], axyz_ext[i]);
                         }
                     });
-            } else {
-                sham::distributed_data_kernel_call(
-                    dev_sched,
-                    sham::DDMultiRef{edges.xyz.get_spans(), edges.axyz_ext.get_spans()},
-                    sham::DDMultiRef{edges.vxyz.get_spans()},
-                    edges.part_counts.indexes,
-                    [kick](
-                        u32 i,
-                        const Tvec *__restrict xyz,
-                        const Tvec *__restrict axyz_ext,
-                        Tvec *__restrict vxyz) {
-                        vxyz[i] = kick(xyz[i], vxyz[i], axyz_ext[i]);
-                    });
-            }
+            });
         }
 
         inline virtual std::string _impl_get_label() const { return "SubstepKickExt"; }
@@ -221,13 +224,11 @@ namespace shammodels::sph::modules {
 
 #undef NODE_EDGES
 
-#define NODE_EDGES(X_RO, X_RW, X_RO_OPTIONAL, X_RW_OPTIONAL)                                       \
+#define NODE_EDGES(X_RO, X_RW)                                                                     \
     X_RO(shamrock::solvergraph::Indexes<u32>, part_counts)                                         \
     X_RO(shamrock::solvergraph::IFieldSpan<Tvec>, xyz)                                             \
     X_RO(shamrock::solvergraph::IFieldSpan<Tvec>, vxyz)                                            \
     X_RO(shamrock::solvergraph::IFieldSpan<Tvec>, axyz_ext)                                        \
-    /* the particles with a non zero flag have no acceleration */                                  \
-    X_RO_OPTIONAL(shamrock::solvergraph::IFieldSpan<u32>, freeze_flag)                             \
     X_RW(shamrock::solvergraph::IFieldSpan<Tvec>, axyz_fast)
 
     /**
@@ -244,7 +245,7 @@ namespace shammodels::sph::modules {
         public:
         SubstepFastAcceleration(LinearVelocityDependentForces<Tvec> forces) : forces(forces) {}
 
-        EXPAND_NODE_EDGES_OPTIONAL(NODE_EDGES)
+        EXPAND_NODE_EDGES(NODE_EDGES)
 
         inline void _impl_evaluate_internal() {
             __shamrock_stack_entry();
@@ -258,46 +259,20 @@ namespace shammodels::sph::modules {
 
             auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
 
-            if (edges.freeze_flag.has_value()) {
-                auto &freeze_flag = edges.freeze_flag.value().get();
-                freeze_flag.check_sizes(edges.part_counts.indexes);
-
-                sham::distributed_data_kernel_call(
-                    dev_sched,
-                    sham::DDMultiRef{
-                        edges.xyz.get_spans(),
-                        edges.vxyz.get_spans(),
-                        edges.axyz_ext.get_spans(),
-                        freeze_flag.get_spans()},
-                    sham::DDMultiRef{edges.axyz_fast.get_spans()},
-                    edges.part_counts.indexes,
-                    [forces = forces](
-                        u32 i,
-                        const Tvec *__restrict xyz,
-                        const Tvec *__restrict vxyz,
-                        const Tvec *__restrict axyz_ext,
-                        const u32 *__restrict freeze_flag,
-                        Tvec *__restrict axyz_fast) {
-                        axyz_fast[i] = (freeze_flag[i] == 0)
-                                           ? forces.total_acceleration(xyz[i], vxyz[i], axyz_ext[i])
-                                           : Tvec{0, 0, 0};
-                    });
-            } else {
-                sham::distributed_data_kernel_call(
-                    dev_sched,
-                    sham::DDMultiRef{
-                        edges.xyz.get_spans(), edges.vxyz.get_spans(), edges.axyz_ext.get_spans()},
-                    sham::DDMultiRef{edges.axyz_fast.get_spans()},
-                    edges.part_counts.indexes,
-                    [forces = forces](
-                        u32 i,
-                        const Tvec *__restrict xyz,
-                        const Tvec *__restrict vxyz,
-                        const Tvec *__restrict axyz_ext,
-                        Tvec *__restrict axyz_fast) {
-                        axyz_fast[i] = forces.total_acceleration(xyz[i], vxyz[i], axyz_ext[i]);
-                    });
-            }
+            sham::distributed_data_kernel_call(
+                dev_sched,
+                sham::DDMultiRef{
+                    edges.xyz.get_spans(), edges.vxyz.get_spans(), edges.axyz_ext.get_spans()},
+                sham::DDMultiRef{edges.axyz_fast.get_spans()},
+                edges.part_counts.indexes,
+                [forces = forces](
+                    u32 i,
+                    const Tvec *__restrict xyz,
+                    const Tvec *__restrict vxyz,
+                    const Tvec *__restrict axyz_ext,
+                    Tvec *__restrict axyz_fast) {
+                    axyz_fast[i] = forces.total_acceleration(xyz[i], vxyz[i], axyz_ext[i]);
+                });
         }
 
         inline virtual std::string _impl_get_label() const { return "SubstepFastAcceleration"; }

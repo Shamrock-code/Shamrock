@@ -18,6 +18,7 @@
 #include "shambase/profiling/chrome.hpp"
 #include "shambase/profiling/profiling.hpp"
 #include "shambase/stacktrace.hpp"
+#include "shambackends/DeviceScheduler.hpp"
 #include "shambackends/MemPerfInfos.hpp"
 #include "shambackends/USMPtrHolder.hpp"
 #include "shamcomm/worldInfo.hpp"
@@ -25,30 +26,25 @@
 
 namespace sham::details {
 
-    /// Allocate a new tracked USM pointer
-    template<USMKindTarget target>
-    static TrackedUSMPtr<target> new_tracked_ptr(
-        size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment) {
-        if (size > 0) {
-            return TrackedUSMPtr<target>(USMPtrHolder<target>::create(size, dev_sched, alignment));
-        } else {
-            return TrackedUSMPtr<target>(USMPtrHolder<target>::create_nullptr(dev_sched));
-        }
-    }
-
     template<USMKindTarget target>
     TrackedUSMPtr<target> acquire_usm_ptr(
-        size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment) {
+        size_t size,
+        const std::shared_ptr<DeviceScheduler> &dev_sched,
+        std::optional<size_t> alignment) {
 
-        StackEntry __st{};
+        __shamrock_stack_entry();
 
-        return new_tracked_ptr<target>(size, dev_sched, alignment);
+        if (size == 0) {
+            return TrackedUSMPtr<target>(USMPtrHolder<target>::create_nullptr(dev_sched));
+        }
+
+        return TrackedUSMPtr<target>(USMPtrHolder<target>::create(size, dev_sched, alignment));
     }
 
     template<USMKindTarget target>
     void release_usm_ptr(TrackedUSMPtr<target> &&tracked_ptr) {
 
-        StackEntry __st{};
+        __shamrock_stack_entry();
 
         // take ownership, the destructor waits for the events and frees the memory
         TrackedUSMPtr<target> to_free = std::move(tracked_ptr);
@@ -56,11 +52,11 @@ namespace sham::details {
 
 #ifndef DOXYGEN
     template TrackedUSMPtr<device> acquire_usm_ptr<device>(
-        size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
+        size_t, const DeviceScheduler_ptr &, std::optional<size_t>);
     template TrackedUSMPtr<shared> acquire_usm_ptr<shared>(
-        size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
+        size_t, const DeviceScheduler_ptr &, std::optional<size_t>);
     template TrackedUSMPtr<host> acquire_usm_ptr<host>(
-        size_t size, std::shared_ptr<DeviceScheduler> dev_sched, std::optional<size_t> alignment);
+        size_t, const DeviceScheduler_ptr &, std::optional<size_t>);
 
     template void release_usm_ptr<device>(TrackedUSMPtr<device> &&tracked_ptr);
     template void release_usm_ptr<shared>(TrackedUSMPtr<shared> &&tracked_ptr);

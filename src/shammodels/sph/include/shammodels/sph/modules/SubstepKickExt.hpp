@@ -81,9 +81,14 @@ namespace shammodels::sph::modules {
             return ret;
         }
 
+        /// Total fast acceleration a + a_dep(x, v)
+        inline Tvec total_acceleration(Tvec x, Tvec v, Tvec a) const {
+            return a + sycl::cross(v, omega(x)) - eta * v;
+        }
+
         /// Explicit kick v + h (a + a_dep(x, v)) (Liptai & Price 2019, eq. 83)
         inline Tvec kick_explicit(Tvec x, Tvec v, Tvec a, Tscal h) const {
-            return v + h * (a + sycl::cross(v, omega(x)) - eta * v);
+            return v + h * total_acceleration(x, v, a);
         }
 
         /**
@@ -215,6 +220,104 @@ namespace shammodels::sph::modules {
                 {"Liptai_Price_2019",
                  implicit ? "implicit substep kick (Sec. 6.3, eq. 79)"
                           : "explicit substep kick (Sec. 6.3, eq. 83)"}};
+        }
+    };
+
+#undef NODE_EDGES
+
+#define NODE_EDGES(X_RO, X_RW, X_RO_OPTIONAL, X_RW_OPTIONAL)                                       \
+    X_RO(shamrock::solvergraph::Indexes<u32>, part_counts)                                         \
+    X_RO(shamrock::solvergraph::IFieldSpan<Tvec>, xyz)                                             \
+    X_RO(shamrock::solvergraph::IFieldSpan<Tvec>, vxyz)                                            \
+    X_RO(shamrock::solvergraph::IFieldSpan<Tvec>, axyz_ext)                                        \
+    /* the particles with a non zero flag have no acceleration */                                  \
+    X_RO_OPTIONAL(shamrock::solvergraph::IFieldSpan<u32>, freeze_flag)                             \
+    X_RW(shamrock::solvergraph::IFieldSpan<Tvec>, axyz_fast)
+
+    /**
+     * @brief Acceleration due to all the external forces, axyz_fast = axyz_ext + a_dep(x, v),
+     * a_dep being the velocity dependent external forces
+     */
+    template<class Tvec>
+    class SubstepFastAcceleration : public shamrock::solvergraph::INode {
+
+        using Tscal = shambase::VecComponent<Tvec>;
+
+        LinearVelocityDependentForces<Tvec> forces;
+
+        public:
+        SubstepFastAcceleration(LinearVelocityDependentForces<Tvec> forces) : forces(forces) {}
+
+        EXPAND_NODE_EDGES_OPTIONAL(NODE_EDGES)
+
+        inline void _impl_evaluate_internal() {
+            __shamrock_stack_entry();
+
+            auto edges = get_edges();
+
+            edges.xyz.check_sizes(edges.part_counts.indexes);
+            edges.vxyz.check_sizes(edges.part_counts.indexes);
+            edges.axyz_ext.check_sizes(edges.part_counts.indexes);
+            edges.axyz_fast.ensure_sizes(edges.part_counts.indexes);
+
+            auto dev_sched = shamsys::instance::get_compute_scheduler_ptr();
+
+            if (edges.freeze_flag.has_value()) {
+                auto &freeze_flag = edges.freeze_flag.value().get();
+                freeze_flag.check_sizes(edges.part_counts.indexes);
+
+                sham::distributed_data_kernel_call(
+                    dev_sched,
+                    sham::DDMultiRef{
+                        edges.xyz.get_spans(),
+                        edges.vxyz.get_spans(),
+                        edges.axyz_ext.get_spans(),
+                        freeze_flag.get_spans()},
+                    sham::DDMultiRef{edges.axyz_fast.get_spans()},
+                    edges.part_counts.indexes,
+                    [forces = forces](
+                        u32 i,
+                        const Tvec *__restrict xyz,
+                        const Tvec *__restrict vxyz,
+                        const Tvec *__restrict axyz_ext,
+                        const u32 *__restrict freeze_flag,
+                        Tvec *__restrict axyz_fast) {
+                        axyz_fast[i] = (freeze_flag[i] == 0)
+                                           ? forces.total_acceleration(xyz[i], vxyz[i], axyz_ext[i])
+                                           : Tvec{0, 0, 0};
+                    });
+            } else {
+                sham::distributed_data_kernel_call(
+                    dev_sched,
+                    sham::DDMultiRef{
+                        edges.xyz.get_spans(), edges.vxyz.get_spans(), edges.axyz_ext.get_spans()},
+                    sham::DDMultiRef{edges.axyz_fast.get_spans()},
+                    edges.part_counts.indexes,
+                    [forces = forces](
+                        u32 i,
+                        const Tvec *__restrict xyz,
+                        const Tvec *__restrict vxyz,
+                        const Tvec *__restrict axyz_ext,
+                        Tvec *__restrict axyz_fast) {
+                        axyz_fast[i] = forces.total_acceleration(xyz[i], vxyz[i], axyz_ext[i]);
+                    });
+            }
+        }
+
+        inline virtual std::string _impl_get_label() const { return "SubstepFastAcceleration"; }
+
+        inline virtual std::string _impl_get_tex() const {
+            std::string tex = R"tex(
+                Acceleration due to all the external forces
+
+                \begin{align}
+                {axyz_fast} &= {axyz_ext} + \mathbf{a}_{\rm dep}({xyz}, {vxyz})
+                \end{align}
+            )tex";
+
+            replace_edges_tex_symbols(tex);
+
+            return tex;
         }
     };
 

@@ -26,6 +26,10 @@ MNRAS 485, 819, Sec. 6.3, in the Newtonian limit):
    substepping.
 8. An eccentric binary of sinks (e = 0.8): a SPH step covers a large part of the orbit, so the
    substeps must get shorter at the pericenter for the orbit to be conserved.
+9. A blob with a strong velocity dissipation: the substeps resolve the damping time, so the mean
+   velocity decays as exp(-eta t) without changing sign.
+10. A converging flow slowed down by velocity dissipation, with and without self gravity: the
+   Cullen & Dehnen viscosity switch sees the external forces, so it stays off.
 """
 
 import os
@@ -366,10 +370,13 @@ V0 = (0.1, 0.05, 0.0)  # bulk velocity, au/yr
 R_LT = 20.0  # orbital radius around the black hole, in G M / c^2
 
 
-def make_vdep_model(substepping, kind, freeze=False):
+def make_vdep_model(
+    substepping, kind, freeze=False, eta=ETA, vel=lambda r: V0, cd10=False, self_gravity=False
+):
     """
-    kind: "dissipation" (blob at rest at the origin with a bulk velocity V0) or "lense_thirring"
-    (blob on a circular orbit at R_LT around a black hole of spin 0.9 along x, G = c = M = 1)
+    kind: "dissipation" (blob at the origin with the velocity field vel, V0 by default) or
+    "lense_thirring" (blob on a circular orbit at R_LT around a black hole of spin 0.9 along x,
+    G = c = M = 1)
     """
     ctx = shamrock.Context()
     ctx.pdata_layout_new()
@@ -380,13 +387,20 @@ def make_vdep_model(substepping, kind, freeze=False):
     cfg.set_artif_viscosity_Constant(alpha_u=1.0, alpha_AV=1.0, beta_AV=2.0)
     cfg.set_boundary_free()
     cfg.set_particle_tracking(True)
+    if cd10:
+        cfg.set_artif_viscosity_VaryingCD10(
+            alpha_min=0.0, alpha_max=1.0, sigma_decay=0.1, alpha_u=1.0, beta_AV=2.0
+        )
+    if self_gravity:
+        cfg.set_self_gravity_direct()
+        cfg.set_softening_plummer(epsilon=1e-3)
     if freeze:
         cfg.set_boundary_particles(True)
 
     if kind == "dissipation":
         cfg.set_units(codeu)
         cfg.set_eos_isothermal(0.05)
-        cfg.add_ext_force_velocity_dissipation(eta=ETA)
+        cfg.add_ext_force_velocity_dissipation(eta=eta)
         center, half_size, dr = (0.0, 0.0, 0.0), BLOB_HALF_SIZE, DR
     else:
         geou = shamrock.UnitSystem(
@@ -420,7 +434,7 @@ def make_vdep_model(substepping, kind, freeze=False):
     setup.apply_setup(setup.make_generator_lattice_hcp(dr, bmin, bmax))
 
     if kind == "dissipation":
-        model.set_field_value_lambda_f64_3("vxyz", lambda r: V0)
+        model.set_field_value_lambda_f64_3("vxyz", vel)
         if freeze:
             model.set_field_value_lambda_u32("freeze_flag", lambda r: 1 if r[0] > 0.02 else 0)
     else:
@@ -523,6 +537,69 @@ def test_eccentric_binary():
         print("test_eccentric_binary: OK")
 
 
+################################################################################
+# 9. strong velocity dissipation: the substeps are limited by the damping time
+################################################################################
+def test_strong_velocity_dissipation():
+    eta = 100.0
+
+    ctx, model = make_vdep_model(True, "dissipation", eta=eta)
+    model.timestep()
+    max_substeps = 1
+    # one damping time or more per SPH step: the velocity changed sign before this limit
+    while eta * model.get_time() < 4:
+        model.timestep()
+        max_substeps = max(max_substeps, model.get_last_substep_count())
+        dic = collect(ctx)
+        if is_root():
+            v_mean = np.mean(dic["vxyz"], axis=0)
+            expected = np.array(V0) * np.exp(-eta * model.get_time())
+            err = np.linalg.norm(v_mean - expected) / np.linalg.norm(expected)
+            print(f"strong dissipation: eta t={eta * model.get_time():.2f}, error={err:.2e}")
+            # second order: eta t C_force^2 / 12 ~ 0.5 % per damping time at most
+            assert err < 1e-2 * max(1.0, eta * model.get_time()), err
+    if is_root():
+        assert max_substeps > 1, "expected several substeps per step"
+        print("test_strong_velocity_dissipation: OK")
+
+
+################################################################################
+# 10. the Cullen & Dehnen switch sees the fast accelerations
+################################################################################
+def test_cd10_switch():
+    k, eta = 5.0, 20.0  # v = -k r, d(div v)/dt = 3 k (eta - k) > 0 while it slows down
+
+    # self gravity only supports a single patch, hence a single rank
+    for self_gravity in [False, True] if shamrock.sys.world_size() == 1 else [False]:
+        res = {}
+        for substepping in [False, True]:
+            ctx, model = make_vdep_model(
+                substepping,
+                "dissipation",
+                eta=eta,
+                vel=lambda r: tuple(-k * x for x in r),
+                cd10=True,
+                self_gravity=self_gravity,
+            )
+            model.timestep()
+            evolve_to(model, 0.02)
+            dic = collect(ctx)
+            if is_root():
+                inside = np.linalg.norm(dic["xyz"], axis=1) < 0.03
+                res[substepping] = np.mean(dic["dtdivv"][inside])
+                alpha = np.mean(dic["alpha_AV"][inside])
+                print(
+                    f"CD10 switch, self_gravity={self_gravity}, substepping={substepping}: "
+                    f"dtdivv={res[substepping]:.3e}, alpha_AV={alpha:.4f}"
+                )
+                # 1 when the external forces are missing
+                assert alpha < 1e-2, alpha
+        if is_root():
+            assert abs(res[True] - res[False]) < 0.1 * abs(res[False]), res
+    if is_root():
+        print("test_cd10_switch: OK")
+
+
 test_no_fast_forces()
 test_point_mass()
 test_sink()
@@ -531,6 +608,8 @@ test_binary()
 test_velocity_dissipation()
 test_lense_thirring()
 test_eccentric_binary()
+test_strong_velocity_dissipation()
+test_cd10_switch()
 
 if is_root():
     print("run_test_substepping: OK")

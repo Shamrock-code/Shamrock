@@ -1837,15 +1837,14 @@ void shammodels::sph::Solver<Tvec, Kern>::init_solver_graph() {
                 solver_graph.get_edge_ptr<Indexes<u32>>("part_counts"),
                 solver_graph.get_edge_ptr<FieldRefs<Tvec>>("xyz"),
                 solver_graph.get_edge_ptr<FieldRefs<Tvec>>("vxyz"),
-                // the fast accelerations are recomputed after an accretion (see below), merging
-                // them into the sink accelerations is not needed
-                std::nullopt,
+                // no effect, as dt_acc = 0 and sink_acc_sph is recomputed after an accretion
+                solver_graph.get_edge_ptr<FieldRefs<Tvec>>("axyz"),
                 sink_acc_hpart,
                 sink_acc_s_j,
                 solver_graph.get_edge_ptr<Field<u32>>("sink_accretion_table"),
                 sink_pos,
                 sink_vel,
-                std::nullopt,
+                sink_acc_sph,
                 sync_data.get_edge_ptr<SinkVecEdge>("sink_angular_momentum"),
                 sink_mass,
                 sink_accreted_dust_mass);
